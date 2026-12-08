@@ -239,14 +239,14 @@ def render_manual_sim(embedded: bool = False) -> None:
                                 display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
                         <div>
                             <div style="font-size:0.74rem;color:#5C7384;">Kontribusi operasi</div>
-                            <div style="font-family:'Barlow Semi Condensed',sans-serif;font-size:1.7rem;font-weight:700;
+                            <div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.7rem;font-weight:700;
                                         color:{'#047857' if con_b >= 0 else '#B91C1C'};">
                                 {'+' if con_b >= 0 else '-'}Rp {fmt_id_num(abs(con_b), 2)} M
                             </div>
                         </div>
                         <div style="text-align:right;">
                             <div style="font-size:0.72rem;color:#5C7384;">vs {ref_label}</div>
-                            <div style="font-family:'Barlow Semi Condensed',sans-serif;font-size:0.95rem;font-weight:700;
+                            <div style="font-family:Plus Jakarta Sans,sans-serif;font-size:0.95rem;font-weight:700;
                                         color:{'#047857' if d_con >= 0 else '#B91C1C'};">
                                 {'+' if d_con >= 0 else '-'}Rp {fmt_id_num(abs(d_con), 2)} M/thn
                             </div>
@@ -277,7 +277,7 @@ def render_manual_sim(embedded: bool = False) -> None:
                     grid_html.append(
                         f'<div style="background:#FFFFFF;border:1px solid #DCE7EC;border-radius:10px;padding:0.5rem 0.65rem;">'
                         f'<div style="display:flex;justify-content:space-between;font-size:0.73rem;color:#5C7384;"><span>{lbl}</span><b>{icon}</b></div>'
-                        f'<div style="font-family:Barlow Semi Condensed,sans-serif;font-size:1.28rem;font-weight:700;color:#0F2C40;">{val}</div>'
+                        f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.28rem;font-weight:700;color:#0F2C40;">{val}</div>'
                         f'<div style="font-size:0.70rem;color:#6B8292;">{tgt_s} · <span style="color:{d_col};font-weight:600;">{d_str} vs #1</span></div>'
                         f'</div>'
                     )

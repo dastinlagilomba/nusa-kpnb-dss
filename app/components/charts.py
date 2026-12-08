@@ -326,10 +326,10 @@ def build_network_map(
                 if compact
                 else "Peta Jaringan Maritim NUSA (Schematic · Posisi dari jarak Tabel D.2 · peta ilustratif)"
             ),
-            font=dict(family="Barlow Semi Condensed, Barlow, sans-serif", size=12 if compact else 13, color="#0F2C40"),
+            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12 if compact else 13, color="#0F2C40"),
             x=0.0,
         ),
-        font=dict(family="Barlow, sans-serif", color="#0F2C40"),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", color="#0F2C40"),
         height=330 if compact else 440,
         margin=dict(l=8, r=8, t=34 if compact else 40, b=8 if compact else 18),
         plot_bgcolor="#E3F4F6",
@@ -905,7 +905,7 @@ def build_cost_donut_chart(ev: NetworkEvaluation) -> go.Figure:
         x=0.5,
         y=0.5,
         showarrow=False,
-        font=dict(family="Barlow Semi Condensed, sans-serif", size=17, color="#0F2C40"),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=17, color="#0F2C40"),
     )
     fig.update_layout(
         height=210,
@@ -946,7 +946,7 @@ def build_nusa_port_fulfillment_chart(
         margin=dict(l=14, r=10, t=22 if show_labels else 10, b=24),
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
-        font=dict(family="Barlow, sans-serif", size=11, color="#0F2C40"),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=11, color="#0F2C40"),
         yaxis=dict(range=[75 if show_labels else 0, 108], showgrid=True, gridcolor="#EEF5F7", ticksuffix="%"),
         xaxis=dict(showgrid=False),
         showlegend=False,
@@ -998,7 +998,7 @@ def build_topn_tradeoff_scatter(records: list) -> go.Figure:
         margin=dict(l=38, r=12, t=14, b=36),
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
-        font=dict(family="Barlow, sans-serif", size=10.5, color="#0F2C40"),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=10.5, color="#0F2C40"),
         xaxis=dict(title="Cost/TEU (Rp jt)", gridcolor="#EEF5F7"),
         yaxis=dict(title="CO₂ (rb t/thn)", gridcolor="#EEF5F7"),
         legend=dict(orientation="h", yanchor="top", y=-0.26, xanchor="left", x=0, font=dict(size=9.5)),
@@ -1029,7 +1029,7 @@ def build_nusa_leg_grouped_chart(ev: NetworkEvaluation) -> go.Figure:
         margin=dict(l=30, r=12, t=24, b=46),
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
-        font=dict(family="Barlow, sans-serif", size=10.5, color="#0F2C40"),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=10.5, color="#0F2C40"),
         yaxis=dict(range=[0, 108], ticksuffix="%", gridcolor="#EEF5F7"),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10)),
     )
@@ -1059,7 +1059,7 @@ def build_whatif_cost_bar_chart(
             marker=dict(color=colors[::-1], cornerradius=6),
             text=[f"Rp {v:.2f} jt" for v in vals[::-1]],
             textposition="outside",
-            textfont=dict(family="Barlow Semi Condensed, sans-serif", size=12, color="#0F2C40"),
+            textfont=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12, color="#0F2C40"),
         )
     )
     fig.add_vline(x=target_cost_teu, line_dash="dash", line_color="#DC2626", annotation_text=f"batas {target_cost_teu:.2f}", annotation_position="top")
@@ -1068,7 +1068,7 @@ def build_whatif_cost_bar_chart(
         margin=dict(l=12, r=65, t=22, b=16),
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
-        font=dict(family="Barlow, sans-serif", size=11, color="#0F2C40"),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=11, color="#0F2C40"),
         xaxis=dict(range=[0, max(max(vals), target_cost_teu) * 1.18], showgrid=True, gridcolor="#EEF5F7"),
         yaxis=dict(showgrid=False),
         showlegend=False,

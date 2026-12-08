@@ -95,7 +95,7 @@ with st.sidebar:
                 </svg>
             </div>
             <div>
-                <div style="font-family:'Barlow Semi Condensed',sans-serif;font-size:1.22rem;font-weight:700;color:#FFFFFF;letter-spacing:0.04em;line-height:1.05;">
+                <div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.22rem;font-weight:700;color:#FFFFFF;letter-spacing:0.04em;line-height:1.05;">
                     NUSA
                 </div>
                 <div style="font-size:0.71rem;color:#83E7DE;letter-spacing:0.01em;">

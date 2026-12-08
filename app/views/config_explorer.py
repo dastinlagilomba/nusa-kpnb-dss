@@ -5,10 +5,8 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from app.components.charts import (
-    build_network_map,
-    build_topn_tradeoff_scatter,
-)
+from app.components.charts import build_topn_tradeoff_scatter
+from app.components.nusa_map import render_nusa_network_map
 from app.components.formatting import fmt_id_num
 from app.components.kpi_cards import render_page_banner
 from app.state import (
@@ -229,7 +227,7 @@ def render_config_explorer() -> None:
                 h_l, h_r = st.columns([1.45, 1.0])
                 with h_l:
                     with st.container(border=True):
-                        wl, wr = st.columns([1.35, 0.95])
+                        wl, wr = st.columns([1.22, 1.08])
                         with wl:
                             st.markdown(
                                 f"""
@@ -247,11 +245,11 @@ def render_config_explorer() -> None:
                                     Biaya per TEU <b>Rp {fmt_id_num(ev1.cost_per_teu_idr_m, 3)} jt</b>.{diff_note}
                                 </div>
                                 <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:0.35rem;margin-bottom:0.75rem;">
-                                    <div><div style="font-size:0.69rem;color:#6B8292;">Cost/TEU</div><div style="font-family:'Barlow Semi Condensed',sans-serif;font-weight:700;font-size:1.05rem;">{fmt_id_num(ev1.cost_per_teu_idr_m, 3)}</div></div>
-                                    <div><div style="font-size:0.69rem;color:#6B8292;">Biaya</div><div style="font-family:'Barlow Semi Condensed',sans-serif;font-weight:700;font-size:1.05rem;">Rp {fmt_id_num(ev1.annual_total_cost_idr_m/1000, 1)} M</div></div>
-                                    <div><div style="font-size:0.69rem;color:#6B8292;">Kontribusi</div><div style="font-family:'Barlow Semi Condensed',sans-serif;font-weight:700;font-size:1.05rem;color:{'#047857' if con1_b >= 0 else '#B91C1C'};">{'+' if con1_b >= 0 else '-'}Rp {fmt_id_num(abs(con1_b), 2)} M</div></div>
-                                    <div><div style="font-size:0.69rem;color:#6B8292;">CO₂</div><div style="font-family:'Barlow Semi Condensed',sans-serif;font-weight:700;font-size:1.05rem;">{fmt_id_num(ev1.annual_co2_ton, 0)} t</div></div>
-                                    <div><div style="font-size:0.69rem;color:#6B8292;">Armada</div><div style="font-family:'Barlow Semi Condensed',sans-serif;font-weight:700;font-size:1.05rem;">{fleet_1}</div></div>
+                                    <div><div style="font-size:0.69rem;color:#6B8292;">Cost/TEU</div><div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.02rem;font-variant-numeric:tabular-nums;">{fmt_id_num(ev1.cost_per_teu_idr_m, 3)}</div></div>
+                                    <div><div style="font-size:0.69rem;color:#6B8292;">Biaya</div><div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.02rem;font-variant-numeric:tabular-nums;">Rp {fmt_id_num(ev1.annual_total_cost_idr_m/1000, 1)} M</div></div>
+                                    <div><div style="font-size:0.69rem;color:#6B8292;">Kontribusi</div><div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.02rem;font-variant-numeric:tabular-nums;color:{'#047857' if con1_b >= 0 else '#B91C1C'};">{'+' if con1_b >= 0 else '-'}Rp {fmt_id_num(abs(con1_b), 2)} M</div></div>
+                                    <div><div style="font-size:0.69rem;color:#6B8292;">CO₂</div><div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.02rem;font-variant-numeric:tabular-nums;">{fmt_id_num(ev1.annual_co2_ton, 0)} t</div></div>
+                                    <div><div style="font-size:0.69rem;color:#6B8292;">Armada</div><div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.02rem;">{fleet_1}</div></div>
                                 </div>
                                 """,
                                 unsafe_allow_html=True,
@@ -265,7 +263,13 @@ def render_config_explorer() -> None:
                                 st.toast(f"{top1.config_id} dipilih sebagai rencana aktif.")
                                 st.rerun()
                         with wr:
-                            st.plotly_chart(build_network_map(ds, ev1, show_inactive=False, compact=True), width="stretch")
+                            render_nusa_network_map(
+                                ds,
+                                ev1,
+                                mode="mini",
+                                show_inactive_default=False,
+                                height_px=248,
+                            )
 
                 with h_r:
                     with st.container(border=True):

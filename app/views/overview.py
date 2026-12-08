@@ -7,9 +7,9 @@ import streamlit as st
 
 from app.components.charts import (
     build_cost_donut_chart,
-    build_network_map,
     build_nusa_port_fulfillment_chart,
 )
+from app.components.nusa_map import render_nusa_network_map
 from app.components.formatting import fmt_id_num
 from app.components.kpi_cards import (
     render_nusa_fleet_grid_html,
@@ -264,19 +264,19 @@ def render_overview() -> None:
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.45rem;margin:0.7rem 0;">
                     <div style="background:#F6FAFB;border-radius:9px;padding:0.45rem 0.65rem;">
                         <div style="font-size:0.71rem;color:#5C7384;">Armada aktif</div>
-                        <div style="font-family:'Barlow Semi Condensed',sans-serif;font-weight:700;font-size:1.05rem;color:#0F2C40;">{total_ships} kapal</div>
+                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.05rem;color:#0F2C40;">{total_ships} kapal</div>
                     </div>
                     <div style="background:#F6FAFB;border-radius:9px;padding:0.45rem 0.65rem;">
                         <div style="font-size:0.71rem;color:#5C7384;">Transit maks</div>
-                        <div style="font-family:'Barlow Semi Condensed',sans-serif;font-weight:700;font-size:1.05rem;color:#0F2C40;">{fmt_id_num(max_transit, 1)} hari</div>
+                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.05rem;color:#0F2C40;">{fmt_id_num(max_transit, 1)} hari</div>
                     </div>
                     <div style="background:#F6FAFB;border-radius:9px;padding:0.45rem 0.65rem;">
                         <div style="font-size:0.71rem;color:#5C7384;">Slot util total</div>
-                        <div style="font-family:'Barlow Semi Condensed',sans-serif;font-weight:700;font-size:1.05rem;color:#0F2C40;">{fmt_id_num(ev.total_slot_util_pct, 1)}%</div>
+                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.05rem;color:#0F2C40;">{fmt_id_num(ev.total_slot_util_pct, 1)}%</div>
                     </div>
                     <div style="background:#F6FAFB;border-radius:9px;padding:0.45rem 0.65rem;">
                         <div style="font-size:0.71rem;color:#5C7384;">Backhaul util</div>
-                        <div style="font-family:'Barlow Semi Condensed',sans-serif;font-weight:700;font-size:1.05rem;color:#0F2C40;">{fmt_id_num(ev.return_slot_util_pct, 1)}%</div>
+                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.05rem;color:#0F2C40;">{fmt_id_num(ev.return_slot_util_pct, 1)}%</div>
                     </div>
                 </div>
                 """,
@@ -291,7 +291,7 @@ def render_overview() -> None:
                     alt_html.append(
                         f'<div style="display:flex;justify-content:space-between;font-size:0.78rem;padding:0.12rem 0;color:#3B5263;">'
                         f'<span><b>#{idx_a}</b> {alt_r.config_id} <span style="color:#8CA0AE;">({routes_short})</span></span>'
-                        f'<b style="font-family:Barlow Semi Condensed,sans-serif;color:#0F2C40;">{fmt_id_num(alt_r.evaluation.cost_per_teu_idr_m, 2)}</b>'
+                        f'<b style="font-family:Plus Jakarta Sans,sans-serif;color:#0F2C40;">{fmt_id_num(alt_r.evaluation.cost_per_teu_idr_m, 2)}</b>'
                         f'</div>'
                     )
                 st.markdown("".join(alt_html), unsafe_allow_html=True)
@@ -305,41 +305,15 @@ def render_overview() -> None:
                 navigate_to("Configuration Explorer")
 
     with hero_r:
-        with st.container(border=True):
-            m_top1, m_top2 = st.columns([2.2, 1.0])
-            m_top1.markdown("**Peta Jaringan Maritim KPNB (9 Pelabuhan)**")
-            show_cand = m_top2.checkbox("Tampilkan rute kandidat", value=False, key="chk_ov_map_cand")
-
-            fig_map = build_network_map(
-                ds,
-                ev,
-                show_inactive=show_cand,
-                direction_filter="Both Directions",
-                highlight_route="All Active Routes",
-                compact=True,
-            )
-            st.plotly_chart(fig_map, width="stretch")
-
-            # Transshipment per minggu bar strip (matches Screen 01 bottom-right overlay!)
-            ts_cards = []
-            for tp in ds.transshipment_ports:
-                vol = ev.transship_by_port.get(tp, 0.0)
-                lim = ds.ports[tp].transshipment_yard_limit or 1.0
-                pct_u = min(100.0, 100.0 * vol / lim)
-                bar_col = "#D97706" if pct_u >= 92.0 else "#2FB8B7"
-                ts_cards.append(
-                    f'<div style="flex:1;background:#F6FAFB;border:1px solid #E2EEF2;border-radius:9px;padding:0.42rem 0.65rem;">'
-                    f'<div style="display:flex;justify-content:space-between;font-size:0.74rem;margin-bottom:4px;">'
-                    f'<span><b>{tp}</b> <span style="color:#6B8292;">{ds.ports[tp].name.split()[0]}</span></span>'
-                    f'<b style="font-family:Barlow Semi Condensed,sans-serif;color:#0F2C40;">{vol:.0f}/{lim:.0f} TEU</b></div>'
-                    f'<div style="height:5px;background:#DCE7EC;border-radius:999px;overflow:hidden;">'
-                    f'<div style="height:5px;width:{pct_u:.1f}%;background:{bar_col};border-radius:999px;"></div></div></div>'
-                )
-            st.markdown(
-                f'<div style="font-size:0.70rem;font-weight:700;color:#5C7384;letter-spacing:0.04em;margin:0.15rem 0 0.3rem 0;">TRANSSHIPMENT PER MINGGU (KAPASITAS YARD HUB)</div>'
-                f'<div style="display:flex;gap:0.5rem;">{"".join(ts_cards)}</div>',
-                unsafe_allow_html=True,
-            )
+        render_nusa_network_map(
+            ds,
+            ev,
+            mode="overview",
+            show_inactive_default=False,
+            direction_filter="Both Directions",
+            highlight_route="All Active Routes",
+            height_px=476,
+        )
 
     # =========================================================================
     # 3. 5-CARD KPI UTAMA VS BASELINE (WITH VISUAL RANGE TRACKS)
@@ -525,7 +499,7 @@ def render_overview() -> None:
                     f'border-bottom:1px solid #F1F6F8;font-size:0.79rem;">'
                     f'<span>{icon} &nbsp;{lbl}</span>'
                     f'<span><span style="color:#8CA0AE;font-size:0.73rem;margin-right:8px;">{tgt_s}</span>'
-                    f'<b style="font-family:Barlow Semi Condensed,sans-serif;color:#0F2C40;">{act_s}</b></span></div>'
+                    f'<b style="font-family:Plus Jakarta Sans,sans-serif;color:#0F2C40;">{act_s}</b></span></div>'
                 )
             st.markdown("".join(line_html), unsafe_allow_html=True)
 
@@ -557,7 +531,7 @@ def render_overview() -> None:
                 leg_h = "".join(
                     f'<div style="display:flex;justify-content:space-between;font-size:0.78rem;padding:0.24rem 0;">'
                     f'<span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:{col};margin-right:6px;"></span>{nm}</span>'
-                    f'<b style="font-family:Barlow Semi Condensed,sans-serif;">{fmt_id_num(val, 1)}</b></div>'
+                    f'<b style="font-family:Plus Jakarta Sans,sans-serif;">{fmt_id_num(val, 1)}</b></div>'
                     for col, nm, val in items_c
                 )
                 st.markdown(leg_h, unsafe_allow_html=True)

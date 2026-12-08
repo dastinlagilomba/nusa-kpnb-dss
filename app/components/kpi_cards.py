@@ -1,4 +1,4 @@
-"""NUSA Design System — Ocean Palette (#0F2C40 -> #DCF1F3), Barlow Typography & Custom UI Components."""
+"""NUSA Design System — Ocean Palette (#0F2C40 -> #DCF1F3), Plus Jakarta Sans + Inter Typography & Custom UI Components."""
 
 from __future__ import annotations
 
@@ -31,12 +31,15 @@ TEXT_MUTED = "#5C7384"
 
 CUSTOM_CSS = """
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
-    /* Global NUSA Typography & Canvas */
+    /* Global NUSA Typography — Plus Jakarta Sans primary, Inter secondary */
     html, body, [class*="css"], .stApp {
-        font-family: 'Barlow', -apple-system, BlinkMacSystemFont, sans-serif !important;
+        font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
         color: #0F2C40;
+    }
+    p, li, td, th, .nusa-subtitle, .nusa-kpi-sub, .kpi-meta, .dss-context-sub, .nusa-footer {
+        font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     }
     .stApp {
         background-color: #F6FAFB;
@@ -47,11 +50,11 @@ CUSTOM_CSS = """
         max-width: 1420px;
     }
 
-    /* Headings use Barlow Semi Condensed for crisp maritime precision */
+    /* Headings & KPI numbers use Plus Jakarta Sans with crisp tabular numerals */
     h1, h2, h3, h4, h5,
     .nusa-title, .nusa-kpi-num, .nusa-hero-num,
     div[data-testid="stMetricValue"] {
-        font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif !important;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
         font-variant-numeric: tabular-nums;
     }
 
@@ -255,7 +258,7 @@ CUSTOM_CSS = """
         padding-bottom: 0.1rem;
     }
     button[data-baseweb="tab"] {
-        font-family: 'Barlow', sans-serif !important;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
         font-size: 0.90rem !important;
         font-weight: 500 !important;
         color: #5C7384 !important;
@@ -449,7 +452,7 @@ CUSTOM_CSS = """
         border-radius: 5px;
         font-size: 0.72rem;
         font-weight: 700;
-        font-family: 'Barlow Semi Condensed', sans-serif;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
         background: #EEF5F7;
         color: #0F2C40;
         margin-right: 2px;
@@ -499,7 +502,7 @@ CUSTOM_CSS = """
     }
     .nusa-dark-subtile .lbl { font-size: 0.72rem; color: #9BC4D2; font-weight: 600; }
     .nusa-dark-subtile .val {
-        font-family: 'Barlow Semi Condensed', sans-serif;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
         font-size: 1.2rem; font-weight: 700; color: #FFFFFF; margin-top: 0.1rem;
     }
     .nusa-dark-subtile .sub { font-size: 0.72rem; color: #83E7DE; margin-top: 0.05rem; }
@@ -517,7 +520,7 @@ CUSTOM_CSS = """
         width: 48px; height: 48px; border-radius: 50%;
         border: 4px solid #10B981;
         display: flex; align-items: center; justify-content: center;
-        font-family: 'Barlow Semi Condensed', sans-serif;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
         font-weight: 700; font-size: 1.02rem; color: #047857;
         flex-shrink: 0; background: #FFFFFF;
     }
@@ -549,7 +552,7 @@ CUSTOM_CSS = """
         letter-spacing: 0.04em; color: #5C7384; margin-bottom: 0.2rem;
     }
     .dss-context-value {
-        font-family: 'Barlow Semi Condensed', sans-serif;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
         font-size: 1.08rem; font-weight: 700; color: #0F2C40; line-height: 1.25;
     }
     .dss-context-sub { font-size: 0.75rem; color: #6B8292; margin-top: 0.15rem; }
@@ -560,7 +563,7 @@ CUSTOM_CSS = """
     }
     .fin-label { font-size: 0.73rem; font-weight: 600; color: #5C7384; text-transform: uppercase; letter-spacing: 0.03em; }
     .fin-num {
-        font-family: 'Barlow Semi Condensed', sans-serif;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
         font-size: 1.38rem; font-weight: 700; color: #0F2C40; margin: 0.18rem 0 0.1rem 0;
     }
     .fin-delta-pos { font-size: 0.76rem; color: #047857; font-weight: 600; }
@@ -577,7 +580,7 @@ CUSTOM_CSS = """
     .kpi-card-gray { border-top: 3px solid #CBD5E1; }
     .kpi-title { font-size: 0.75rem; font-weight: 600; color: #5C7384; }
     .kpi-value {
-        font-family: 'Barlow Semi Condensed', sans-serif;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
         font-size: 1.45rem; font-weight: 700; color: #0F2C40; margin: 0.2rem 0 0.12rem 0;
     }
     .kpi-meta { font-size: 0.75rem; color: #6B8292; }
@@ -772,45 +775,113 @@ def render_nusa_kpi_track_card(
     """
 
 
+def _vessel_class_svg(vclass: str, status: str) -> str:
+    """
+    Distinct modern-minimalist container ship SVG icon per vessel class (S, M, L),
+    color-coded by ownership status: 'owned', 'charter', or 'layup'.
+    """
+    palette = {
+        "owned":   {"bg": "#0F2C40", "bdr": "1px solid #0F2C40", "hull": "#FFFFFF", "accent": "#83E7DE", "cabin": "#DCF1F3", "title": "Milik beroperasi"},
+        "charter": {"bg": "#E4F4F6", "bdr": "1.5px solid #22738C", "hull": "#0F2C40", "accent": "#2FB8B7", "cabin": "#22738C", "title": "Charter"},
+        "layup":   {"bg": "#F8FAFC", "bdr": "1.2px dashed #94A3B8", "hull": "#94A3B8", "accent": "#CBD5E1", "cabin": "#94A3B8", "title": "Lay-up (tidak beroperasi)"},
+    }[status]
+
+    hull = palette["hull"]
+    acc = palette["accent"]
+    cab = palette["cabin"]
+
+    if vclass == "S":
+        # Compact coastal feeder ship (100 TEU): short hull, 1 container bay, aft wheelhouse
+        svg = (
+            f'<svg width="20" height="14" viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg">'
+            f'<rect x="3.5" y="4.5" width="4" height="5" rx="0.8" fill="{cab}"/>'
+            f'<rect x="4.5" y="2.5" width="2" height="2" rx="0.4" fill="{cab}"/>'
+            f'<rect x="8.8" y="6.2" width="5.2" height="3.3" rx="0.7" fill="{acc}"/>'
+            f'<rect x="14.7" y="6.8" width="3.5" height="2.7" rx="0.6" fill="{acc}" opacity="0.85"/>'
+            f'<path d="M2 10.2H21.6L19.4 13.8C19 14.3 18.4 14.6 17.8 14.6H5.2C4.5 14.6 3.9 14.2 3.5 13.6L2 10.2Z" fill="{hull}"/>'
+            f'</svg>'
+        )
+        tile_w = "30px"
+    elif vclass == "M":
+        # Regional container vessel (250 TEU): mid-length hull, 2 stacked container bays, mid-aft bridge & funnel
+        svg = (
+            f'<svg width="26" height="14" viewBox="0 0 32 16" fill="none" xmlns="http://www.w3.org/2000/svg">'
+            f'<rect x="4.2" y="3.5" width="4.4" height="6" rx="0.8" fill="{cab}"/>'
+            f'<rect x="5.4" y="1.5" width="2" height="2" rx="0.4" fill="{cab}"/>'
+            f'<rect x="10" y="6.4" width="5.5" height="3.1" rx="0.6" fill="{acc}"/>'
+            f'<rect x="10" y="3.3" width="5.5" height="2.5" rx="0.6" fill="{acc}" opacity="0.78"/>'
+            f'<rect x="16.4" y="6.4" width="5.5" height="3.1" rx="0.6" fill="{acc}"/>'
+            f'<rect x="16.4" y="3.8" width="5.5" height="2.0" rx="0.6" fill="{acc}" opacity="0.78"/>'
+            f'<rect x="22.8" y="6.8" width="3.8" height="2.7" rx="0.6" fill="{acc}" opacity="0.85"/>'
+            f'<path d="M2 10.2H29.8L27.1 13.9C26.7 14.4 26.1 14.7 25.4 14.7H5.4C4.7 14.7 4 14.3 3.6 13.7L2 10.2Z" fill="{hull}"/>'
+            f'</svg>'
+        )
+        tile_w = "36px"
+    else:
+        # Mainline ocean container ship (500 TEU): long sweeping hull, 3 tall container stacks, tall superstructure tower
+        svg = (
+            f'<svg width="32" height="15" viewBox="0 0 40 17" fill="none" xmlns="http://www.w3.org/2000/svg">'
+            f'<rect x="4.5" y="2.8" width="4.8" height="7.4" rx="0.8" fill="{cab}"/>'
+            f'<rect x="5.7" y="0.8" width="2.4" height="2.2" rx="0.4" fill="{cab}"/>'
+            f'<rect x="10.8" y="7.1" width="6.2" height="3.1" rx="0.6" fill="{acc}"/>'
+            f'<rect x="10.8" y="3.8" width="6.2" height="2.7" rx="0.6" fill="{acc}" opacity="0.82"/>'
+            f'<rect x="18" y="7.1" width="6.2" height="3.1" rx="0.6" fill="{acc}"/>'
+            f'<rect x="18" y="3.8" width="6.2" height="2.7" rx="0.6" fill="{acc}" opacity="0.82"/>'
+            f'<rect x="18" y="1.4" width="6.2" height="1.9" rx="0.5" fill="{acc}" opacity="0.62"/>'
+            f'<rect x="25.2" y="7.1" width="6.2" height="3.1" rx="0.6" fill="{acc}"/>'
+            f'<rect x="25.2" y="4.2" width="6.2" height="2.3" rx="0.6" fill="{acc}" opacity="0.82"/>'
+            f'<rect x="32.3" y="7.5" width="3.6" height="2.7" rx="0.5" fill="{acc}" opacity="0.72"/>'
+            f'<path d="M2 10.9H38L35 14.9C34.5 15.4 33.9 15.7 33.2 15.7H5.8C5 15.7 4.3 15.3 3.8 14.6L2 10.9Z" fill="{hull}"/>'
+            f'</svg>'
+        )
+        tile_w = "42px"
+
+    return (
+        f'<span title="Kelas {vclass} · {palette["title"]}" '
+        f'style="display:inline-flex;align-items:center;justify-content:center;'
+        f'width:{tile_w};height:25px;border-radius:7px;background:{palette["bg"]};'
+        f'border:{palette["bdr"]};margin-right:4px;margin-bottom:2px;vertical-align:middle;">'
+        f'{svg}</span>'
+    )
+
+
 def render_nusa_fleet_grid_html(ev: NetworkEvaluation) -> str:
-    """Visual ship-slot grid for Kelas S, M, L matching Screen 01 Komposisi Armada."""
+    """Visual ship-class silhouette grid for Kelas S, M, L matching Screen 01 Komposisi Armada."""
+    class_meta = {
+        "S": "Feeder · 100 TEU",
+        "M": "Regional · 250 TEU",
+        "L": "Mainline · 500 TEU",
+    }
     rows_html = []
     for k in ("S", "M", "L"):
         fb = ev.fleet.by_type.get(k)
         if fb is None:
             continue
-        icons = []
-        for _ in range(fb.owned_used):
-            icons.append(
-                '<span title="Milik beroperasi" style="display:inline-flex;align-items:center;justify-content:center;'
-                'width:22px;height:22px;border-radius:6px;background:#0F2C40;color:#FFFFFF;font-size:0.72rem;margin-right:3px;">■</span>'
-            )
-        for _ in range(fb.chartered):
-            icons.append(
-                '<span title="Charter" style="display:inline-flex;align-items:center;justify-content:center;'
-                'width:22px;height:22px;border-radius:6px;background:#DCF1F3;border:1.5px solid #22738C;color:#22738C;font-size:0.72rem;margin-right:3px;">■</span>'
-            )
-        for _ in range(fb.layup):
-            icons.append(
-                '<span title="Lay-up" style="display:inline-flex;align-items:center;justify-content:center;'
-                'width:22px;height:22px;border-radius:6px;background:#F8FAFC;border:1px dashed #94A3B8;color:#94A3B8;font-size:0.72rem;margin-right:3px;">□</span>'
-            )
+        icons = (
+            [_vessel_class_svg(k, "owned") for _ in range(fb.owned_used)]
+            + [_vessel_class_svg(k, "charter") for _ in range(fb.chartered)]
+            + [_vessel_class_svg(k, "layup") for _ in range(fb.layup)]
+        )
         max_cap = fb.owned_available + fb.max_charter
         rows_html.append(
-            f'<div style="display:flex;align-items:center;justify-content:space-between;padding:0.32rem 0;border-bottom:1px solid #F1F6F8;">'
-            f'<span style="font-weight:600;font-size:0.82rem;color:#0F2C40;width:62px;">Kelas {k}</span>'
-            f'<div style="flex:1;">{"".join(icons) or "<span style=color:#94A3B8>—</span>"}</div>'
-            f'<span style="font-family:Barlow Semi Condensed,sans-serif;font-weight:700;font-size:0.86rem;color:#0F2C40;">{fb.required}/{max_cap}</span>'
+            f'<div style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;padding:0.42rem 0;border-bottom:1px solid #F1F6F8;">'
+            f'<div style="width:92px;flex-shrink:0;">'
+            f'<div style="font-weight:700;font-size:0.82rem;color:#0F2C40;line-height:1.15;">Kelas {k}</div>'
+            f'<div style="font-size:0.67rem;color:#6B8292;font-family:\'Inter\',sans-serif;">{class_meta[k]}</div>'
+            f'</div>'
+            f'<div style="flex:1;display:flex;flex-wrap:wrap;align-items:center;">{"".join(icons) or "<span style=color:#94A3B8>—</span>"}</div>'
+            f'<span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:0.86rem;color:#0F2C40;font-variant-numeric:tabular-nums;">{fb.required}/{max_cap}</span>'
             f'</div>'
         )
     own_tot = sum(fb.owned_used for fb in ev.fleet.by_type.values())
     cht_tot = sum(fb.chartered for fb in ev.fleet.by_type.values())
     lay_tot = sum(fb.layup for fb in ev.fleet.by_type.values())
     legend = (
-        f'<div style="font-size:0.72rem;color:#5C7384;margin-top:0.55rem;">'
-        f'<span style="color:#0F2C40;">■</span> Milik ({own_tot}) &nbsp;·&nbsp; '
-        f'<span style="color:#22738C;">■</span> Charter ({cht_tot}) &nbsp;·&nbsp; '
-        f'<span style="color:#94A3B8;">□</span> Lay-up ({lay_tot})</div>'
+        f'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;font-size:0.72rem;color:#5C7384;margin-top:0.55rem;font-family:\'Inter\',sans-serif;">'
+        f'<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:11px;height:11px;border-radius:3px;background:#0F2C40;display:inline-block;"></span> Milik ({own_tot})</span>'
+        f'<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:11px;height:11px;border-radius:3px;background:#E4F4F6;border:1.5px solid #22738C;display:inline-block;"></span> Charter ({cht_tot})</span>'
+        f'<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:11px;height:11px;border-radius:3px;background:#F8FAFC;border:1.2px dashed #94A3B8;display:inline-block;"></span> Lay-up ({lay_tot})</span>'
+        f'</div>'
     )
     return "".join(rows_html) + legend
 
@@ -837,7 +908,7 @@ def render_nusa_freq_matrix_html(ds, ev: NetworkEvaluation) -> str:
         status_col = "#047857" if pp.calls_compliant else "#B91C1C"
         rows.append(
             f'<div style="display:flex;align-items:center;justify-content:space-between;padding:0.22rem 0;">'
-            f'<span style="font-family:Barlow Semi Condensed,sans-serif;font-weight:700;font-size:0.84rem;color:#0F2C40;width:44px;">{pcode}</span>'
+            f'<span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:0.84rem;color:#0F2C40;width:44px;">{pcode}</span>'
             f'<div style="flex:1;">{"".join(boxes)}</div>'
             f'<span style="font-size:0.78rem;font-weight:600;color:{status_col};">{pp.calls_per_week} / min {pp.min_calls_per_week}</span>'
             f'</div>'

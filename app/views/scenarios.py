@@ -306,7 +306,7 @@ def render_scenarios() -> None:
                 st1.markdown(
                     f'<div class="nusa-card {"nusa-card-top-pass" if ops_ok else "nusa-card-top-fail"}">'
                     f'<div style="font-size:0.74rem;color:#5C7384;">Masih bisa beroperasi?</div>'
-                    f'<div style="font-family:Barlow Semi Condensed,sans-serif;font-size:1.55rem;font-weight:700;color:{"#047857" if ops_ok else "#B91C1C"};">'
+                    f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.55rem;font-weight:700;color:{"#047857" if ops_ok else "#B91C1C"};">'
                     f'{"✓ Ya" if ops_ok else "✕ Tidak"}</div>'
                     f'<div style="font-size:0.73rem;color:#6B8292;">{"Jaringan tetap feasible tanpa pelanggaran kapasitas" if ops_ok else "Terdapat pelanggaran kapasitas/transit"}</div></div>',
                     unsafe_allow_html=True,
@@ -314,7 +314,7 @@ def render_scenarios() -> None:
                 st2.markdown(
                     f'<div class="nusa-card {"nusa-card-top-pass" if kpi_ok else "nusa-card-top-fail"}">'
                     f'<div style="font-size:0.74rem;color:#5C7384;">Lolos semua 8 KPI?</div>'
-                    f'<div style="font-family:Barlow Semi Condensed,sans-serif;font-size:1.55rem;font-weight:700;color:{"#047857" if kpi_ok else "#B91C1C"};">'
+                    f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.55rem;font-weight:700;color:{"#047857" if kpi_ok else "#B91C1C"};">'
                     f'{"✓ Ya · 8/8" if kpi_ok else f"✕ Tidak · {sum(active_eval.kpi_pass.values())}/8"}</div>'
                     f'<div style="font-size:0.73rem;color:#6B8292;">Cost/TEU {fmt_id_num(active_eval.cost_per_teu_idr_m, 2)} vs batas {fmt_id_num(t.max_cost_per_teu_idr_m, 2)}</div></div>',
                     unsafe_allow_html=True,
@@ -323,7 +323,7 @@ def render_scenarios() -> None:
                 st3.markdown(
                     f'<div class="nusa-card {"nusa-card-top-pass" if prof_ok else "nusa-card-top-fail"}">'
                     f'<div style="font-size:0.74rem;color:#5C7384;">Masih untung?</div>'
-                    f'<div style="font-family:Barlow Semi Condensed,sans-serif;font-size:1.55rem;font-weight:700;color:{"#047857" if prof_ok else "#B91C1C"};">'
+                    f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.55rem;font-weight:700;color:{"#047857" if prof_ok else "#B91C1C"};">'
                     f'{"✓ Ya" if prof_ok else "⚠ Tidak"}</div>'
                     f'<div style="font-size:0.73rem;color:#6B8292;">Kontribusi {"+" if con_a >= 0 else "-"}Rp {fmt_id_num(abs(con_a), 2)} M per tahun</div></div>',
                     unsafe_allow_html=True,

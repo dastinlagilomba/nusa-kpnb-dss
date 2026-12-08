@@ -8,10 +8,10 @@ import pandas as pd
 import streamlit as st
 
 from app.components.charts import (
-    build_network_map,
     build_nusa_leg_grouped_chart,
     build_nusa_port_fulfillment_chart,
 )
+from app.components.nusa_map import render_nusa_network_map
 from app.components.formatting import fmt_id_num
 from app.components.kpi_cards import (
     render_nusa_freq_matrix_html,
@@ -205,7 +205,7 @@ def render_solution_detail() -> None:
                     cap_teu = ds.vessels[insp_mode.vessel_type].capacity_teu
                     st.markdown(
                         f"""
-                        <div style="font-family:'Barlow Semi Condensed',sans-serif;font-weight:700;font-size:1.12rem;color:#0F2C40;margin-top:0.25rem;">
+                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.12rem;color:#0F2C40;margin-top:0.25rem;">
                             {insp_mode.route_code} · {rspec.outbound_sequence[0]} → {rspec.outbound_sequence[-1]}
                         </div>
                         <div style="font-size:0.74rem;color:#5C7384;margin-bottom:0.55rem;">
@@ -252,15 +252,15 @@ def render_solution_detail() -> None:
         with map_col:
             with st.container(border=True):
                 show_inactive = st.checkbox("Tampilkan rute kandidat lain", value=False, key="chk_sol_map_inactive")
-                fig_map = build_network_map(
+                render_nusa_network_map(
                     dataset=ds,
                     ev=ev,
-                    show_inactive=show_inactive,
+                    mode="solution_detail",
+                    show_inactive_default=show_inactive,
                     direction_filter=direction_filter,
                     highlight_route=highlight_route,
-                    compact=False,
+                    height_px=470,
                 )
-                st.plotly_chart(fig_map, width="stretch")
 
         # Bottom: Bandingkan dengan baseline (Screen 04)
         with st.container(border=True):
@@ -394,7 +394,7 @@ def render_solution_detail() -> None:
                 ]
                 pl_html = "".join(
                     f'<div style="display:flex;justify-content:space-between;padding:0.32rem 0;border-bottom:1px solid #F1F6F8;font-size:0.83rem;">'
-                    f'<span style="color:#5C7384;">{k}</span><b style="font-family:Barlow Semi Condensed,sans-serif;color:{c};">{v}</b></div>'
+                    f'<span style="color:#5C7384;">{k}</span><b style="font-family:Plus Jakarta Sans,sans-serif;color:{c};">{v}</b></div>'
                     for k, v, c in pl_rows
                 )
                 st.markdown(pl_html, unsafe_allow_html=True)
@@ -415,7 +415,7 @@ def render_solution_detail() -> None:
                     f'<div style="display:flex;align-items:center;gap:8px;font-size:0.77rem;margin-bottom:5px;">'
                     f'<b style="width:26px;">{m.route_code}</b>'
                     f'<div style="flex:1;height:7px;background:#E6F0F3;border-radius:999px;"><div style="height:7px;width:{100*((m.annual_fuel_cost_idr_m+m.annual_port_call_cost_idr_m)/1000)/max_var:.1f}%;background:#2FB8B7;border-radius:999px;"></div></div>'
-                    f'<span style="font-family:Barlow Semi Condensed,sans-serif;font-weight:700;width:44px;text-align:right;">{fmt_id_num((m.annual_fuel_cost_idr_m+m.annual_port_call_cost_idr_m)/1000, 1)}</span></div>'
+                    f'<span style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;width:44px;text-align:right;">{fmt_id_num((m.annual_fuel_cost_idr_m+m.annual_port_call_cost_idr_m)/1000, 1)}</span></div>'
                     for m in active_sorted
                 )
                 st.markdown(var_h, unsafe_allow_html=True)
@@ -433,7 +433,7 @@ def render_solution_detail() -> None:
                 col.markdown(
                     f'<div style="background:#F6FAFB;border:1px solid #E2EEF2;border-radius:10px;padding:0.65rem 0.8rem;">'
                     f'<div style="font-size:0.80rem;"><b>{tp}</b> <span style="color:#6B8292;">{ds.ports[tp].name}</span></div>'
-                    f'<div style="font-family:Barlow Semi Condensed,sans-serif;font-size:1.32rem;font-weight:700;color:#0F2C40;margin:0.15rem 0;">'
+                    f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.32rem;font-weight:700;color:#0F2C40;margin:0.15rem 0;">'
                     f'{vol:.0f} <span style="font-size:0.8rem;font-weight:500;color:#6B8292;">/ {lim:.0f} TEU/mgg ({pct_u:.0f}%)</span></div>'
                     f'<div style="height:6px;background:#DCE7EC;border-radius:999px;"><div style="height:6px;width:{pct_u:.1f}%;background:{bar_c};border-radius:999px;"></div></div>'
                     f'</div>',

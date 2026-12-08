@@ -1,0 +1,987 @@
+"""Interactive Cartographic Archipelago Map Component for NUSA — KPNB Network DSS.
+
+Renders a high-precision nautical-chart SVG inside Streamlit (`components.html`) with:
+  - Exact 9-port relative positions derived strictly via Classical MDS from Tabel D.2
+  - Detailed multi-layer Indonesian-style archipelago coastlines, bathymetry shelf halos,
+    lat/lon nautical graticules, and sea/island typography
+  - Smooth Bezier curved shipping lanes with white halo outlines and dashed/solid styles
+  - Minimalist double-ring Hub markers, clean Branch Port pins, and amber 3TP triangles
+  - Live interactive Layer Peta toggles, Zoom (+/- / Reset), drag-pan, rich hover tooltips,
+    and glassmorphic Transshipment per Minggu overlay (Overview mode)
+  - Three calibrated modes: 'overview', 'solution_detail', and 'mini' (Config Explorer)
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import math
+from typing import Optional
+
+import streamlit.components.v1 as components
+
+from app.components.charts import compute_distance_mds_coords
+from kpnb.data_loader import KPNBDataset
+from kpnb.kpi_calculator import NetworkEvaluation
+
+# NUSA Official Route Colors & Dash Styles (matching cartographic reference)
+_MAP_ROUTE_STYLE: dict[str, dict] = {
+    "R1": {"color": "#0F2C40", "dash": "", "width": 2.6},
+    "R2": {"color": "#0F2C40", "dash": "", "width": 2.7},
+    "R3": {"color": "#22738C", "dash": "", "width": 2.5},
+    "R4": {"color": "#2FB8B7", "dash": "", "width": 2.5},
+    "R5": {"color": "#1B5E75", "dash": "", "width": 2.5},
+    "R6": {"color": "#38B2AC", "dash": "6 4", "width": 2.3},
+    "R7": {"color": "#22738C", "dash": "", "width": 2.7},
+    "R8": {"color": "#2FB8B7", "dash": "7 5", "width": 2.4},
+}
+
+# Curvature offsets in SVG coordinate units so overlapping legs separate cleanly
+_SVG_ROUTE_CURVE: dict[str, float] = {
+    "R1": 16.0,
+    "R2": -12.0,
+    "R3": -14.0,
+    "R4": 15.0,
+    "R5": 18.0,
+    "R6": -18.0,
+    "R7": -10.0,
+    "R8": -20.0,
+}
+
+# Label placement (dx, dy, text_anchor) tuned per port so labels NEVER collide with route lines
+_PORT_LABEL_OFFSETS: dict[str, tuple[float, float, str]] = {
+    "TKU": (10.0, -10.0, "start"),
+    "TSM": (10.0, 20.0, "start"),
+    "BNR": (-12.0, -10.0, "end"),
+    "TRB": (12.0, -9.0, "start"),
+    "PGD": (-10.0, 19.0, "end"),
+    "LSJ": (10.0, 20.0, "start"),
+    "KRT": (13.0, 4.0, "start"),
+    "TMT": (12.0, -8.0, "start"),
+    "SRD": (-10.0, -10.0, "end"),
+}
+
+_MINI_LABEL_OFFSETS: dict[str, tuple[float, float, str]] = {
+    "TKU": (0.0, -14.0, "middle"),
+    "TSM": (-6.0, 20.0, "middle"),
+    "BNR": (-10.0, -13.0, "end"),
+    "TRB": (8.0, -13.0, "start"),
+    "PGD": (-8.0, 20.0, "end"),
+    "LSJ": (8.0, 20.0, "start"),
+    "KRT": (13.0, 14.0, "start"),
+    "TMT": (8.0, -13.0, "start"),
+    "SRD": (0.0, -14.0, "middle"),
+}
+
+
+def _nm_to_svg(x_nm: float, y_nm: float) -> tuple[float, float]:
+    """
+    Map exact Classical MDS nautical-mile coordinates into SVG viewBox (0..1000 x 0..560).
+    x_nm in [-210, 2590] -> svg_x in [0, 1000]
+    y_nm in [-315, 315]  -> svg_y in [560, 0] (north up)
+    """
+    sx = (x_nm + 210.0) * (1000.0 / 2800.0)
+    sy = 280.0 - (y_nm * (560.0 / 630.0))
+    return round(sx, 2), round(sy, 2)
+
+
+def _quad_bezier_path(x0: float, y0: float, x1: float, y1: float, curve: float) -> tuple[str, float, float, float]:
+    """Return SVG quadratic Bezier path d-string, midpoint (mx, my), and tangent angle in degrees."""
+    mx, my = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    dx, dy = x1 - x0, y1 - y0
+    norm = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / norm, dx / norm
+    cx = mx + nx * curve
+    cy = my + ny * curve
+    # Exact curve midpoint at t=0.5
+    pmx = 0.25 * x0 + 0.5 * cx + 0.25 * x1
+    pmy = 0.25 * y0 + 0.5 * cy + 0.25 * y1
+    ang = math.degrees(math.atan2(dy, dx))
+    d = f"M {x0:.1f},{y0:.1f} Q {cx:.1f},{cy:.1f} {x1:.1f},{y1:.1f}"
+    return d, round(pmx, 1), round(pmy, 1), round(ang, 1)
+
+
+# Detailed organic Indonesian-style archipelago landmasses calibrated to exact Tabel D.2 MDS port nodes:
+# TKU~(75,280), TSM~(228,340), BNR~(385,193), TRB~(499,164), PGD~(416,397),
+# LSJ~(526,429), KRT~(617,323), TMT~(712,244), SRD~(920,280)
+_ARCHIPELAGO_ISLANDS_SVG = """
+  <!-- Shallow coastal bathymetry shelf contours (gives realistic nautical chart depth) -->
+  <g id="bathymetry-shelves" opacity="0.72" filter="url(#softBlur)">
+    <!-- Western / Semeru shelf -->
+    <path d="M -25,115 C 35,105 95,125 142,162 C 185,196 225,248 265,282 C 308,318 300,375 245,405
+             C 188,435 120,445 65,425 C 12,406 -18,370 -28,325 Z" fill="#C6E4EA"/>
+    <!-- Northern Bone-Rimba shelf -->
+    <path d="M 225,22 C 290,5 415,-5 525,24 C 588,42 630,98 625,152 C 618,205 568,236 512,232
+             C 455,228 418,242 365,240 C 310,238 258,215 232,170 C 208,128 195,55 225,22 Z" fill="#C6E4EA"/>
+    <!-- Southern Gading-Senja shelf -->
+    <path d="M 325,355 C 385,332 465,340 538,372 C 598,398 632,452 608,505 C 578,556 472,568 388,548
+             C 325,532 285,485 292,430 C 296,395 304,366 325,355 Z" fill="#C6E4EA"/>
+    <!-- Central-East Timur-Mutiara shelf -->
+    <path d="M 565,270 C 618,215 692,188 765,198 C 824,206 856,258 836,315 C 814,376 742,418 672,414
+             C 608,410 554,368 552,315 C 550,295 556,280 565,270 Z" fill="#C6E4EA"/>
+    <!-- Far-East Sorindo shelf -->
+    <path d="M 865,212 C 915,175 985,175 1030,210 L 1030,455 C 975,470 905,448 876,392
+             C 850,342 842,258 865,212 Z" fill="#C6E4EA"/>
+    <!-- Outer decorative islets shelves -->
+    <path d="M 65,455 C 125,438 212,455 245,500 C 268,532 238,572 170,572 C 102,572 48,530 48,492 Z" fill="#CEE8EE"/>
+    <path d="M 742,438 C 795,418 862,436 880,478 C 895,512 855,545 796,538 C 742,532 715,478 742,438 Z" fill="#CEE8EE"/>
+  </g>
+
+  <!-- Secondary shallower contour rings -->
+  <g id="bathymetry-inner" opacity="0.65">
+    <path d="M -15,148 C 35,140 82,162 118,195 C 155,228 192,265 232,298 C 266,326 262,365 218,385
+             C 168,408 105,412 58,392 C 12,372 -12,340 -18,295 Z" fill="#D8EFF3"/>
+    <path d="M 262,48 C 325,26 425,22 508,52 C 562,72 595,114 588,154 C 580,192 544,212 496,208
+             C 448,204 416,220 374,218 C 328,215 288,192 268,158 C 248,122 235,70 262,48 Z" fill="#D8EFF3"/>
+    <path d="M 358,376 C 405,358 468,365 524,394 C 570,418 594,458 574,495 C 550,536 468,544 404,524
+             C 352,508 322,472 328,430 C 332,402 340,384 358,376 Z" fill="#D8EFF3"/>
+    <path d="M 594,284 C 636,242 695,216 752,226 C 798,234 824,274 806,318 C 786,364 732,394 676,390
+             C 626,386 584,352 582,312 C 580,298 586,292 594,284 Z" fill="#D8EFF3"/>
+  </g>
+
+  <!-- Crisp detailed white Indonesian-style archipelago islands -->
+  <g id="archipelago-land" fill="#FFFFFF" stroke="#A7CFD9" stroke-width="1.25" stroke-linejoin="round" filter="url(#landShadow)">
+    <!-- 1. Western Mainland (P. Karang / Semeru — cradles TKU at ~(75,280) and TSM at ~(228,340)) -->
+    <path d="M -18,176 L 12,172 L 32,188 L 46,184 L 64,205 L 58,224 L 74,242 L 68,260
+             L 78,274 L 72,285 L 86,294 L 108,292 L 126,306 L 148,304 L 166,318 L 194,322
+             L 216,334 L 228,343 L 240,336 L 254,344 L 246,362 L 224,376 L 196,374 L 176,386
+             L 148,382 L 122,392 L 96,380 L 74,388 L 48,374 L 24,378 L 2,356 L -18,348 Z"/>
+    <!-- Western offshore islets -->
+    <path d="M 96,248 L 114,242 L 128,252 L 122,266 L 104,268 L 94,258 Z"/>
+    <path d="M 16,128 L 38,118 L 62,124 L 78,140 L 66,154 L 42,150 L 22,144 Z"/>
+    <path d="M 88,438 L 116,428 L 154,436 L 182,456 L 204,452 L 222,470 L 206,494 L 176,502
+             L 144,492 L 118,504 L 94,486 L 78,464 Z"/>
+    <path d="M 22,456 L 44,448 L 64,460 L 58,482 L 34,484 L 18,472 Z"/>
+
+    <!-- 2. Northern Main Island (P. Bone & Teluk Rimba — cradles BNR at ~(385,193) and TRB at ~(499,164)) -->
+    <path d="M 284,82 L 312,62 L 342,68 L 368,48 L 404,42 L 434,54 L 466,38 L 502,44
+             L 530,66 L 558,74 L 578,100 L 572,126 L 552,146 L 528,150 L 506,162 L 496,168
+             L 482,156 L 456,162 L 432,176 L 408,180 L 388,195 L 372,190 L 352,196 L 328,184
+             L 304,190 L 284,174 L 296,154 L 278,136 L 288,112 L 274,98 Z"/>
+    <!-- Northern atolls & peninsulas -->
+    <path d="M 165,42 L 198,28 L 236,34 L 254,54 L 232,74 L 200,72 L 176,62 Z"/>
+    <path d="M 592,62 L 624,52 L 652,66 L 664,92 L 642,106 L 614,98 L 594,82 Z"/>
+    <path d="M 672,118 L 696,110 L 718,124 L 708,144 L 684,142 Z"/>
+    <path d="M 208,118 L 232,112 L 246,126 L 234,140 L 212,136 Z"/>
+
+    <!-- 3. Southern Island Group (P. Gading & Labuan Senja — cradles PGD at ~(416,397) and LSJ at ~(526,429)) -->
+    <path d="M 358,402 L 382,390 L 406,395 L 418,399 L 434,394 L 456,408 L 468,432
+             L 454,458 L 432,472 L 404,468 L 382,482 L 356,472 L 344,446 L 352,424 Z"/>
+    <path d="M 488,436 L 512,424 L 528,430 L 548,426 L 568,442 L 584,466 L 574,494
+             L 552,512 L 522,516 L 496,502 L 484,478 L 492,456 Z"/>
+    <!-- Southern small islets (Kep. Selatan) -->
+    <path d="M 294,458 L 318,450 L 334,468 L 320,486 L 296,480 Z"/>
+    <path d="M 604,474 L 634,464 L 660,478 L 652,502 L 620,504 L 602,490 Z"/>
+    <path d="M 676,496 L 706,488 L 724,504 L 710,522 L 682,516 Z"/>
+    <path d="M 756,456 L 788,444 L 822,452 L 840,476 L 824,498 L 792,500 L 764,484 Z"/>
+
+    <!-- 4. Central-East Island (P. Timur / Mutiara — cradles KRT at ~(617,323) and TMT at ~(712,244)) -->
+    <path d="M 615,322 L 634,306 L 652,282 L 678,266 L 698,246 L 714,243 L 732,250
+             L 756,244 L 782,258 L 796,286 L 788,318 L 766,342 L 736,356 L 704,372
+             L 672,368 L 646,356 L 626,342 Z"/>
+    <!-- North-East islets -->
+    <path d="M 752,188 L 784,176 L 814,186 L 826,208 L 802,222 L 772,216 L 754,202 Z"/>
+    <path d="M 836,154 L 866,144 L 892,158 L 882,178 L 852,176 Z"/>
+
+    <!-- 5. Far-East Island (P. Sorindo — cradles SRD at ~(920,280)) -->
+    <path d="M 920,278 L 938,256 L 964,238 L 994,226 L 1018,232 L 1018,404
+             L 986,412 L 954,398 L 930,374 L 916,344 L 924,316 L 914,296 Z"/>
+    <path d="M 884,396 L 908,388 L 924,404 L 914,424 L 888,418 Z"/>
+  </g>
+"""
+
+_SEA_LABELS_SVG = """
+  <g id="nautical-labels" font-family="'Plus Jakarta Sans','Inter',sans-serif" pointer-events="none">
+    <!-- Sea & Strait Labels -->
+    <text x="155" y="256" font-size="9.5" font-style="italic" font-weight="500" fill="#6D9BAA" letter-spacing="0.06em" opacity="0.82">Selat Semeru</text>
+    <text x="362" y="294" font-size="11" font-style="italic" font-weight="600" fill="#5D8F9E" letter-spacing="0.18em" opacity="0.72">LAUT BAHARI</text>
+    <text x="582" y="136" font-size="9" font-style="italic" font-weight="500" fill="#6D9BAA" letter-spacing="0.08em" opacity="0.72">Laut Utara</text>
+    <text x="556" y="472" font-size="10.5" font-style="italic" font-weight="600" fill="#5D8F9E" letter-spacing="0.16em" opacity="0.68">SAMUDRA SELATAN</text>
+    <text x="790" y="388" font-size="10" font-style="italic" font-weight="600" fill="#5D8F9E" letter-spacing="0.16em" opacity="0.68">LAUT TIMUR RAYA</text>
+
+    <!-- Subtle Island Names -->
+    <text x="380" y="114" font-size="8" font-weight="600" fill="#8DAAB5" letter-spacing="0.1em">P. BONE</text>
+    <text x="148" y="472" font-size="7.5" font-weight="600" fill="#8DAAB5" letter-spacing="0.08em">P. SEMERU</text>
+    <text x="394" y="446" font-size="7.5" font-weight="600" fill="#8DAAB5" letter-spacing="0.08em">P. GADING</text>
+    <text x="698" y="318" font-size="7.5" font-weight="600" fill="#8DAAB5" letter-spacing="0.08em">P. TIMUR</text>
+    <text x="782" y="478" font-size="7.2" font-weight="600" fill="#8DAAB5" letter-spacing="0.08em">KEP. SELATAN</text>
+    <text x="954" y="346" font-size="7.5" font-weight="600" fill="#8DAAB5" letter-spacing="0.08em">P. SORINDO</text>
+  </g>
+"""
+
+_GRATICULE_SVG = """
+  <g id="nautical-graticule" stroke="#85B5C2" stroke-opacity="0.22" stroke-width="0.75" pointer-events="none">
+    <line x1="140" y1="0" x2="140" y2="560"/>
+    <line x1="340" y1="0" x2="340" y2="560"/>
+    <line x1="540" y1="0" x2="540" y2="560"/>
+    <line x1="740" y1="0" x2="740" y2="560"/>
+    <line x1="940" y1="0" x2="940" y2="560"/>
+    <line x1="0" y1="120" x2="1000" y2="120"/>
+    <line x1="0" y1="280" x2="1000" y2="280"/>
+    <line x1="0" y1="440" x2="1000" y2="440"/>
+  </g>
+  <g id="graticule-ticks" font-family="'Inter',sans-serif" font-size="7.5" fill="#7CA4B0" opacity="0.78" pointer-events="none">
+    <text x="144" y="551">110°BT</text>
+    <text x="344" y="551">115°BT</text>
+    <text x="544" y="551">120°BT</text>
+    <text x="744" y="551">125°BT</text>
+    <text x="944" y="551">130°BT</text>
+    <text x="6" y="276">5°LS</text>
+    <text x="6" y="436">8°LS</text>
+  </g>
+"""
+
+
+def build_nusa_cartographic_map_html(
+    dataset: KPNBDataset,
+    ev: NetworkEvaluation,
+    *,
+    mode: str = "overview",
+    show_inactive_default: bool = False,
+    direction_filter: str = "Both Directions",
+    highlight_route: str = "All Active Routes",
+    height_px: int = 470,
+) -> str:
+    """
+    Build a complete self-contained HTML+SVG interactive cartographic archipelago map.
+    mode:
+      - 'overview'        : Full nautical map + live Layer Peta card + Zoom controls + Legend pill + Transshipment card
+      - 'solution_detail' : Full nautical map + Route highlight/dimming + leg load pills + scale bar + Zoom controls
+      - 'mini'            : Ultra-clean compact map for Config Explorer (crisp small pins, short codes, inline bottom route strip)
+    """
+    port_coords_nm, rmse_nm = compute_distance_mds_coords(dataset)
+    svg_coords = {p: _nm_to_svg(x, y) for p, (x, y) in port_coords_nm.items()}
+
+    active_by_code = {m.route_code: m for m in ev.active_modes}
+    leg_lookup = {
+        (lu.route_code, lu.direction, lu.from_port, lu.to_port): lu
+        for lu in ev.leg_utilizations
+    }
+    ts_set = set(dataset.transshipment_ports)
+    is_mini = mode == "mini"
+
+    # 1. Build Inactive Candidate Route Paths
+    inactive_paths_svg: list[str] = []
+    for rcode, rspec in sorted(dataset.routes.items()):
+        if rcode in active_by_code:
+            continue
+        curve = _SVG_ROUTE_CURVE.get(rcode, 0.0)
+        seq_str = " → ".join(rspec.outbound_sequence)
+        tip = html.escape(f"<b>{rcode} — {rspec.name}</b><br>Status: Kandidat tidak aktif<br>Urutan: {seq_str}")
+        for u, w in rspec.outbound_legs:
+            x0, y0 = svg_coords[u]
+            x1, y1 = svg_coords[w]
+            d_str, _, _, _ = _quad_bezier_path(x0, y0, x1, y1, curve)
+            inactive_paths_svg.append(
+                f'<path class="route-cand" d="{d_str}" fill="none" stroke="#89A4B2" '
+                f'stroke-width="1.5" stroke-dasharray="4 4" opacity="0.58" '
+                f'data-tip="{tip}"/>'
+            )
+
+    # 2. Build Active Route Paths (halo + crisp colored lane + optional direction arrow / leg pill)
+    active_paths_svg: list[str] = []
+    leg_badges_svg: list[str] = []
+    mini_legend_chips: list[str] = []
+
+    for rcode in sorted(active_by_code.keys()):
+        m = active_by_code[rcode]
+        rspec = dataset.routes[rcode]
+        st_cfg = _MAP_ROUTE_STYLE.get(rcode, {"color": "#22738C", "dash": "", "width": 2.5})
+        color = st_cfg["color"]
+        dash = st_cfg["dash"]
+        base_w = st_cfg["width"] if not is_mini else max(2.2, st_cfg["width"] - 0.1)
+        is_dim = (highlight_route != "All Active Routes") and (highlight_route != rcode)
+        opacity = 0.18 if is_dim else 0.96
+        curve = _SVG_ROUTE_CURVE.get(rcode, 10.0)
+        dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
+
+        cap_teu = dataset.vessels[m.vessel_type].capacity_teu
+        speed_txt = f"{m.speed_kn:g}".replace(".", ",")
+        if is_mini:
+            line_style = (
+                f'border-top:2.5px dashed {color};' if dash else f'background:{color};height:3px;border-radius:2px;'
+            )
+            mini_legend_chips.append(
+                f'<span class="mini-chip">'
+                f'<span style="display:inline-block;width:14px;{line_style}"></span>'
+                f'<b>{rcode}</b> <span style="color:#5C7384;">{m.vessel_type}·{speed_txt}kn</span>'
+                f'</span>'
+            )
+
+        for u, w in rspec.outbound_legs:
+            x0, y0 = svg_coords[u]
+            x1, y1 = svg_coords[w]
+            lu_out = leg_lookup.get((rcode, "out", u, w))
+            lu_ret = leg_lookup.get((rcode, "ret", w, u))
+            out_ld = lu_out.load_teu_wk if lu_out else 0.0
+            ret_ld = lu_ret.load_teu_wk if lu_ret else 0.0
+            out_ut = lu_out.nominal_util_pct if lu_out else 0.0
+            ret_ut = lu_ret.nominal_util_pct if lu_ret else 0.0
+            dist_nm = dataset.distance_nm[(u, w)]
+
+            d_str, pmx, pmy, ang = _quad_bezier_path(x0, y0, x1, y1, curve)
+            tip = html.escape(
+                f"<b>{rcode}: {u} ↔ {w}</b> ({dist_nm} nm)<br>"
+                f"Kapal <b>Kelas {m.vessel_type}</b> ({cap_teu} TEU) · {speed_txt} kn · {m.frequency_per_week}×/mgg<br>"
+                f"Pergi ({u}→{w}): <b>{out_ld:.0f} TEU/mgg</b> ({out_ut:.0f}%)<br>"
+                f"Balik ({w}→{u}): <b>{ret_ld:.0f} TEU/mgg</b> ({ret_ut:.0f}%)"
+            )
+
+            # White coastal halo underneath for crisp separation over islands & crossing lanes
+            active_paths_svg.append(
+                f'<path d="{d_str}" fill="none" stroke="#FFFFFF" stroke-width="{base_w + 2.6:.1f}" '
+                f'stroke-linecap="round" opacity="{0.72 if not is_dim else 0.20}" pointer-events="none"/>'
+            )
+            # Invisible wide hit area for effortless hovering
+            active_paths_svg.append(
+                f'<path class="route-hit" d="{d_str}" fill="none" stroke="transparent" stroke-width="14" '
+                f'data-tip="{tip}"/>'
+            )
+            # Main crisp colored shipping lane
+            active_paths_svg.append(
+                f'<path class="route-active" d="{d_str}" fill="none" stroke="{color}" '
+                f'stroke-width="{base_w:.1f}" stroke-linecap="round"{dash_attr} '
+                f'opacity="{opacity}" data-tip="{tip}"/>'
+            )
+
+            # Solution Detail highlighted route: crisp directional chevron + load pill
+            if mode == "solution_detail" and highlight_route == rcode:
+                arrow_ang = ang + 180.0 if direction_filter in ("Inbound (Westbound)", "Return (Westbound)") else ang
+                if direction_filter == "Outbound (Eastbound)":
+                    lbl = f"{out_ld:.0f} TEU →"
+                elif direction_filter in ("Inbound (Westbound)", "Return (Westbound)"):
+                    lbl = f"← {ret_ld:.0f} TEU"
+                else:
+                    lbl = f"{out_ld:.0f} / {ret_ld:.0f}"
+                leg_badges_svg.append(
+                    f'<g transform="translate({pmx},{pmy})" pointer-events="none">'
+                    f'<polygon points="-4,-3.5 5,0 -4,3.5" fill="{color}" stroke="#FFFFFF" stroke-width="1" '
+                    f'transform="rotate({arrow_ang:.1f})"/>'
+                    f'<rect x="-26" y="-21" width="52" height="15" rx="7.5" fill="#FFFFFF" fill-opacity="0.95" '
+                    f'stroke="{color}" stroke-width="0.9"/>'
+                    f'<text x="0" y="-10.8" text-anchor="middle" font-family="\'Plus Jakarta Sans\',sans-serif" '
+                    f'font-size="8.5" font-weight="700" fill="{color}">{lbl}</text>'
+                    f'</g>'
+                )
+
+    # 3. Build Port Nodes & Crisp Labels
+    hub_halos_svg: list[str] = []
+    ports_svg: list[str] = []
+    t3p_badges_svg: list[str] = []
+
+    for pcode in dataset.port_order:
+        port = dataset.ports[pcode]
+        pp = ev.port_performance[pcode]
+        sx, sy = svg_coords[pcode]
+        is_hub = pcode in ts_set
+        is_3tp = bool(port.is_3tp)
+
+        ts_vol = ev.transship_by_port.get(pcode, 0.0)
+        ts_lim = port.transshipment_yard_limit or 0.0
+        ts_pct = (100.0 * ts_vol / ts_lim) if ts_lim > 0 else 0.0
+        ts_line = (
+            f"<br>Transshipment: <b>{ts_vol:.0f}/{ts_lim:.0f} TEU/mgg</b> ({ts_pct:.0f}%)"
+            if is_hub and ts_lim > 0
+            else ""
+        )
+        shipped_tot = pp.served_in_teu_wk + pp.served_out_teu_wk
+        demand_tot = pp.demand_in_teu_wk + pp.demand_out_teu_wk
+        p_badge = " · Hub Transshipment" if is_hub else (" · Prioritas 3TP" if is_3tp else "")
+        tip = html.escape(
+            f"<b>{pcode} — {port.name}</b>{p_badge}<br>"
+            f"Singgah: <b>{pp.calls_per_week}×/mgg</b> (min {pp.min_calls_per_week})<br>"
+            f"Pemenuhan: <b>{pp.fulfillment_pct:.1f}%</b> ({shipped_tot:.0f}/{demand_tot:.0f} TEU)"
+            f"{ts_line}"
+        )
+
+        # Optional subtle Hub Capacity halo ring (toggleable in Layer Peta)
+        if is_hub and not is_mini:
+            halo_col = "#D97706" if ts_pct >= 92.0 else "#2FB8B7"
+            halo_r = 13.5 + min(7.0, ts_pct * 0.065)
+            hub_halos_svg.append(
+                f'<circle class="layer-hub-halo" cx="{sx}" cy="{sy}" r="{halo_r:.1f}" '
+                f'fill="{halo_col}" fill-opacity="0.16" stroke="{halo_col}" '
+                f'stroke-opacity="0.52" stroke-width="1.2" stroke-dasharray="3 2.5" pointer-events="none"/>'
+            )
+
+        # Crisp Minimalist Port Pin (matches reference image.png!)
+        if is_mini:
+            if is_hub:
+                ports_svg.append(
+                    f'<g class="port-node" data-tip="{tip}" style="cursor:pointer;">'
+                    f'<circle cx="{sx}" cy="{sy}" r="6.2" fill="#FFFFFF" stroke="#0F2C40" stroke-width="2.4"/>'
+                    f'<circle cx="{sx}" cy="{sy}" r="2.1" fill="#0F2C40"/>'
+                    f'</g>'
+                )
+            else:
+                ports_svg.append(
+                    f'<g class="port-node" data-tip="{tip}" style="cursor:pointer;">'
+                    f'<circle cx="{sx}" cy="{sy}" r="4.6" fill="#FFFFFF" stroke="#22738C" stroke-width="2.0"/>'
+                    f'</g>'
+                )
+            if is_3tp:
+                t3p_badges_svg.append(
+                    f'<polygon class="layer-3tp" points="{sx+8.5:.1f},{sy-4.5:.1f} {sx+13.0:.1f},{sy+3.2:.1f} {sx+4.0:.1f},{sy+3.2:.1f}" '
+                    f'fill="#D97706" stroke="#FFFFFF" stroke-width="0.9" pointer-events="none"/>'
+                )
+        else:
+            if is_hub:
+                ports_svg.append(
+                    f'<g class="port-node" data-tip="{tip}" style="cursor:pointer;">'
+                    f'<circle cx="{sx}" cy="{sy}" r="8.2" fill="#FFFFFF" stroke="#0F2C40" stroke-width="2.8"/>'
+                    f'<circle cx="{sx}" cy="{sy}" r="2.8" fill="#0F2C40"/>'
+                    f'</g>'
+                )
+            else:
+                ports_svg.append(
+                    f'<g class="port-node" data-tip="{tip}" style="cursor:pointer;">'
+                    f'<circle cx="{sx}" cy="{sy}" r="5.6" fill="#FFFFFF" stroke="#22738C" stroke-width="2.3"/>'
+                    f'</g>'
+                )
+            if is_3tp:
+                t3p_badges_svg.append(
+                    f'<polygon class="layer-3tp" points="{sx+10.5:.1f},{sy-4.5:.1f} {sx+15.5:.1f},{sy+4.0:.1f} {sx+5.5:.1f},{sy+4.0:.1f}" '
+                    f'fill="#D97706" stroke="#FFFFFF" stroke-width="1.0" pointer-events="none"/>'
+                )
+
+        # Clean crisp typography labels with white halo
+        if is_mini:
+            dx, dy, anchor = _MINI_LABEL_OFFSETS.get(pcode, (0.0, -13.0, "middle"))
+            lx, ly = sx + dx, sy + dy
+            ports_svg.append(
+                f'<text x="{lx:.1f}" y="{ly:.1f}" text-anchor="{anchor}" '
+                f'font-family="\'Plus Jakarta Sans\',sans-serif" font-size="13.5" font-weight="800" '
+                f'fill="#0F2C40" stroke="#FFFFFF" stroke-width="3.6" paint-order="stroke" '
+                f'pointer-events="none">{pcode}</text>'
+            )
+        else:
+            dx, dy, anchor = _PORT_LABEL_OFFSETS.get(pcode, (10.0, -8.0, "start"))
+            lx, ly = sx + dx, sy + dy
+            ports_svg.append(
+                f'<g pointer-events="none">'
+                f'<text x="{lx:.1f}" y="{ly:.1f}" text-anchor="{anchor}" '
+                f'font-family="\'Plus Jakarta Sans\',sans-serif" font-size="12" font-weight="800" '
+                f'fill="#0F2C40" stroke="#FFFFFF" stroke-width="3.2" paint-order="stroke">{pcode}</text>'
+                f'<text x="{lx:.1f}" y="{ly+11.5:.1f}" text-anchor="{anchor}" '
+                f'font-family="\'Inter\',sans-serif" font-size="8.6" font-weight="500" '
+                f'fill="#4F6B7B" stroke="#FFFFFF" stroke-width="2.6" paint-order="stroke">{html.escape(port.name)}</text>'
+                f'</g>'
+            )
+
+    # 4. Build Mode-Specific Floating Glassmorphic Overlays
+    overlays_html = ""
+    if mode == "overview":
+        n_active = len(active_by_code)
+        n_total_routes = len(dataset.routes)
+        cand_checked = "checked" if show_inactive_default else ""
+
+        ts_rows = []
+        ts_full_labels = []
+        for tp in dataset.transshipment_ports:
+            vol = ev.transship_by_port.get(tp, 0.0)
+            lim = dataset.ports[tp].transshipment_yard_limit or 1.0
+            pct = min(100.0, 100.0 * vol / lim)
+            bar_col = "#EAB308" if pct >= 95.0 else ("#D97706" if pct >= 85.0 else "#2FB8B7")
+            if pct >= 95.0:
+                ts_full_labels.append(f"{tp} penuh")
+            ts_rows.append(
+                f'<div class="ts-row">'
+                f'  <div class="ts-head">'
+                f'    <span><b>{tp}</b> <span class="ts-sub">{html.escape(dataset.ports[tp].name)}</span></span>'
+                f'    <span class="ts-val">{vol:.0f}/{lim:.0f} TEU</span>'
+                f'  </div>'
+                f'  <div class="ts-track"><div class="ts-fill" style="width:{pct:.1f}%;background:{bar_col};"></div></div>'
+                f'</div>'
+            )
+        full_badge = (
+            f'<span class="ts-warn">{", ".join(ts_full_labels)}</span>'
+            if ts_full_labels
+            else '<span class="ts-ok">Aman</span>'
+        )
+
+        overlays_html = f"""
+        <!-- Top-Right Layer Peta Card (live JS toggles) -->
+        <div class="ov-card ov-layers">
+          <div class="ov-title">LAYER PETA</div>
+          <label class="ly-row">
+            <span class="ly-lbl">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><path d="M4 18c4-10 12-10 16-2"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="16" r="2"/></svg>
+              Rute aktif ({n_active})
+            </span>
+            <input type="checkbox" id="tg-active" checked onchange="toggleLayer('route-active', this.checked)">
+            <span class="sw"></span>
+          </label>
+          <label class="ly-row">
+            <span class="ly-lbl">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3"/></svg>
+              Kapasitas hub
+            </span>
+            <input type="checkbox" id="tg-hub" checked onchange="toggleHubLayer(this.checked)">
+            <span class="sw"></span>
+          </label>
+          <label class="ly-row">
+            <span class="ly-lbl">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+              Port prioritas 3TP
+            </span>
+            <input type="checkbox" id="tg-3tp" checked onchange="toggleLayer('layer-3tp', this.checked)">
+            <span class="sw"></span>
+          </label>
+          <label class="ly-row">
+            <span class="ly-lbl">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+              Rute kandidat ({n_total_routes})
+            </span>
+            <input type="checkbox" id="tg-cand" {cand_checked} onchange="toggleLayer('route-cand', this.checked)">
+            <span class="sw"></span>
+          </label>
+        </div>
+
+        <!-- Top-Right Zoom Controls -->
+        <div class="ov-zoom">
+          <button type="button" onclick="zoomMap(1.22)" title="Perbesar">+</button>
+          <button type="button" onclick="zoomMap(0.82)" title="Perkecil">−</button>
+          <button type="button" onclick="resetZoom()" title="Reset tampilan">⤢</button>
+        </div>
+
+        <!-- Bottom-Left Legend Pill -->
+        <div class="ov-card ov-legend">
+          <span class="lg-item"><span class="lg-hub"></span> Hub transshipment</span>
+          <span class="lg-item"><span class="lg-port"></span> Port cabang</span>
+          <span class="lg-item"><span class="lg-3tp">▲</span> Prioritas 3TP</span>
+        </div>
+
+        <!-- Bottom-Right Transshipment Card -->
+        <div class="ov-card ov-ts" id="card-ts">
+          <div class="ov-ts-head">
+            <span class="ov-title" style="margin:0;">TRANSSHIPMENT PER MINGGU</span>
+            {full_badge}
+          </div>
+          {''.join(ts_rows)}
+        </div>
+        """
+    elif mode == "solution_detail":
+        route_pills = []
+        for rcode in sorted(active_by_code.keys()):
+            col = _MAP_ROUTE_STYLE.get(rcode, {"color": "#22738C"})["color"]
+            dash = _MAP_ROUTE_STYLE.get(rcode, {"dash": ""})["dash"]
+            dim_cls = "opacity:0.35;" if (highlight_route != "All Active Routes" and highlight_route != rcode) else ""
+            bar_css = f"border-top:2.5px dashed {col};" if dash else f"background:{col};height:3px;border-radius:2px;"
+            route_pills.append(
+                f'<span class="lg-item" style="{dim_cls}">'
+                f'<span style="display:inline-block;width:14px;{bar_css}"></span>'
+                f'<b>{rcode}</b></span>'
+            )
+        overlays_html = f"""
+        <div class="ov-zoom" style="right:12px;">
+          <button type="button" onclick="zoomMap(1.22)" title="Perbesar">+</button>
+          <button type="button" onclick="zoomMap(0.82)" title="Perkecil">−</button>
+          <button type="button" onclick="resetZoom()" title="Reset tampilan">⤢</button>
+        </div>
+        <div class="ov-card ov-legend" style="gap:12px;">
+          {''.join(route_pills)}
+          <span style="color:#7C95A3;font-size:10.5px;border-left:1px solid #DCE7EC;padding-left:10px;">
+            Posisi dari jarak Tabel D.2 (RMSE {rmse_nm:.1f} nm) · peta ilustratif
+          </span>
+        </div>
+        <div class="ov-scale">
+          <div class="scale-bar"></div>
+          <div class="scale-lbl"><span>0</span><span>200 nm</span></div>
+        </div>
+        """
+
+    cand_init_display = "inline" if show_inactive_default else "none"
+    mini_footer_html = (
+        f'<div class="mini-legend">{"".join(mini_legend_chips)}</div>'
+        if is_mini
+        else ""
+    )
+    svg_h = height_px - (36 if is_mini else 2)
+
+    # Slight viewBox zoom for mini so ports fill the frame nicely with breathing room
+    init_vb = "25 65 950 435" if is_mini else "0 0 1000 560"
+
+    return f"""<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{
+    width: 100%; height: 100%; overflow: hidden;
+    background: transparent;
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #0F2C40;
+  }}
+  .map-shell {{
+    position: relative;
+    width: 100%;
+    height: {svg_h}px;
+    border-radius: {'11px' if is_mini else '13px'};
+    overflow: hidden;
+    border: 1px solid #D7E8EE;
+    background: linear-gradient(150deg, #E8F5F8 0%, #DAEFF3 48%, #CBE6EC 100%);
+    user-select: none;
+  }}
+  svg#nusa-svg {{
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }}
+  svg#nusa-svg:active {{ cursor: grabbing; }}
+  .route-cand {{ display: {cand_init_display}; }}
+  .route-active, .route-hit {{ cursor: pointer; transition: opacity 0.15s ease; }}
+  .port-node circle {{ transition: transform 0.14s ease; transform-box: fill-box; transform-origin: center; }}
+  .port-node:hover circle {{ transform: scale(1.22); }}
+
+  /* Floating Glassmorphic Cards */
+  .ov-card {{
+    position: absolute;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(212, 229, 236, 0.95);
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(15, 44, 64, 0.08);
+    z-index: 5;
+  }}
+  .ov-title {{
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    color: #5C7384;
+    margin-bottom: 7px;
+  }}
+  .ov-layers {{
+    top: 12px;
+    right: 54px;
+    width: 194px;
+    padding: 10px 12px;
+  }}
+  .ly-row {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 500;
+    color: #1A3A4F;
+  }}
+  .ly-lbl {{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }}
+  .ly-row input {{ display: none; }}
+  .sw {{
+    width: 28px; height: 15px;
+    background: #D6E3E8;
+    border-radius: 999px;
+    position: relative;
+    transition: background 0.18s ease;
+    flex-shrink: 0;
+  }}
+  .sw::after {{
+    content: "";
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 11px; height: 11px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    transition: transform 0.18s ease;
+  }}
+  .ly-row input:checked + .sw {{ background: #22A8A8; }}
+  .ly-row input:checked + .sw::after {{ transform: translateX(13px); }}
+
+  /* Zoom Controls */
+  .ov-zoom {{
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    flex-direction: column;
+    background: rgba(255, 255, 255, 0.95);
+    border: 1px solid #D4E5EC;
+    border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(15, 44, 64, 0.08);
+    overflow: hidden;
+    z-index: 6;
+  }}
+  .ov-zoom button {{
+    width: 32px; height: 30px;
+    border: none;
+    background: transparent;
+    color: #0F2C40;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-bottom: 1px solid #EDF4F6;
+  }}
+  .ov-zoom button:last-child {{ border-bottom: none; font-size: 13px; }}
+  .ov-zoom button:hover {{ background: #EDF6F8; }}
+
+  /* Bottom-Left Legend Pill */
+  .ov-legend {{
+    bottom: 12px;
+    left: 12px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 13px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #244559;
+  }}
+  .lg-item {{ display: inline-flex; align-items: center; gap: 5px; }}
+  .lg-hub {{
+    width: 11px; height: 11px; border-radius: 50%;
+    border: 2.5px solid #0F2C40; background: #FFFFFF;
+    position: relative; display: inline-block;
+  }}
+  .lg-hub::after {{
+    content: ""; position: absolute; inset: 2px;
+    border-radius: 50%; background: #0F2C40;
+  }}
+  .lg-port {{
+    width: 9px; height: 9px; border-radius: 50%;
+    border: 2px solid #22738C; background: #FFFFFF; display: inline-block;
+  }}
+  .lg-3tp {{ color: #D97706; font-size: 10px; line-height: 1; }}
+
+  /* Bottom-Right Transshipment Card */
+  .ov-ts {{
+    bottom: 12px;
+    right: 12px;
+    width: 244px;
+    padding: 10px 13px;
+  }}
+  .ov-ts-head {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }}
+  .ts-warn {{ font-size: 10px; font-weight: 700; color: #D97706; }}
+  .ts-ok {{ font-size: 10px; font-weight: 700; color: #059669; }}
+  .ts-row {{ margin-bottom: 7px; }}
+  .ts-row:last-child {{ margin-bottom: 0; }}
+  .ts-head {{
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 10.8px;
+    margin-bottom: 3px;
+  }}
+  .ts-sub {{ color: #6B8292; font-weight: 400; font-family: 'Inter', sans-serif; font-size: 10px; }}
+  .ts-val {{ font-weight: 700; color: #0F2C40; font-variant-numeric: tabular-nums; font-size: 10.5px; }}
+  .ts-track {{
+    height: 5px;
+    border-radius: 999px;
+    background: #E2EEF2;
+    overflow: hidden;
+  }}
+  .ts-fill {{ height: 100%; border-radius: 999px; }}
+
+  /* Scale bar (Solution Detail) */
+  .ov-scale {{
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    z-index: 5;
+    width: 82px;
+  }}
+  .scale-bar {{
+    height: 4px;
+    border-bottom: 2px solid #4F6B7B;
+    border-left: 2px solid #4F6B7B;
+    border-right: 2px solid #4F6B7B;
+  }}
+  .scale-lbl {{
+    display: flex; justify-content: space-between;
+    font-size: 9px; color: #5C7384; margin-top: 2px; font-weight: 600;
+  }}
+
+  /* Floating Hover Tooltip */
+  #map-tip {{
+    position: absolute;
+    display: none;
+    pointer-events: none;
+    z-index: 20;
+    max-width: 245px;
+    background: rgba(15, 44, 64, 0.95);
+    color: #FFFFFF;
+    padding: 8px 11px;
+    border-radius: 9px;
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    line-height: 1.45;
+    box-shadow: 0 8px 22px rgba(15, 44, 64, 0.25);
+  }}
+  #map-tip b {{ color: #83E7DE; font-family: 'Plus Jakarta Sans', sans-serif; }}
+
+  /* Mini-Map Inline Legend Strip */
+  .mini-legend {{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 6px 4px 0 4px;
+    font-size: 10.5px;
+    color: #0F2C40;
+  }}
+  .mini-chip {{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #F4FAFB;
+    border: 1px solid #DFECF0;
+    border-radius: 999px;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }}
+</style>
+</head>
+<body>
+  <div class="map-shell" id="map-shell">
+    <svg id="nusa-svg" viewBox="{init_vb}" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <filter id="softBlur" x="-10%" y="-10%" width="120%" height="120%">
+          <feGaussianBlur stdDeviation="5"/>
+        </filter>
+        <filter id="landShadow" x="-8%" y="-8%" width="116%" height="116%">
+          <feDropShadow dx="0" dy="1.5" stdDeviation="2.2" flood-color="#1E6075" flood-opacity="0.14"/>
+        </filter>
+      </defs>
+      <g id="viewport">
+        {'' if is_mini else _GRATICULE_SVG}
+        {_ARCHIPELAGO_ISLANDS_SVG}
+        {'' if is_mini else _SEA_LABELS_SVG}
+        <g id="layer-candidates">{''.join(inactive_paths_svg)}</g>
+        <g id="layer-routes">{''.join(active_paths_svg)}</g>
+        <g id="layer-hub-halos">{''.join(hub_halos_svg)}</g>
+        <g id="layer-ports">{''.join(ports_svg)}</g>
+        <g id="layer-3tp-group">{''.join(t3p_badges_svg)}</g>
+        <g id="layer-leg-badges">{''.join(leg_badges_svg)}</g>
+      </g>
+    </svg>
+    {overlays_html}
+    <div id="map-tip"></div>
+  </div>
+  {mini_footer_html}
+
+<script>
+(function() {{
+  const svg = document.getElementById('nusa-svg');
+  const shell = document.getElementById('map-shell');
+  const tip = document.getElementById('map-tip');
+  const initParts = "{init_vb}".split(' ').map(Number);
+  let vb = {{ x: initParts[0], y: initParts[1], w: initParts[2], h: initParts[3] }};
+
+  function applyVB() {{
+    svg.setAttribute('viewBox', `${{vb.x.toFixed(1)}} ${{vb.y.toFixed(1)}} ${{vb.w.toFixed(1)}} ${{vb.h.toFixed(1)}}`);
+  }}
+
+  window.zoomMap = function(factor) {{
+    const nw = Math.max(300, Math.min(initParts[2], vb.w / factor));
+    const nh = nw * (initParts[3] / initParts[2]);
+    vb.x += (vb.w - nw) / 2;
+    vb.y += (vb.h - nh) / 2;
+    vb.w = nw; vb.h = nh;
+    applyVB();
+  }};
+
+  window.resetZoom = function() {{
+    vb = {{ x: initParts[0], y: initParts[1], w: initParts[2], h: initParts[3] }};
+    applyVB();
+  }};
+
+  window.toggleLayer = function(cls, show) {{
+    document.querySelectorAll('.' + cls).forEach(el => {{
+      el.style.display = show ? 'inline' : 'none';
+    }});
+  }};
+
+  window.toggleHubLayer = function(show) {{
+    toggleLayer('layer-hub-halo', show);
+    const card = document.getElementById('card-ts');
+    if (card) card.style.display = show ? 'block' : 'none';
+  }};
+
+  // Smooth pan via mouse drag (non-mini)
+  let dragging = false, startX = 0, startY = 0, startVB = null;
+  if ({'false' if is_mini else 'true'}) {{
+    svg.addEventListener('mousedown', (e) => {{
+      dragging = true; startX = e.clientX; startY = e.clientY;
+      startVB = {{ ...vb }};
+    }});
+    window.addEventListener('mousemove', (e) => {{
+      if (!dragging) return;
+      const rect = svg.getBoundingClientRect();
+      const dx = (e.clientX - startX) * (vb.w / rect.width);
+      const dy = (e.clientY - startY) * (vb.h / rect.height);
+      vb.x = Math.max(-80, Math.min(1080 - vb.w, startVB.x - dx));
+      vb.y = Math.max(-60, Math.min(620 - vb.h, startVB.y - dy));
+      applyVB();
+    }});
+    window.addEventListener('mouseup', () => {{ dragging = false; }});
+  }}
+
+  // Interactive hover tooltips
+  document.querySelectorAll('[data-tip]').forEach(el => {{
+    el.addEventListener('mouseenter', (e) => {{
+      tip.innerHTML = el.getAttribute('data-tip');
+      tip.style.display = 'block';
+    }});
+    el.addEventListener('mousemove', (e) => {{
+      const r = shell.getBoundingClientRect();
+      let left = e.clientX - r.left + 12;
+      let top = e.clientY - r.top - 12;
+      if (left + 250 > r.width) left = e.clientX - r.left - 255;
+      if (top + 95 > r.height) top = e.clientY - r.top - 95;
+      if (top < 6) top = 6;
+      if (left < 6) left = 6;
+      tip.style.left = left + 'px';
+      tip.style.top = top + 'px';
+    }});
+    el.addEventListener('mouseleave', () => {{
+      tip.style.display = 'none';
+    }});
+  }});
+}})();
+</script>
+</body>
+</html>
+"""
+
+
+def render_nusa_network_map(
+    dataset: KPNBDataset,
+    ev: NetworkEvaluation,
+    *,
+    mode: str = "overview",
+    show_inactive_default: bool = False,
+    direction_filter: str = "Both Directions",
+    highlight_route: str = "All Active Routes",
+    height_px: int = 470,
+) -> None:
+    """Render the interactive cartographic archipelago map inside Streamlit."""
+    map_html = build_nusa_cartographic_map_html(
+        dataset=dataset,
+        ev=ev,
+        mode=mode,
+        show_inactive_default=show_inactive_default,
+        direction_filter=direction_filter,
+        highlight_route=highlight_route,
+        height_px=height_px,
+    )
+    components.html(map_html, height=height_px, scrolling=False)
