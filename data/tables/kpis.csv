@@ -1,0 +1,9 @@
+id,name,english_name,unit,baseline_value,target_operator,target_value,target_note
+KPI_1,Biaya per TEU terangkut,Cost per transported TEU,Rp juta/TEU,14.31,<=,12.2,turun >= 15%
+KPI_2,Total biaya operasi tahunan,Total annual operating cost,Rp miliar/tahun,531.4,<=,489.0,turun >= 8%
+KPI_3,Utilisasi slot berisi total,Total laden slot utilization,%,24.8,>=,38.0,TEU-nm basis
+KPI_4,Utilisasi slot arah balik,Return-leg laden slot utilization,%,11.2,>=,18.0,TEU-nm basis
+KPI_5,Pemenuhan permintaan,Demand fulfillment,%,86.2,>=,95.0,">=95% total; >=95% for 3TP ports (PGD, TMT, SRD); >=90% for other ports"
+KPI_6,Emisi CO2 operasional,Operational CO2 emissions,ton/tahun,56264,<=,42200,turun >= 25%
+KPI_7,Intensitas emisi,Emission intensity,kg CO2/TEU-km,0.711,<=,0.5,turun >= 30%
+KPI_8,Kepatuhan standar frekuensi singgah dan waktu tempuh,Compliance with port call frequency and transit time standards,violations (ports/routes),3,==,0,"3 ports violating in baseline (TKU, BNR, TRB); 0 violations target"

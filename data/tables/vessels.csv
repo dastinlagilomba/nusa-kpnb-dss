@@ -1,0 +1,4 @@
+code,name,english_name,capacity_teu,max_speed_kn,reference_speed_kn,reference_fuel_at_sea_ton_per_day,fuel_at_port_ton_per_day,owned_fixed_cost_idr_million_per_day,charter_cost_idr_million_per_day,owned_fleet_count,max_charter_count,base_port_call_cost_idr_million
+S,Pengumpan kecil,Small feeder,100,12.0,10.0,3.0,1.2,32.0,42.0,3,2,5.0
+M,Pengumpan menengah,Medium feeder,250,14.0,12.0,6.0,2.2,55.0,70.0,3,3,9.0
+L,Kapal utama,Mainliner,500,16.0,12.5,10.5,3.5,85.0,105.0,2,3,15.0

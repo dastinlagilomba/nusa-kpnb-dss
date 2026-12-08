@@ -1,0 +1,10 @@
+code,name,port_class,region,role,is_3tp,nominal_productivity_teu_per_hour,handling_cost_idr_million_per_teu_move,transshipment_allowed,transshipment_yard_limit_teu_per_week,port_call_cost_factor,min_calls_per_week,min_demand_fulfillment_pct,restricted_vessel_types
+TKU,Tanjung Karang Utama,Pusat Barat,west,hub,False,30,0.85,False,,1.0,2,90.0,
+TSM,Teluk Semeru,Pusat Barat,west,hub,False,28,0.85,True,110,1.0,2,90.0,
+BNR,Bone Raya,Pusat Tengah (sub-hub),central,sub_hub,False,20,0.95,True,140,1.0,3,90.0,
+PGD,Pulau Gading,Cabang,east,spoke,True,8,1.25,False,,0.8,1,95.0,
+LSJ,Labuan Senja,Cabang,east,spoke,False,12,1.2,False,,0.8,1,90.0,
+TRB,Teluk Rimba,Cabang,east,spoke,False,11,1.2,False,,0.8,1,90.0,L
+KRT,Karang Timur,Cabang Regional,east,spoke,False,14,1.15,True,70,0.85,1,90.0,
+TMT,Tanjung Mutiara,Cabang,east,spoke,True,9,1.25,False,,0.85,1,95.0,
+SRD,Sorindo,Cabang,east,spoke,True,8,1.3,False,,0.85,1,95.0,

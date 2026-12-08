@@ -1,0 +1,9 @@
+code,name,outbound_sequence,allowed_vessel_types,one_way_distance_nm,round_trip_distance_nm
+R1,Utama Timur (rute panjang),TKU-TSM-BNR-KRT-TMT-SRD,S;M;L,2435,4870
+R2,Jalur Utama Barat–Tengah,TKU-TSM-BNR,S;M;L,905,1810
+R3,Pengumpan Nusa Tenggara,TSM-PGD-LSJ,S;M;L,840,1680
+R4,Pengumpan Sulawesi–Maluku,BNR-TRB-KRT,S;M,695,1390
+R5,Pengumpan Papua dari Bone Raya,BNR-TMT-SRD,S;M;L,1500,3000
+R6,Langsung Papua dari Teluk Semeru,TSM-TMT-SRD,S;M;L,1940,3880
+R7,Rute Pulau Kecil (rute panjang),TSM-PGD-LSJ-KRT-TMT-SRD,S;M;L,1985,3970
+R8,Utama Utara,TKU-BNR-TRB-KRT-TMT,S;M,1850,3700

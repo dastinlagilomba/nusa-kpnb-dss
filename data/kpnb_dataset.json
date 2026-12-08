@@ -1,0 +1,574 @@
+{
+  "metadata": {
+    "case_title": "Optimalisasi Armada dan Jaringan Pelayaran Antarpulau untuk Arus Muatan yang Tidak Seimbang",
+    "organization": "Konsorsium Pelayaran Nusantara Bahari (KPNB)",
+    "competition": "Logistics National Competition (LNC) 2027",
+    "source_document": "STUDYCASE LNC 2027.md",
+    "schema_version": "1.0.0",
+    "units_convention": {
+      "distance": "nm (nautical miles)",
+      "speed": "kn (knots, nm/hour)",
+      "cargo": "TEU (twenty-foot equivalent units, laden only)",
+      "cost_and_tariff": "Rp juta (million IDR)",
+      "aggregate_financials": "Rp miliar (billion IDR)",
+      "fuel": "ton",
+      "emissions": "ton CO2 (aggregate) / kg CO2 per TEU-km (intensity)",
+      "port_time": "hours",
+      "route_time": "days",
+      "frequency": "round trips per week (putaran/minggu)"
+    }
+  },
+  "port_order": ["TKU", "TSM", "BNR", "PGD", "LSJ", "TRB", "KRT", "TMT", "SRD"],
+  "ports": {
+    "TKU": {
+      "code": "TKU",
+      "name": "Tanjung Karang Utama",
+      "port_class": "Pusat Barat",
+      "region": "west",
+      "role": "hub",
+      "is_3tp": false,
+      "nominal_productivity_teu_per_hour": 30,
+      "handling_cost_idr_million_per_teu_move": 0.85,
+      "transshipment_allowed": false,
+      "transshipment_yard_limit_teu_per_week": null,
+      "port_call_cost_factor": 1.00,
+      "min_calls_per_week": 2,
+      "min_demand_fulfillment_pct": 90.0,
+      "restricted_vessel_types": [],
+      "source_table": "Tabel D.1"
+    },
+    "TSM": {
+      "code": "TSM",
+      "name": "Teluk Semeru",
+      "port_class": "Pusat Barat",
+      "region": "west",
+      "role": "hub",
+      "is_3tp": false,
+      "nominal_productivity_teu_per_hour": 28,
+      "handling_cost_idr_million_per_teu_move": 0.85,
+      "transshipment_allowed": true,
+      "transshipment_yard_limit_teu_per_week": 110,
+      "port_call_cost_factor": 1.00,
+      "min_calls_per_week": 2,
+      "min_demand_fulfillment_pct": 90.0,
+      "restricted_vessel_types": [],
+      "source_table": "Tabel D.1"
+    },
+    "BNR": {
+      "code": "BNR",
+      "name": "Bone Raya",
+      "port_class": "Pusat Tengah (sub-hub)",
+      "region": "central",
+      "role": "sub_hub",
+      "is_3tp": false,
+      "nominal_productivity_teu_per_hour": 20,
+      "handling_cost_idr_million_per_teu_move": 0.95,
+      "transshipment_allowed": true,
+      "transshipment_yard_limit_teu_per_week": 140,
+      "port_call_cost_factor": 1.00,
+      "min_calls_per_week": 3,
+      "min_demand_fulfillment_pct": 90.0,
+      "restricted_vessel_types": [],
+      "source_table": "Tabel D.1"
+    },
+    "PGD": {
+      "code": "PGD",
+      "name": "Pulau Gading",
+      "port_class": "Cabang",
+      "region": "east",
+      "role": "spoke",
+      "is_3tp": true,
+      "nominal_productivity_teu_per_hour": 8,
+      "handling_cost_idr_million_per_teu_move": 1.25,
+      "transshipment_allowed": false,
+      "transshipment_yard_limit_teu_per_week": null,
+      "port_call_cost_factor": 0.80,
+      "min_calls_per_week": 1,
+      "min_demand_fulfillment_pct": 95.0,
+      "restricted_vessel_types": [],
+      "source_table": "Tabel D.1"
+    },
+    "LSJ": {
+      "code": "LSJ",
+      "name": "Labuan Senja",
+      "port_class": "Cabang",
+      "region": "east",
+      "role": "spoke",
+      "is_3tp": false,
+      "nominal_productivity_teu_per_hour": 12,
+      "handling_cost_idr_million_per_teu_move": 1.20,
+      "transshipment_allowed": false,
+      "transshipment_yard_limit_teu_per_week": null,
+      "port_call_cost_factor": 0.80,
+      "min_calls_per_week": 1,
+      "min_demand_fulfillment_pct": 90.0,
+      "restricted_vessel_types": [],
+      "source_table": "Tabel D.1"
+    },
+    "TRB": {
+      "code": "TRB",
+      "name": "Teluk Rimba",
+      "port_class": "Cabang",
+      "region": "east",
+      "role": "spoke",
+      "is_3tp": false,
+      "nominal_productivity_teu_per_hour": 11,
+      "handling_cost_idr_million_per_teu_move": 1.20,
+      "transshipment_allowed": false,
+      "transshipment_yard_limit_teu_per_week": null,
+      "port_call_cost_factor": 0.80,
+      "min_calls_per_week": 1,
+      "min_demand_fulfillment_pct": 90.0,
+      "restricted_vessel_types": ["L"],
+      "source_table": "Tabel D.1"
+    },
+    "KRT": {
+      "code": "KRT",
+      "name": "Karang Timur",
+      "port_class": "Cabang Regional",
+      "region": "east",
+      "role": "spoke",
+      "is_3tp": false,
+      "nominal_productivity_teu_per_hour": 14,
+      "handling_cost_idr_million_per_teu_move": 1.15,
+      "transshipment_allowed": true,
+      "transshipment_yard_limit_teu_per_week": 70,
+      "port_call_cost_factor": 0.85,
+      "min_calls_per_week": 1,
+      "min_demand_fulfillment_pct": 90.0,
+      "restricted_vessel_types": [],
+      "source_table": "Tabel D.1"
+    },
+    "TMT": {
+      "code": "TMT",
+      "name": "Tanjung Mutiara",
+      "port_class": "Cabang",
+      "region": "east",
+      "role": "spoke",
+      "is_3tp": true,
+      "nominal_productivity_teu_per_hour": 9,
+      "handling_cost_idr_million_per_teu_move": 1.25,
+      "transshipment_allowed": false,
+      "transshipment_yard_limit_teu_per_week": null,
+      "port_call_cost_factor": 0.85,
+      "min_calls_per_week": 1,
+      "min_demand_fulfillment_pct": 95.0,
+      "restricted_vessel_types": [],
+      "source_table": "Tabel D.1"
+    },
+    "SRD": {
+      "code": "SRD",
+      "name": "Sorindo",
+      "port_class": "Cabang",
+      "region": "east",
+      "role": "spoke",
+      "is_3tp": true,
+      "nominal_productivity_teu_per_hour": 8,
+      "handling_cost_idr_million_per_teu_move": 1.30,
+      "transshipment_allowed": false,
+      "transshipment_yard_limit_teu_per_week": null,
+      "port_call_cost_factor": 0.85,
+      "min_calls_per_week": 1,
+      "min_demand_fulfillment_pct": 95.0,
+      "restricted_vessel_types": [],
+      "source_table": "Tabel D.1"
+    }
+  },
+  "distance_matrix_nm": {
+    "source_table": "Tabel D.2",
+    "unit": "nm",
+    "symmetric": true,
+    "values": {
+      "TKU": {"TKU": 0, "TSM": 435, "BNR": 875, "PGD": 965, "LSJ": 1275, "TRB": 1195, "KRT": 1520, "TMT": 1785, "SRD": 2365},
+      "TSM": {"TKU": 435, "TSM": 0, "BNR": 470, "PGD": 530, "LSJ": 840, "TRB": 785, "KRT": 1090, "TMT": 1355, "SRD": 1940},
+      "BNR": {"TKU": 875, "TSM": 470, "BNR": 0, "PGD": 245, "LSJ": 475, "TRB": 320, "KRT": 665, "TMT": 915, "SRD": 1500},
+      "PGD": {"TKU": 965, "TSM": 530, "BNR": 245, "PGD": 0, "LSJ": 310, "TRB": 350, "KRT": 570, "TMT": 845, "SRD": 1415},
+      "LSJ": {"TKU": 1275, "TSM": 840, "BNR": 475, "PGD": 310, "LSJ": 0, "TRB": 305, "KRT": 280, "TMT": 560, "SRD": 1115},
+      "TRB": {"TKU": 1195, "TSM": 785, "BNR": 320, "PGD": 350, "LSJ": 305, "TRB": 0, "KRT": 375, "TMT": 600, "SRD": 1185},
+      "KRT": {"TKU": 1520, "TSM": 1090, "BNR": 665, "PGD": 570, "LSJ": 280, "TRB": 375, "KRT": 0, "TMT": 280, "SRD": 850},
+      "TMT": {"TKU": 1785, "TSM": 1355, "BNR": 915, "PGD": 845, "LSJ": 560, "TRB": 600, "KRT": 280, "TMT": 0, "SRD": 585},
+      "SRD": {"TKU": 2365, "TSM": 1940, "BNR": 1500, "PGD": 1415, "LSJ": 1115, "TRB": 1185, "KRT": 850, "TMT": 585, "SRD": 0}
+    }
+  },
+  "demand_matrix_teu_per_week": {
+    "source_table": "Tabel D.3 (note: mislabeled 'Jarak jalur pelayaran' in source markdown)",
+    "unit": "TEU/week",
+    "scenario": "base",
+    "total_teu_per_week": 828,
+    "scenario_multipliers": {
+      "low": {
+        "multiplier": 0.85,
+        "rounding_rule": "round_half_up_to_nearest_integer",
+        "official_total_teu_per_week": 708
+      },
+      "base": {
+        "multiplier": 1.00,
+        "rounding_rule": "exact",
+        "official_total_teu_per_week": 828
+      },
+      "peak": {
+        "multiplier": 1.15,
+        "rounding_rule": "round_half_up_to_nearest_integer",
+        "official_total_teu_per_week": 953
+      }
+    },
+    "values": {
+      "TKU": {"BNR": 110, "PGD": 17, "LSJ": 49, "TRB": 32, "KRT": 41, "TMT": 35, "SRD": 44},
+      "TSM": {"BNR": 80, "PGD": 13, "LSJ": 36, "TRB": 23, "KRT": 29, "TMT": 25, "SRD": 31},
+      "BNR": {"TKU": 41, "TSM": 29, "PGD": 5, "LSJ": 12, "TRB": 14, "KRT": 10, "TMT": 8, "SRD": 10},
+      "PGD": {"TKU": 5, "TSM": 3, "BNR": 2},
+      "LSJ": {"TKU": 14, "TSM": 10, "BNR": 4},
+      "TRB": {"TKU": 16, "TSM": 12, "BNR": 6},
+      "KRT": {"TKU": 10, "TSM": 8, "BNR": 4},
+      "TMT": {"TKU": 8, "TSM": 6, "BNR": 3},
+      "SRD": {"TKU": 12, "TSM": 8, "BNR": 3}
+    }
+  },
+  "freight_tariff_matrix_idr_million_per_teu": {
+    "source_table": "Tabel D.4 (note: mislabeled 'Jarak jalur pelayaran' in source markdown)",
+    "unit": "Rp juta/TEU",
+    "pricing_note": "Eastbound approx 2.0 + 0.00909 * direct_distance_nm; Westbound (spokes->BNR/TKU/TSM and BNR->TKU/TSM) discounted 40%. Fixed for 52 weeks, independent of route or transshipment.",
+    "values": {
+      "TKU": {"BNR": 10.0, "PGD": 10.8, "LSJ": 13.6, "TRB": 12.9, "KRT": 15.8, "TMT": 18.2, "SRD": 23.5},
+      "TSM": {"BNR": 6.3, "PGD": 6.8, "LSJ": 9.6, "TRB": 9.1, "KRT": 11.9, "TMT": 14.3, "SRD": 19.6},
+      "BNR": {"TKU": 6.0, "TSM": 3.8, "PGD": 4.2, "LSJ": 6.3, "TRB": 4.9, "KRT": 8.0, "TMT": 10.3, "SRD": 15.6},
+      "PGD": {"TKU": 6.5, "TSM": 4.1, "BNR": 2.5},
+      "LSJ": {"TKU": 8.2, "TSM": 5.8, "BNR": 3.8},
+      "TRB": {"TKU": 7.7, "TSM": 5.5, "BNR": 2.9},
+      "KRT": {"TKU": 9.5, "TSM": 7.1, "BNR": 4.8},
+      "TMT": {"TKU": 10.9, "TSM": 8.6, "BNR": 6.2},
+      "SRD": {"TKU": 14.1, "TSM": 11.8, "BNR": 9.4}
+    }
+  },
+  "vessels": {
+    "source_tables": ["Tabel D.5a", "Tabel D.5b"],
+    "speed_fuel_precision_note": "Table D.5a prints fuel_at_sea_ton_per_day rounded to 2 decimals. Official baseline fuel (18,068 ton/yr) and CO2 (56,264 ton/yr) match exact unrounded power-law formula reference_fuel * (speed / reference_speed)^2.6.",
+    "types": {
+      "S": {
+        "code": "S",
+        "name": "Pengumpan kecil",
+        "english_name": "Small feeder",
+        "capacity_teu": 100,
+        "max_speed_kn": 12.0,
+        "reference_speed_kn": 10.0,
+        "reference_fuel_at_sea_ton_per_day": 3.00,
+        "speed_options": [
+          {"speed_kn": 9.0, "fuel_at_sea_ton_per_day": 2.28},
+          {"speed_kn": 10.0, "fuel_at_sea_ton_per_day": 3.00},
+          {"speed_kn": 11.0, "fuel_at_sea_ton_per_day": 3.84}
+        ],
+        "fuel_at_port_ton_per_day": 1.2,
+        "owned_fixed_cost_idr_million_per_day": 32.0,
+        "charter_cost_idr_million_per_day": 42.0,
+        "owned_fleet_count": 3,
+        "max_charter_count": 2,
+        "base_port_call_cost_idr_million": 5.0
+      },
+      "M": {
+        "code": "M",
+        "name": "Pengumpan menengah",
+        "english_name": "Medium feeder",
+        "capacity_teu": 250,
+        "max_speed_kn": 14.0,
+        "reference_speed_kn": 12.0,
+        "reference_fuel_at_sea_ton_per_day": 6.00,
+        "speed_options": [
+          {"speed_kn": 10.5, "fuel_at_sea_ton_per_day": 4.24},
+          {"speed_kn": 12.0, "fuel_at_sea_ton_per_day": 6.00},
+          {"speed_kn": 13.0, "fuel_at_sea_ton_per_day": 7.39}
+        ],
+        "fuel_at_port_ton_per_day": 2.2,
+        "owned_fixed_cost_idr_million_per_day": 55.0,
+        "charter_cost_idr_million_per_day": 70.0,
+        "owned_fleet_count": 3,
+        "max_charter_count": 3,
+        "base_port_call_cost_idr_million": 9.0
+      },
+      "L": {
+        "code": "L",
+        "name": "Kapal utama",
+        "english_name": "Mainliner",
+        "capacity_teu": 500,
+        "max_speed_kn": 16.0,
+        "reference_speed_kn": 12.5,
+        "reference_fuel_at_sea_ton_per_day": 10.50,
+        "speed_options": [
+          {"speed_kn": 11.0, "fuel_at_sea_ton_per_day": 7.53},
+          {"speed_kn": 12.5, "fuel_at_sea_ton_per_day": 10.50},
+          {"speed_kn": 14.0, "fuel_at_sea_ton_per_day": 14.10}
+        ],
+        "fuel_at_port_ton_per_day": 3.5,
+        "owned_fixed_cost_idr_million_per_day": 85.0,
+        "charter_cost_idr_million_per_day": 105.0,
+        "owned_fleet_count": 2,
+        "max_charter_count": 3,
+        "base_port_call_cost_idr_million": 15.0
+      }
+    }
+  },
+  "port_handling_time_hours": {
+    "source_table": "Tabel D.6",
+    "unit": "hours/call",
+    "note": "Includes waiting, berthing, and nominal loading/unloading time. null indicates vessel cannot call at port.",
+    "values": {
+      "S": {"TKU": 14, "TSM": 14, "BNR": 16, "PGD": 16, "LSJ": 18, "TRB": 18, "KRT": 18, "TMT": 22, "SRD": 22},
+      "M": {"TKU": 18, "TSM": 18, "BNR": 20, "PGD": 18, "LSJ": 22, "TRB": 22, "KRT": 22, "TMT": 26, "SRD": 26},
+      "L": {"TKU": 22, "TSM": 22, "BNR": 26, "PGD": 22, "LSJ": 28, "TRB": null, "KRT": 28, "TMT": 34, "SRD": 34}
+    }
+  },
+  "candidate_routes": {
+    "source_table": "Tabel D.7 (mislabeled 'Tabel D.4' in source markdown)",
+    "allowed_frequencies_per_week": [1, 2],
+    "routes": {
+      "R1": {
+        "code": "R1",
+        "name": "Utama Timur (rute panjang)",
+        "outbound_sequence": ["TKU", "TSM", "BNR", "KRT", "TMT", "SRD"],
+        "allowed_vessel_types": ["S", "M", "L"]
+      },
+      "R2": {
+        "code": "R2",
+        "name": "Jalur Utama Barat–Tengah",
+        "outbound_sequence": ["TKU", "TSM", "BNR"],
+        "allowed_vessel_types": ["S", "M", "L"]
+      },
+      "R3": {
+        "code": "R3",
+        "name": "Pengumpan Nusa Tenggara",
+        "outbound_sequence": ["TSM", "PGD", "LSJ"],
+        "allowed_vessel_types": ["S", "M", "L"]
+      },
+      "R4": {
+        "code": "R4",
+        "name": "Pengumpan Sulawesi–Maluku",
+        "outbound_sequence": ["BNR", "TRB", "KRT"],
+        "allowed_vessel_types": ["S", "M"]
+      },
+      "R5": {
+        "code": "R5",
+        "name": "Pengumpan Papua dari Bone Raya",
+        "outbound_sequence": ["BNR", "TMT", "SRD"],
+        "allowed_vessel_types": ["S", "M", "L"]
+      },
+      "R6": {
+        "code": "R6",
+        "name": "Langsung Papua dari Teluk Semeru",
+        "outbound_sequence": ["TSM", "TMT", "SRD"],
+        "allowed_vessel_types": ["S", "M", "L"]
+      },
+      "R7": {
+        "code": "R7",
+        "name": "Rute Pulau Kecil (rute panjang)",
+        "outbound_sequence": ["TSM", "PGD", "LSJ", "KRT", "TMT", "SRD"],
+        "allowed_vessel_types": ["S", "M", "L"]
+      },
+      "R8": {
+        "code": "R8",
+        "name": "Utama Utara",
+        "outbound_sequence": ["TKU", "BNR", "TRB", "KRT", "TMT"],
+        "allowed_vessel_types": ["S", "M"]
+      }
+    }
+  },
+  "financial_and_environmental_parameters": {
+    "source_table": "Tabel D.8",
+    "fuel_price_idr_million_per_ton": 11.0,
+    "co2_emission_factor_ton_per_ton_fuel": 3.114,
+    "speed_fuel_exponent": 2.6,
+    "transshipment_surcharge_idr_million_per_teu": 0.50,
+    "max_slot_utilization_fraction": 0.95,
+    "layup_cost_fraction_of_owned_fixed": 0.35,
+    "operating_weeks_per_year": 52,
+    "operating_days_per_year": 365,
+    "nm_to_km_conversion": 1.852
+  },
+  "operational_constraints": {
+    "source_section": "Bagian D.9 & Tabel C.1",
+    "demand_fulfillment": {
+      "min_3tp_port_fulfillment_pct": 95.0,
+      "min_non_3tp_port_fulfillment_pct": 90.0,
+      "min_total_network_fulfillment_pct": 95.0,
+      "partial_od_fulfillment_allowed": true
+    },
+    "min_port_calls_per_week": {
+      "TKU": 2,
+      "TSM": 2,
+      "BNR": 3,
+      "PGD": 1,
+      "LSJ": 1,
+      "TRB": 1,
+      "KRT": 1,
+      "TMT": 1,
+      "SRD": 1
+    },
+    "max_one_way_transit_time_days": 14.5,
+    "transshipment": {
+      "allowed_ports": ["TSM", "BNR", "KRT"],
+      "yard_limits_teu_per_week": {
+        "TSM": 110,
+        "BNR": 140,
+        "KRT": 70
+      },
+      "wait_time_counted_in_transit_limit": false
+    },
+    "route_configuration_rules": {
+      "single_vessel_type_per_route": true,
+      "single_speed_per_route": true,
+      "allowed_frequencies_per_week": [1, 2],
+      "route_can_be_inactive": true,
+      "single_route_per_vessel": true
+    },
+    "cargo_scope": {
+      "laden_containers_only": true,
+      "empty_repositioning_in_scope": false,
+      "sea_transport_only": true
+    },
+    "port_access_restrictions": {
+      "TRB": {"disallowed_vessel_types": ["L"]}
+    }
+  },
+  "kpis": {
+    "source_table": "Tabel C.1",
+    "definitions": [
+      {
+        "id": "KPI_1",
+        "name": "Biaya per TEU terangkut",
+        "english_name": "Cost per transported TEU",
+        "unit": "Rp juta/TEU",
+        "baseline_value": 14.31,
+        "target_operator": "<=",
+        "target_value": 12.2,
+        "target_note": "turun >= 15%"
+      },
+      {
+        "id": "KPI_2",
+        "name": "Total biaya operasi tahunan",
+        "english_name": "Total annual operating cost",
+        "unit": "Rp miliar/tahun",
+        "baseline_value": 531.4,
+        "target_operator": "<=",
+        "target_value": 489.0,
+        "target_note": "turun >= 8%"
+      },
+      {
+        "id": "KPI_3",
+        "name": "Utilisasi slot berisi total",
+        "english_name": "Total laden slot utilization",
+        "unit": "%",
+        "baseline_value": 24.8,
+        "target_operator": ">=",
+        "target_value": 38.0,
+        "target_note": "TEU-nm basis"
+      },
+      {
+        "id": "KPI_4",
+        "name": "Utilisasi slot arah balik",
+        "english_name": "Return-leg laden slot utilization",
+        "unit": "%",
+        "baseline_value": 11.2,
+        "target_operator": ">=",
+        "target_value": 18.0,
+        "target_note": "TEU-nm basis"
+      },
+      {
+        "id": "KPI_5",
+        "name": "Pemenuhan permintaan",
+        "english_name": "Demand fulfillment",
+        "unit": "%",
+        "baseline_value": 86.2,
+        "target_operator": ">=",
+        "target_value": 95.0,
+        "target_note": ">=95% total; >=95% for 3TP ports (PGD, TMT, SRD); >=90% for other ports"
+      },
+      {
+        "id": "KPI_6",
+        "name": "Emisi CO2 operasional",
+        "english_name": "Operational CO2 emissions",
+        "unit": "ton/tahun",
+        "baseline_value": 56264,
+        "target_operator": "<=",
+        "target_value": 42200,
+        "target_note": "turun >= 25%"
+      },
+      {
+        "id": "KPI_7",
+        "name": "Intensitas emisi",
+        "english_name": "Emission intensity",
+        "unit": "kg CO2/TEU-km",
+        "baseline_value": 0.711,
+        "target_operator": "<=",
+        "target_value": 0.50,
+        "target_note": "turun >= 30%"
+      },
+      {
+        "id": "KPI_8",
+        "name": "Kepatuhan standar frekuensi singgah dan waktu tempuh",
+        "english_name": "Compliance with port call frequency and transit time standards",
+        "unit": "violations (ports/routes)",
+        "baseline_value": 3,
+        "target_operator": "==",
+        "target_value": 0,
+        "target_note": "3 ports violating in baseline (TKU, BNR, TRB); 0 violations target"
+      }
+    ]
+  },
+  "official_baseline": {
+    "source_tables": ["Tabel B.1", "Tabel D.10a", "Tabel D.10b"],
+    "active_routes": [
+      {
+        "route": "R1",
+        "vessel_type": "L",
+        "speed_kn": 14.0,
+        "frequency_per_week": 1,
+        "reported_round_trip_days": 26.0,
+        "reported_vessels_required": 4,
+        "reported_one_way_transit_days": 14.2
+      },
+      {
+        "route": "R7",
+        "vessel_type": "M",
+        "speed_kn": 12.0,
+        "frequency_per_week": 1,
+        "reported_round_trip_days": 23.0,
+        "reported_vessels_required": 4,
+        "reported_one_way_transit_days": 12.4
+      }
+    ],
+    "fleet_deployment": {
+      "operating": {"S": 0, "M": 4, "L": 4},
+      "owned_used": {"S": 0, "M": 3, "L": 2},
+      "chartered": {"S": 0, "M": 1, "L": 2},
+      "layup": {"S": 3, "M": 0, "L": 0}
+    },
+    "metrics": {
+      "annual_revenue_idr_billion": 421.5,
+      "annual_operating_cost_idr_billion": 531.4,
+      "cost_breakdown_idr_billion": {
+        "fleet": 236.7,
+        "fuel": 198.7,
+        "port_calls": 11.2,
+        "handling_and_transshipment": 84.7
+      },
+      "operating_contribution_idr_billion": -109.9,
+      "cost_per_teu_idr_million": 14.31,
+      "weekly_cargo_transported_teu": 714,
+      "weekly_total_demand_teu": 828,
+      "slot_utilization_pct": {
+        "total": 24.8,
+        "outbound": 38.4,
+        "return": 11.2
+      },
+      "annual_fuel_consumption_ton": 18068,
+      "annual_co2_emissions_ton": 56264,
+      "emission_intensity_kg_co2_per_teu_km": 0.711
+    },
+    "port_performance": {
+      "demand_fulfillment_pct": {
+        "TKU": 89, "TSM": 89, "BNR": 91, "PGD": 84, "LSJ": 97, "TRB": 0, "KRT": 100, "TMT": 100, "SRD": 100
+      },
+      "calls_per_week": {
+        "TKU": 1, "TSM": 3, "BNR": 2, "PGD": 2, "LSJ": 2, "TRB": 0, "KRT": 4, "TMT": 4, "SRD": 2
+      }
+    }
+  }
+}
