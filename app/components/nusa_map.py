@@ -481,7 +481,7 @@ def build_nusa_cartographic_map_html(
             vol = ev.transship_by_port.get(tp, 0.0)
             lim = dataset.ports[tp].transshipment_yard_limit or 1.0
             pct = min(100.0, 100.0 * vol / lim)
-            bar_col = "#EAB308" if pct >= 95.0 else ("#D97706" if pct >= 85.0 else "#2FB8B7")
+            bar_col = "#EAB308" if pct >= 95.0 else "#2FB8B7"
             if pct >= 95.0:
                 ts_full_labels.append(f"{tp} penuh")
             ts_rows.append(
@@ -598,8 +598,8 @@ def build_nusa_cartographic_map_html(
     )
     svg_h = height_px - (36 if is_mini else 2)
 
-    # Slight viewBox zoom for mini so ports fill the frame nicely with breathing room
-    init_vb = "25 65 950 435" if is_mini else "0 0 1000 560"
+    # Full end-to-end archipelago viewBox with clean east-west breathing room (TKU -> SRD always 100% visible)
+    init_vb = "10 42 980 476" if is_mini else "-18 -15 1036 590"
 
     return f"""<!DOCTYPE html>
 <html lang="id">
@@ -649,36 +649,36 @@ def build_nusa_cartographic_map_html(
     z-index: 5;
   }}
   .ov-title {{
-    font-size: 9.5px;
+    font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.07em;
     color: #5C7384;
-    margin-bottom: 7px;
+    margin-bottom: 6px;
   }}
   .ov-layers {{
-    top: 12px;
-    right: 54px;
-    width: 194px;
-    padding: 10px 12px;
+    top: 10px;
+    right: 50px;
+    width: 176px;
+    padding: 8px 10px;
   }}
   .ly-row {{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 4px 0;
+    padding: 3.5px 0;
     cursor: pointer;
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 500;
     color: #1A3A4F;
   }}
   .ly-lbl {{
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
   }}
   .ly-row input {{ display: none; }}
   .sw {{
-    width: 28px; height: 15px;
+    width: 26px; height: 14px;
     background: #D6E3E8;
     border-radius: 999px;
     position: relative;
@@ -689,20 +689,20 @@ def build_nusa_cartographic_map_html(
     content: "";
     position: absolute;
     top: 2px; left: 2px;
-    width: 11px; height: 11px;
+    width: 10px; height: 10px;
     border-radius: 50%;
     background: #FFFFFF;
     box-shadow: 0 1px 2px rgba(0,0,0,0.2);
     transition: transform 0.18s ease;
   }}
   .ly-row input:checked + .sw {{ background: #22A8A8; }}
-  .ly-row input:checked + .sw::after {{ transform: translateX(13px); }}
+  .ly-row input:checked + .sw::after {{ transform: translateX(12px); }}
 
   /* Zoom Controls */
   .ov-zoom {{
     position: absolute;
-    top: 12px;
-    right: 12px;
+    top: 10px;
+    right: 10px;
     display: flex;
     flex-direction: column;
     background: rgba(255, 255, 255, 0.95);
@@ -713,7 +713,7 @@ def build_nusa_cartographic_map_html(
     z-index: 6;
   }}
   .ov-zoom button {{
-    width: 32px; height: 30px;
+    width: 30px; height: 28px;
     border: none;
     background: transparent;
     color: #0F2C40;
@@ -726,26 +726,26 @@ def build_nusa_cartographic_map_html(
     justify-content: center;
     border-bottom: 1px solid #EDF4F6;
   }}
-  .ov-zoom button:last-child {{ border-bottom: none; font-size: 13px; }}
+  .ov-zoom button:last-child {{ border-bottom: none; font-size: 12.5px; }}
   .ov-zoom button:hover {{ background: #EDF6F8; }}
 
   /* Bottom-Left Legend Pill */
   .ov-legend {{
-    bottom: 12px;
-    left: 12px;
-    padding: 7px 13px;
+    bottom: 10px;
+    left: 10px;
+    padding: 6px 12px;
     border-radius: 999px;
     display: inline-flex;
     align-items: center;
-    gap: 13px;
-    font-size: 11px;
+    gap: 11px;
+    font-size: 10.5px;
     font-weight: 600;
     color: #244559;
   }}
   .lg-item {{ display: inline-flex; align-items: center; gap: 5px; }}
   .lg-hub {{
-    width: 11px; height: 11px; border-radius: 50%;
-    border: 2.5px solid #0F2C40; background: #FFFFFF;
+    width: 10px; height: 10px; border-radius: 50%;
+    border: 2.3px solid #0F2C40; background: #FFFFFF;
     position: relative; display: inline-block;
   }}
   .lg-hub::after {{
@@ -753,17 +753,17 @@ def build_nusa_cartographic_map_html(
     border-radius: 50%; background: #0F2C40;
   }}
   .lg-port {{
-    width: 9px; height: 9px; border-radius: 50%;
+    width: 8.5px; height: 8.5px; border-radius: 50%;
     border: 2px solid #22738C; background: #FFFFFF; display: inline-block;
   }}
-  .lg-3tp {{ color: #D97706; font-size: 10px; line-height: 1; }}
+  .lg-3tp {{ color: #D97706; font-size: 9.5px; line-height: 1; }}
 
   /* Bottom-Right Transshipment Card */
   .ov-ts {{
-    bottom: 12px;
-    right: 12px;
-    width: 244px;
-    padding: 10px 13px;
+    bottom: 10px;
+    right: 10px;
+    width: 224px;
+    padding: 9px 11px;
   }}
   .ov-ts-head {{
     display: flex;
@@ -853,7 +853,7 @@ def build_nusa_cartographic_map_html(
 </head>
 <body>
   <div class="map-shell" id="map-shell">
-    <svg id="nusa-svg" viewBox="{init_vb}" preserveAspectRatio="xMidYMid slice">
+    <svg id="nusa-svg" viewBox="{init_vb}" preserveAspectRatio="xMidYMid meet">
       <defs>
         <filter id="softBlur" x="-10%" y="-10%" width="120%" height="120%">
           <feGaussianBlur stdDeviation="5"/>
@@ -892,7 +892,9 @@ def build_nusa_cartographic_map_html(
   }}
 
   window.zoomMap = function(factor) {{
-    const nw = Math.max(300, Math.min(initParts[2], vb.w / factor));
+    const minW = 280;
+    const maxW = initParts[2] * 1.5;
+    const nw = Math.max(minW, Math.min(maxW, vb.w / factor));
     const nh = nw * (initParts[3] / initParts[2]);
     vb.x += (vb.w - nw) / 2;
     vb.y += (vb.h - nh) / 2;
@@ -917,7 +919,7 @@ def build_nusa_cartographic_map_html(
     if (card) card.style.display = show ? 'block' : 'none';
   }};
 
-  // Smooth pan via mouse drag (non-mini)
+  // Smooth pan via mouse drag + wheel zoom (non-mini)
   let dragging = false, startX = 0, startY = 0, startVB = null;
   if ({'false' if is_mini else 'true'}) {{
     svg.addEventListener('mousedown', (e) => {{
@@ -927,13 +929,18 @@ def build_nusa_cartographic_map_html(
     window.addEventListener('mousemove', (e) => {{
       if (!dragging) return;
       const rect = svg.getBoundingClientRect();
-      const dx = (e.clientX - startX) * (vb.w / rect.width);
-      const dy = (e.clientY - startY) * (vb.h / rect.height);
-      vb.x = Math.max(-80, Math.min(1080 - vb.w, startVB.x - dx));
-      vb.y = Math.max(-60, Math.min(620 - vb.h, startVB.y - dy));
+      const scale = Math.max(vb.w / rect.width, vb.h / rect.height);
+      const dx = (e.clientX - startX) * scale;
+      const dy = (e.clientY - startY) * scale;
+      vb.x = Math.max(-260, Math.min(1260 - vb.w, startVB.x - dx));
+      vb.y = Math.max(-200, Math.min(760 - vb.h, startVB.y - dy));
       applyVB();
     }});
     window.addEventListener('mouseup', () => {{ dragging = false; }});
+    svg.addEventListener('wheel', (e) => {{
+      e.preventDefault();
+      zoomMap(e.deltaY < 0 ? 1.14 : 0.88);
+    }}, {{ passive: false }});
   }}
 
   // Interactive hover tooltips
