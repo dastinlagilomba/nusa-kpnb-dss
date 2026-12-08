@@ -1,0 +1,8 @@
+# Production runtime dependencies for Streamlit Community Cloud (Python 3.11 / 3.12)
+# All packages distribute prebuilt Linux wheels and require no OS-level binaries.
+streamlit>=1.40.0,<2.0.0
+plotly>=5.24.0,<8.0.0
+pandas>=2.2.0,<4.0.0
+numpy>=2.0.0,<3.0.0
+highspy>=1.10.0,<2.0.0
+openpyxl>=3.1.0,<4.0.0

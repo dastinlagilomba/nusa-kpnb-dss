@@ -1,0 +1,45 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Secrets & environment variables (NEVER commit to GitHub)
+.env
+.env.*
+.streamlit/secrets.toml
+
+# Local workspace / OS / IDE artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+*.tmp
+
+# Local archives, screenshots, and generated outputs
+*.zip
+*.png
+outputs/
+upload/
+.cache/
+.gemini/
+.android/
+.gradle/
+STUDYCASE LNC 2027.md
