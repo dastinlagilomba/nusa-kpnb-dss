@@ -598,8 +598,8 @@ def build_nusa_cartographic_map_html(
     )
     svg_h = height_px - (36 if is_mini else 2)
 
-    # Full end-to-end archipelago viewBox with clean east-west breathing room (TKU -> SRD always 100% visible)
-    init_vb = "10 42 980 476" if is_mini else "-18 -15 1036 590"
+    # Exact edge-to-edge archipelago viewBox (TKU -> SRD 100% visible with zero blank outer void)
+    init_vb = "10 42 980 476" if is_mini else "0 0 1000 560"
 
     return f"""<!DOCTYPE html>
 <html lang="id">
@@ -771,8 +771,8 @@ def build_nusa_cartographic_map_html(
     justify-content: space-between;
     margin-bottom: 8px;
   }}
-  .ts-warn {{ font-size: 10px; font-weight: 700; color: #D97706; }}
-  .ts-ok {{ font-size: 10px; font-weight: 700; color: #059669; }}
+  .ts-warn {{ font-size: 10px; font-weight: 700; color: #D97706; white-space: nowrap; margin-left: 6px; }}
+  .ts-ok {{ font-size: 10px; font-weight: 700; color: #059669; white-space: nowrap; margin-left: 6px; }}
   .ts-row {{ margin-bottom: 7px; }}
   .ts-row:last-child {{ margin-bottom: 0; }}
   .ts-head {{
@@ -891,14 +891,23 @@ def build_nusa_cartographic_map_html(
     svg.setAttribute('viewBox', `${{vb.x.toFixed(1)}} ${{vb.y.toFixed(1)}} ${{vb.w.toFixed(1)}} ${{vb.h.toFixed(1)}}`);
   }}
 
+  function clampVB() {{
+    const minX = initParts[0], minY = initParts[1];
+    const maxX = initParts[0] + initParts[2] - vb.w;
+    const maxY = initParts[1] + initParts[3] - vb.h;
+    vb.x = Math.max(minX, Math.min(maxX, vb.x));
+    vb.y = Math.max(minY, Math.min(maxY, vb.y));
+  }}
+
   window.zoomMap = function(factor) {{
     const minW = 280;
-    const maxW = initParts[2] * 1.5;
+    const maxW = initParts[2];
     const nw = Math.max(minW, Math.min(maxW, vb.w / factor));
     const nh = nw * (initParts[3] / initParts[2]);
     vb.x += (vb.w - nw) / 2;
     vb.y += (vb.h - nh) / 2;
     vb.w = nw; vb.h = nh;
+    clampVB();
     applyVB();
   }};
 
@@ -932,8 +941,9 @@ def build_nusa_cartographic_map_html(
       const scale = Math.max(vb.w / rect.width, vb.h / rect.height);
       const dx = (e.clientX - startX) * scale;
       const dy = (e.clientY - startY) * scale;
-      vb.x = Math.max(-260, Math.min(1260 - vb.w, startVB.x - dx));
-      vb.y = Math.max(-200, Math.min(760 - vb.h, startVB.y - dy));
+      vb.x = startVB.x - dx;
+      vb.y = startVB.y - dy;
+      clampVB();
       applyVB();
     }});
     window.addEventListener('mouseup', () => {{ dragging = false; }});
