@@ -62,13 +62,13 @@ CUSTOM_CSS = """
     section[data-testid="stSidebar"] {
         background-color: #0F2C40 !important;
         border-right: 1px solid #1B3E57;
-        min-width: 224px !important;
-        max-width: 248px !important;
+        min-width: 246px !important;
+        max-width: 262px !important;
     }
     section[data-testid="stSidebar"] .block-container {
         padding-top: 1rem;
-        padding-left: 0.78rem;
-        padding-right: 0.78rem;
+        padding-left: 0.72rem;
+        padding-right: 0.72rem;
     }
     section[data-testid="stSidebar"] p,
     section[data-testid="stSidebar"] span,
@@ -79,13 +79,20 @@ CUSTOM_CSS = """
 
     /* =====================================================================
        NUSA SIDEBAR NAVIGATION (Supports BOTH Streamlit 1.51+ React Aria
-       AND legacy BaseWeb st.radio — zero radio dots + crisp SVG icons!)
+       AND legacy BaseWeb st.radio — uniform 100% width + single-line labels!)
        ===================================================================== */
+    section[data-testid="stSidebar"] div[data-testid="stRadio"],
+    section[data-testid="stSidebar"] div[data-testid="stRadio"] > div,
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"],
     section[data-testid="stSidebar"] div[role="radiogroup"] {
-        display: flex;
-        flex-direction: column;
+        width: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
         gap: 0.28rem;
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div {
+        width: 100% !important;
     }
 
     /* Hide native white radio circles in BOTH React Aria (1.51+) & BaseWeb (<=1.50) without touching labels */
@@ -94,23 +101,30 @@ CUSTOM_CSS = """
         display: none !important;
     }
 
-    /* Nav item tile styling */
+    /* Nav item tile styling — uniform 100% width across all 5 items */
     section[data-testid="stSidebar"] [data-testid="stRadioOption"],
     section[data-testid="stSidebar"] label[data-baseweb="radio"] {
         display: flex !important;
-        align-items: center;
+        align-items: center !important;
+        gap: 0.56rem !important;
+        width: 100% !important;
+        min-width: 100% !important;
+        box-sizing: border-box !important;
         background: transparent;
         border: 1px solid transparent;
         border-radius: 10px;
-        padding: 0.56rem 0.78rem !important;
+        padding: 0.54rem 0.72rem !important;
         margin: 0 !important;
         cursor: pointer;
         transition: all 0.16s ease;
     }
-    section[data-testid="stSidebar"] [data-testid="stRadioOption"] > div {
-        width: 100%;
-        gap: 0.62rem !important;
-        align-items: center;
+    section[data-testid="stSidebar"] [data-testid="stRadioOption"] > div,
+    section[data-testid="stSidebar"] label[data-baseweb="radio"] > div:last-of-type {
+        width: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 0.56rem !important;
+        min-width: 0;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover,
     section[data-testid="stSidebar"] label[data-baseweb="radio"]:hover {
@@ -134,10 +148,12 @@ CUSTOM_CSS = """
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"] p,
     section[data-testid="stSidebar"] label[data-baseweb="radio"] p {
-        font-size: 0.87rem !important;
+        font-size: 0.83rem !important;
         font-weight: 500 !important;
         color: #AFC8D4 !important;
         margin: 0 !important;
+        white-space: nowrap !important;
+        line-height: 1.25 !important;
     }
 
     /* Crisp NUSA SVG icons before each of the 5 nav items */
@@ -152,7 +168,7 @@ CUSTOM_CSS = """
         background-position: center;
         background-size: 16px 16px;
         opacity: 0.82;
-        margin-right: 0.1rem;
+        margin-right: 0.14rem;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] > div::before,
     section[data-testid="stSidebar"] label[data-baseweb="radio"]:has(input:checked)::before {
@@ -179,12 +195,22 @@ CUSTOM_CSS = """
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(4)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2383E7DE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='4' y1='21' x2='4' y2='14'/%3E%3Cline x1='4' y1='10' x2='4' y2='3'/%3E%3Cline x1='12' y1='21' x2='12' y2='12'/%3E%3Cline x1='12' y1='8' x2='12' y2='3'/%3E%3Cline x1='20' y1='21' x2='20' y2='16'/%3E%3Cline x1='20' y1='12' x2='20' y2='3'/%3E%3Cline x1='1' y1='14' x2='7' y2='14'/%3E%3Cline x1='9' y1='8' x2='15' y2='8'/%3E%3Cline x1='17' y1='16' x2='23' y2='16'/%3E%3C/svg%3E");
     }
-    /* 5. Input Data — database icon + subtle visual separator above it */
+    /* 5. Input Data — database icon + crisp full-width visual separator above it */
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(5),
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(5) {
-        margin-top: 0.75rem !important;
-        padding-top: 0.7rem !important;
-        border-top: 1px solid rgba(220, 241, 243, 0.14);
+        margin-top: 0.72rem !important;
+        position: relative;
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(5)::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(5)::after {
+        content: "";
+        position: absolute;
+        top: -0.42rem;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: rgba(220, 241, 243, 0.14);
+        pointer-events: none;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(5) [data-testid="stRadioOption"] > div::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(5)::before {
@@ -226,8 +252,9 @@ CUSTOM_CSS = """
         color: #DCF1F3 !important;
         border: 1px solid rgba(220, 241, 243, 0.20) !important;
         border-radius: 9px !important;
-        font-size: 0.84rem !important;
+        font-size: 0.80rem !important;
         font-weight: 500 !important;
+        white-space: nowrap !important;
     }
     section[data-testid="stSidebar"] .stButton button p,
     section[data-testid="stSidebar"] .stButton button[kind="secondary"] p {
