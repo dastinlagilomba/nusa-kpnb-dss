@@ -541,7 +541,7 @@ def render_overview() -> None:
             st.markdown(
                 '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.15rem;">'
                 '<span style="font-weight:700;font-size:0.93rem;color:#0F2C40;">Pemenuhan per pelabuhan</span>'
-                '<span style="font-size:0.72rem;color:#6B8292;">3TP ≥95% · lainnya ≥85%</span></div>',
+                f'<span style="font-size:0.72rem;color:#6B8292;">3TP ≥{100*t.min_3tp_port_fulfillment:.0f}% · lainnya ≥{100*t.min_other_port_fulfillment:.0f}%</span></div>',
                 unsafe_allow_html=True,
             )
             st.plotly_chart(build_nusa_port_fulfillment_chart(ds, ev, height=205), width="stretch")

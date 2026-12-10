@@ -630,7 +630,9 @@ def render_solution_detail() -> None:
                 )
 
         with st.container(border=True):
-            st.markdown("**Kinerja per pelabuhan** · *pemenuhan (%) vs standar 3TP ≥95% & lainnya ≥85%*")
+            st.markdown(
+                f"**Kinerja per pelabuhan** · *pemenuhan (%) vs standar 3TP ≥{100*ds.kpi_targets.min_3tp_port_fulfillment:.0f}% & lainnya ≥{100*ds.kpi_targets.min_other_port_fulfillment:.0f}%*"
+            )
             st.plotly_chart(build_nusa_port_fulfillment_chart(ds, ev, height=240, show_labels=True), width="stretch", key="plt_sol_kpi_port")
 
         with st.expander(f"Utilisasi per leg ({len(ev.leg_utilizations)} leg)", expanded=False):
