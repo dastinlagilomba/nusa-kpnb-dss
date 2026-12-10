@@ -289,7 +289,7 @@ def build_nusa_cartographic_map_html(
         st_cfg = _MAP_ROUTE_STYLE.get(rcode, {"color": "#22738C", "dash": "", "width": 2.5})
         color = st_cfg["color"]
         dash = st_cfg["dash"]
-        base_w = st_cfg["width"] if not is_mini else max(2.2, st_cfg["width"] - 0.1)
+        base_w = st_cfg["width"] if not is_mini else max(3.2, st_cfg["width"] + 0.6)
         is_dim = (highlight_route != "All Active Routes") and (highlight_route != rcode)
         opacity = 0.18 if is_dim else 0.96
         curve = _SVG_ROUTE_CURVE.get(rcode, 10.0)
@@ -409,20 +409,20 @@ def build_nusa_cartographic_map_html(
             if is_hub:
                 ports_svg.append(
                     f'<g class="port-node" data-tip="{tip}" style="cursor:pointer;">'
-                    f'<circle cx="{sx}" cy="{sy}" r="6.2" fill="#FFFFFF" stroke="#0F2C40" stroke-width="2.4"/>'
-                    f'<circle cx="{sx}" cy="{sy}" r="2.1" fill="#0F2C40"/>'
+                    f'<circle cx="{sx}" cy="{sy}" r="8.0" fill="#FFFFFF" stroke="#0F2C40" stroke-width="3.0"/>'
+                    f'<circle cx="{sx}" cy="{sy}" r="2.8" fill="#0F2C40"/>'
                     f'</g>'
                 )
             else:
                 ports_svg.append(
                     f'<g class="port-node" data-tip="{tip}" style="cursor:pointer;">'
-                    f'<circle cx="{sx}" cy="{sy}" r="4.6" fill="#FFFFFF" stroke="#22738C" stroke-width="2.0"/>'
+                    f'<circle cx="{sx}" cy="{sy}" r="6.0" fill="#FFFFFF" stroke="#22738C" stroke-width="2.6"/>'
                     f'</g>'
                 )
             if is_3tp:
                 t3p_badges_svg.append(
-                    f'<polygon class="layer-3tp" points="{sx+8.5:.1f},{sy-4.5:.1f} {sx+13.0:.1f},{sy+3.2:.1f} {sx+4.0:.1f},{sy+3.2:.1f}" '
-                    f'fill="#D97706" stroke="#FFFFFF" stroke-width="0.9" pointer-events="none"/>'
+                    f'<polygon class="layer-3tp" points="{sx+10.5:.1f},{sy-5.5:.1f} {sx+16.0:.1f},{sy+4.2:.1f} {sx+5.0:.1f},{sy+4.2:.1f}" '
+                    f'fill="#D97706" stroke="#FFFFFF" stroke-width="1.1" pointer-events="none"/>'
                 )
         else:
             if is_hub:
@@ -446,12 +446,12 @@ def build_nusa_cartographic_map_html(
 
         # Clean crisp typography labels with white halo
         if is_mini:
-            dx, dy, anchor = _MINI_LABEL_OFFSETS.get(pcode, (0.0, -13.0, "middle"))
+            dx, dy, anchor = _MINI_LABEL_OFFSETS.get(pcode, (0.0, -14.0, "middle"))
             lx, ly = sx + dx, sy + dy
             ports_svg.append(
                 f'<text x="{lx:.1f}" y="{ly:.1f}" text-anchor="{anchor}" '
-                f'font-family="\'Plus Jakarta Sans\',sans-serif" font-size="13.5" font-weight="800" '
-                f'fill="#0F2C40" stroke="#FFFFFF" stroke-width="3.6" paint-order="stroke" '
+                f'font-family="\'Plus Jakarta Sans\',sans-serif" font-size="18.0" font-weight="800" '
+                f'fill="#0F2C40" stroke="#FFFFFF" stroke-width="4.4" paint-order="stroke" '
                 f'pointer-events="none">{pcode}</text>'
             )
         else:
@@ -589,6 +589,14 @@ def build_nusa_cartographic_map_html(
           <div class="scale-lbl"><span>0</span><span>200 nm</span></div>
         </div>
         """
+    elif is_mini:
+        overlays_html = """
+        <div class="ov-zoom ov-zoom-mini">
+          <button type="button" onclick="zoomMap(1.24)" title="Perbesar">+</button>
+          <button type="button" onclick="zoomMap(0.81)" title="Perkecil">−</button>
+          <button type="button" onclick="resetZoom()" title="Reset tampilan">⤢</button>
+        </div>
+        """
 
     cand_init_display = "inline" if show_inactive_default else "none"
     mini_footer_html = (
@@ -596,10 +604,10 @@ def build_nusa_cartographic_map_html(
         if is_mini
         else ""
     )
-    svg_h = height_px - (36 if is_mini else 2)
+    svg_h = height_px - (50 if is_mini else 2)
 
     # Exact edge-to-edge archipelago viewBox (TKU -> SRD 100% visible with zero blank outer void)
-    init_vb = "10 42 980 476" if is_mini else "0 0 1000 560"
+    init_vb = "0 28 1000 500" if is_mini else "0 0 1000 560"
 
     return f"""<!DOCTYPE html>
 <html lang="id">
@@ -829,24 +837,28 @@ def build_nusa_cartographic_map_html(
   }}
   #map-tip b {{ color: #83E7DE; font-family: 'Plus Jakarta Sans', sans-serif; }}
 
+  .ov-zoom-mini {{ top: 8px; right: 8px; border-radius: 8px; }}
+  .ov-zoom-mini button {{ width: 24px; height: 22px; font-size: 13px; }}
+  .ov-zoom-mini button:last-child {{ font-size: 11px; }}
+
   /* Mini-Map Inline Legend Strip */
   .mini-legend {{
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 10px;
-    padding: 6px 4px 0 4px;
-    font-size: 10.5px;
+    gap: 4px 6px;
+    padding: 6px 2px 0 2px;
+    font-size: 10px;
     color: #0F2C40;
   }}
   .mini-chip {{
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     background: #F4FAFB;
     border: 1px solid #DFECF0;
     border-radius: 999px;
-    padding: 2px 8px;
+    padding: 2px 7px;
     white-space: nowrap;
   }}
 </style>
@@ -928,30 +940,28 @@ def build_nusa_cartographic_map_html(
     if (card) card.style.display = show ? 'block' : 'none';
   }};
 
-  // Smooth pan via mouse drag + wheel zoom (non-mini)
+  // Smooth pan via mouse drag + wheel zoom (enabled on all modes including mini)
   let dragging = false, startX = 0, startY = 0, startVB = null;
-  if ({'false' if is_mini else 'true'}) {{
-    svg.addEventListener('mousedown', (e) => {{
-      dragging = true; startX = e.clientX; startY = e.clientY;
-      startVB = {{ ...vb }};
-    }});
-    window.addEventListener('mousemove', (e) => {{
-      if (!dragging) return;
-      const rect = svg.getBoundingClientRect();
-      const scale = Math.max(vb.w / rect.width, vb.h / rect.height);
-      const dx = (e.clientX - startX) * scale;
-      const dy = (e.clientY - startY) * scale;
-      vb.x = startVB.x - dx;
-      vb.y = startVB.y - dy;
-      clampVB();
-      applyVB();
-    }});
-    window.addEventListener('mouseup', () => {{ dragging = false; }});
-    svg.addEventListener('wheel', (e) => {{
-      e.preventDefault();
-      zoomMap(e.deltaY < 0 ? 1.14 : 0.88);
-    }}, {{ passive: false }});
-  }}
+  svg.addEventListener('mousedown', (e) => {{
+    dragging = true; startX = e.clientX; startY = e.clientY;
+    startVB = {{ ...vb }};
+  }});
+  window.addEventListener('mousemove', (e) => {{
+    if (!dragging) return;
+    const rect = svg.getBoundingClientRect();
+    const scale = Math.max(vb.w / rect.width, vb.h / rect.height);
+    const dx = (e.clientX - startX) * scale;
+    const dy = (e.clientY - startY) * scale;
+    vb.x = startVB.x - dx;
+    vb.y = startVB.y - dy;
+    clampVB();
+    applyVB();
+  }});
+  window.addEventListener('mouseup', () => {{ dragging = false; }});
+  svg.addEventListener('wheel', (e) => {{
+    e.preventDefault();
+    zoomMap(e.deltaY < 0 ? 1.14 : 0.88);
+  }}, {{ passive: false }});
 
   // Interactive hover tooltips
   document.querySelectorAll('[data-tip]').forEach(el => {{

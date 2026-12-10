@@ -66,7 +66,7 @@ def render_config_explorer() -> None:
     )
     render_active_dataset_status_banner(show_stale_check=False)
 
-    tab_rank, tab_manual = st.tabs(["1  Ranked Plans", "2  Manual Simulator (Optional)"])
+    tab_rank, tab_manual = st.tabs(["1  Ranked Plans", "2  Manual Simulator"])
 
     # =========================================================================
     # TAB 1: SCREEN 02 — RANKED PLANS (TOP-20 + TRADE-OFF + COMPARISON)
@@ -224,41 +224,58 @@ def render_config_explorer() -> None:
                         f"{'lebih rendah' if co2_rel >= 0 else 'lebih tinggi'}."
                     )
 
-                h_l, h_r = st.columns([1.45, 1.0])
+                h_l, h_r = st.columns([1.52, 1.0])
                 with h_l:
-                    with st.container(border=True):
-                        wl, wr = st.columns([1.22, 1.08])
+                    with st.container(border=True, height=358):
+                        wl, wr = st.columns([1.18, 1.12])
                         with wl:
                             st.markdown(
                                 f"""
-                                <div style="margin-bottom:0.4rem;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:0.45rem;">
                                     <span class="nusa-pill nusa-pill-dark">#1</span>
-                                    <span style="font-size:0.72rem;font-weight:700;color:#22738C;letter-spacing:0.04em;margin-left:6px;">
-                                        PEMENANG UNTUK {s_meta['label'].upper()}
+                                    <span style="font-size:0.71rem;font-weight:700;color:#22738C;letter-spacing:0.04em;">
+                                        PEMENANG · {s_meta['label'].upper()}
                                     </span>
-                                    <span class="nusa-pill {'nusa-pill-pass' if top1.kpi_compliant else 'nusa-pill-fail'}" style="margin-left:6px;">
+                                    <span class="nusa-pill {'nusa-pill-pass' if top1.kpi_compliant else 'nusa-pill-fail'}">
                                         {sum(ev1.kpi_pass.values())}/8 KPI
                                     </span>
                                 </div>
-                                <div style="font-size:0.93rem;font-weight:600;color:#0F2C40;line-height:1.45;margin-bottom:0.65rem;">
+                                <div style="font-size:0.89rem;font-weight:600;color:#0F2C40;line-height:1.45;margin-bottom:0.75rem;">
                                     Jalankan <b>{routes_1}</b> dengan armada <b>{fleet_1}</b>.
                                     Biaya per TEU <b>Rp {fmt_id_num(ev1.cost_per_teu_idr_m, 3)} jt</b>.{diff_note}
                                 </div>
-                                <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:0.35rem;margin-bottom:0.75rem;">
-                                    <div><div style="font-size:0.69rem;color:#6B8292;">Cost/TEU</div><div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.02rem;font-variant-numeric:tabular-nums;">{fmt_id_num(ev1.cost_per_teu_idr_m, 3)}</div></div>
-                                    <div><div style="font-size:0.69rem;color:#6B8292;">Biaya</div><div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.02rem;font-variant-numeric:tabular-nums;">Rp {fmt_id_num(ev1.annual_total_cost_idr_m/1000, 1)} M</div></div>
-                                    <div><div style="font-size:0.69rem;color:#6B8292;">Kontribusi</div><div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.02rem;font-variant-numeric:tabular-nums;color:{'#047857' if con1_b >= 0 else '#B91C1C'};">{'+' if con1_b >= 0 else '-'}Rp {fmt_id_num(abs(con1_b), 2)} M</div></div>
-                                    <div><div style="font-size:0.69rem;color:#6B8292;">CO₂</div><div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.02rem;font-variant-numeric:tabular-nums;">{fmt_id_num(ev1.annual_co2_ton, 0)} t</div></div>
-                                    <div><div style="font-size:0.69rem;color:#6B8292;">Armada</div><div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:1.02rem;">{fleet_1}</div></div>
+                                <div style="display:flex;flex-wrap:nowrap;justify-content:space-between;gap:0.4rem;
+                                            background:#F6FAFB;border:1px solid #E3EFF3;border-radius:10px;
+                                            padding:0.52rem 0.68rem;margin-bottom:0.85rem;overflow-x:auto;">
+                                    <div style="white-space:nowrap;">
+                                        <div style="font-size:0.65rem;color:#6B8292;font-weight:600;">Cost/TEU</div>
+                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.86rem;color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.cost_per_teu_idr_m, 2)} jt</div>
+                                    </div>
+                                    <div style="white-space:nowrap;">
+                                        <div style="font-size:0.65rem;color:#6B8292;font-weight:600;">Biaya/thn</div>
+                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.86rem;color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.annual_total_cost_idr_m/1000, 1)} M</div>
+                                    </div>
+                                    <div style="white-space:nowrap;">
+                                        <div style="font-size:0.65rem;color:#6B8292;font-weight:600;">Kontribusi</div>
+                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.86rem;font-variant-numeric:tabular-nums;white-space:nowrap;color:{'#047857' if con1_b >= 0 else '#B91C1C'};">{'+' if con1_b >= 0 else '-'}Rp {fmt_id_num(abs(con1_b), 2)} M</div>
+                                    </div>
+                                    <div style="white-space:nowrap;">
+                                        <div style="font-size:0.65rem;color:#6B8292;font-weight:600;">Emisi CO₂</div>
+                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.86rem;color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev1.annual_co2_ton, 0)} t</div>
+                                    </div>
+                                    <div style="white-space:nowrap;">
+                                        <div style="font-size:0.65rem;color:#6B8292;font-weight:600;">Armada</div>
+                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.86rem;color:#0F2C40;white-space:nowrap;">{fleet_1}</div>
+                                    </div>
                                 </div>
                                 """,
                                 unsafe_allow_html=True,
                             )
-                            wb1, wb2 = st.columns([1.2, 1.0])
+                            wb1, wb2 = st.columns([1.15, 1.0])
                             if wb1.button("Buka Solution Detail →", type="primary", width="stretch", key="btn_exp_top1_detail"):
                                 select_configuration(top1)
                                 navigate_to("Solution Detail")
-                            if wb2.button("Jadikan rencana aktif", width="stretch", key="btn_exp_top1_pin"):
+                            if wb2.button("Pilih rencana aktif", width="stretch", key="btn_exp_top1_pin"):
                                 select_configuration(top1)
                                 st.toast(f"{top1.config_id} dipilih sebagai rencana aktif.")
                                 st.rerun()
@@ -268,18 +285,22 @@ def render_config_explorer() -> None:
                                 ev1,
                                 mode="mini",
                                 show_inactive_default=False,
-                                height_px=248,
+                                height_px=310,
                             )
 
                 with h_r:
-                    with st.container(border=True):
+                    with st.container(border=True, height=358):
                         st.markdown(
                             '<div style="display:flex;justify-content:space-between;align-items:center;">'
                             f'<span style="font-weight:700;font-size:0.93rem;color:#0F2C40;">Trade-off Top-{len(ranked_records)}</span>'
                             '<span style="font-size:0.74rem;color:#6B8292;">Cost/TEU vs CO₂</span></div>',
                             unsafe_allow_html=True,
                         )
-                        st.plotly_chart(build_topn_tradeoff_scatter(ranked_records), width="stretch")
+                        st.plotly_chart(
+                            build_topn_tradeoff_scatter(ranked_records, height=272),
+                            width="stretch",
+                            config={"displayModeBar": False},
+                        )
 
                 # Ranking Table Card
                 with st.container(border=True):

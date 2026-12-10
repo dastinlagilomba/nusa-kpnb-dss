@@ -954,23 +954,47 @@ def build_nusa_port_fulfillment_chart(
     return fig
 
 
-def build_topn_tradeoff_scatter(records: list) -> go.Figure:
+def build_topn_tradeoff_scatter(records: list, height: int = 286) -> go.Figure:
     """Trade-off Top-N scatter (Cost/TEU vs CO2) colored by route family matching Screen 02."""
     family_colors = {
-        "Hybrid (R2+R4+R7+R8)": "#0F2C40",
-        "Mainline-Feeder (R1+R2+R3+R4)": "#2FB8B7",
+        "Hybrid (R2·R4·R7·R8)": "#0F2C40",
+        "Mainline-Feeder (R1·R2·R3·R4)": "#2FB8B7",
         "Kombinasi Lainnya": "#D97706",
     }
 
     def _classify_family(rec) -> str:
         rcodes = tuple(sorted(m.route_code for m in rec.evaluation.active_modes))
         if rcodes == ("R2", "R4", "R7", "R8"):
-            return "Hybrid (R2+R4+R7+R8)"
+            return "Hybrid (R2·R4·R7·R8)"
         if rcodes == ("R1", "R2", "R3", "R4"):
-            return "Mainline-Feeder (R1+R2+R3+R4)"
+            return "Mainline-Feeder (R1·R2·R3·R4)"
         return "Kombinasi Lainnya"
 
+    all_x = [r.evaluation.cost_per_teu_idr_m for r in records]
+    all_y = [r.evaluation.annual_co2_ton / 1000.0 for r in records]
+    x_min, x_max = (min(all_x), max(all_x)) if all_x else (10.5, 11.5)
+    y_min, y_max = (min(all_y), max(all_y)) if all_y else (32.0, 42.0)
+    x_span = max(x_max - x_min, 0.12)
+    y_span = max(y_max - y_min, 2.5)
+    x_range = [x_min - x_span * 0.14, x_max + x_span * 0.14]
+    y_range = [y_min - y_span * 0.16, y_max + y_span * 0.28]
+
     fig = go.Figure()
+
+    # Subtle outer halo ring around #1 winner for instant visual focus
+    if records:
+        r1 = records[0].evaluation
+        fig.add_trace(
+            go.Scatter(
+                x=[r1.cost_per_teu_idr_m],
+                y=[r1.annual_co2_ton / 1000.0],
+                mode="markers",
+                marker=dict(size=22, color="rgba(47, 184, 183, 0.22)", line=dict(color="#2FB8B7", width=1.6)),
+                hoverinfo="skip",
+                showlegend=False,
+            )
+        )
+
     for fam, col in family_colors.items():
         pts = [(idx + 1, r) for idx, r in enumerate(records) if _classify_family(r) == fam]
         if not pts:
@@ -981,27 +1005,53 @@ def build_topn_tradeoff_scatter(records: list) -> go.Figure:
                 y=[r.evaluation.annual_co2_ton / 1000.0 for _, r in pts],
                 mode="markers+text",
                 name=fam,
-                text=[f"#{rank}" if rank <= 3 else "" for rank, _ in pts],
+                text=[f"<b>#{rank}</b>" if rank == 1 else (f"#{rank}" if rank <= 3 else "") for rank, _ in pts],
                 textposition="top center",
-                textfont=dict(size=10, color="#0F2C40"),
+                textfont=dict(size=10.5, color="#0F2C40"),
                 marker=dict(
-                    size=[12 if rank == 1 else 8 for rank, _ in pts],
+                    size=[13 if rank == 1 else (10 if rank <= 3 else 8.5) for rank, _ in pts],
                     color=col,
-                    line=dict(color="#FFFFFF", width=1.2),
+                    line=dict(color="#FFFFFF", width=1.5),
                 ),
-                hovertemplate="<b>%{customdata[0]} (%{customdata[1]})</b><br>Cost/TEU: Rp %{x:.3f} jt<br>CO₂: %{y:.2f}k t/thn<extra></extra>",
-                customdata=[[f"#{rank} {r.config_id}", r.route_summary] for rank, r in pts],
+                hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]}<br>Cost/TEU: <b>Rp %{x:.3f} jt</b><br>Emisi CO₂: <b>%{y:.2f} rb t/thn</b><extra></extra>",
+                customdata=[[f"#{rank} · {r.config_id}", r.route_summary] for rank, r in pts],
             )
         )
+
     fig.update_layout(
-        height=230,
-        margin=dict(l=38, r=12, t=14, b=36),
-        plot_bgcolor="#FFFFFF",
+        height=height,
+        margin=dict(l=46, r=14, t=34, b=42),
+        plot_bgcolor="#FAFDFE",
         paper_bgcolor="#FFFFFF",
         font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=10.5, color="#0F2C40"),
-        xaxis=dict(title="Cost/TEU (Rp jt)", gridcolor="#EEF5F7"),
-        yaxis=dict(title="CO₂ (rb t/thn)", gridcolor="#EEF5F7"),
-        legend=dict(orientation="h", yanchor="top", y=-0.26, xanchor="left", x=0, font=dict(size=9.5)),
+        xaxis=dict(
+            title=dict(text="Cost/TEU (Rp jt)", font=dict(size=10.5, color="#5C7384"), standoff=8),
+            range=x_range,
+            nticks=5,
+            showgrid=True,
+            gridcolor="#EAF2F5",
+            zeroline=False,
+            tickfont=dict(size=10, color="#4F6B7B"),
+        ),
+        yaxis=dict(
+            title=dict(text="CO₂ (rb t/thn)", font=dict(size=10.5, color="#5C7384"), standoff=6),
+            range=y_range,
+            nticks=5,
+            showgrid=True,
+            gridcolor="#EAF2F5",
+            zeroline=False,
+            tickfont=dict(size=10, color="#4F6B7B"),
+        ),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="left",
+            x=0.0,
+            font=dict(size=9.8, color="#244559"),
+            bgcolor="rgba(255,255,255,0)",
+            itemsizing="constant",
+        ),
     )
     return fig
 
