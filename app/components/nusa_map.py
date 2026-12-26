@@ -632,7 +632,7 @@ def build_nusa_cartographic_map_html(
   .map-shell {{
     position: relative;
     width: 100%;
-    height: {svg_h}px;
+    height: {f'{svg_h}px' if is_mini else '100%'};
     border-radius: {'11px' if is_mini else '13px'};
     overflow: hidden;
     border: 1px solid #D7E8EE;

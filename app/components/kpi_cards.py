@@ -185,12 +185,171 @@ CUSTOM_CSS = """
         }
     }
 
-    /* Dark Night Teal Sidebar */
+    /* =====================================================================
+       EQUAL-HEIGHT HORIZONTAL CARD ALIGNMENT (All Side-by-Side Boxes)
+       Stretches single-child bordered cards, .nusa-card, .nusa-dark-banner,
+       and single-child map iframes inside st.columns() to align bottom edges
+       ===================================================================== */
+    div[data-testid="stHorizontalBlock"] {
+        align-items: stretch !important;
+    }
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] {
+        flex: 1 1 auto !important;
+        height: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    /* Single-child bordered st.container(border=True) in a column stretches to match sibling bottom */
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stLayoutWrapper"]:only-child {
+        flex: 1 1 auto !important;
+        height: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stLayoutWrapper"]:only-child > div[data-testid="stVerticalBlock"] {
+        flex: 1 1 auto !important;
+        height: 100% !important;
+    }
+    /* Legacy Streamlit <=1.44 wrapper compatibility */
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapper"]:only-child {
+        flex: 1 1 auto !important;
+        height: 100% !important;
+    }
+    /* Single-child custom HTML cards (.nusa-card, .nusa-dark-banner, .nusa-stat-card) stretch to match sibling bottom */
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:only-child:has(.nusa-card, .nusa-dark-banner, .nusa-stat-card),
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:only-child:has(.nusa-card, .nusa-dark-banner, .nusa-stat-card) > div[data-testid="stMarkdown"],
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:only-child:has(.nusa-card, .nusa-dark-banner, .nusa-stat-card) div[data-testid="stMarkdownContainer"] {
+        flex: 1 1 auto !important;
+        height: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    /* Single-child map iframe in a column stretches cleanly to match left Hero card bottom */
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:only-child:has(iframe),
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:only-child:has(iframe) > iframe {
+        flex: 1 1 auto !important;
+        height: 100% !important;
+    }
+
+    /* =====================================================================
+       DARK NIGHT TEAL SIDEBAR + FULL-WIDTH COLLAPSE + FIXED TOGGLE BUTTON
+       ===================================================================== */
     section[data-testid="stSidebar"] {
         background-color: var(--nusa-night) !important;
         border-right: 1px solid #1B3E57;
-        min-width: 256px !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="false"],
+    section[data-testid="stSidebar"]:not([data-collapsed="true"]) {
+        min-width: 260px !important;
         max-width: 268px !important;
+        width: 260px !important;
+    }
+    /* When hidden, collapse to 0px width so main content expands 100% full width */
+    section[data-testid="stSidebar"][data-collapsed="true"],
+    section[data-testid="stSidebar"][aria-expanded="false"] {
+        min-width: 0px !important;
+        max-width: 0px !important;
+        width: 0px !important;
+        flex: 0 0 0px !important;
+        border-right: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+    .stApp:has(section[data-testid="stSidebar"][data-collapsed="true"]) .block-container,
+    .stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .block-container {
+        max-width: 100% !important;
+        padding-left: var(--sp-6) !important;
+        padding-right: var(--sp-6) !important;
+    }
+
+    /* Fixed-position Hide/Unhide Sidebar Toggle — locked to exact same spot (left: 16px, top: 12px) */
+    [data-testid="stSidebarHeader"] {
+        min-height: 44px !important;
+        padding: 0 !important;
+    }
+    [data-testid="stSidebarCollapseButton"] {
+        position: fixed !important;
+        top: 12px !important;
+        left: 16px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 32px !important;
+        height: 32px !important;
+        z-index: 1000001 !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stSidebarCollapseButton"] {
+        display: none !important;
+    }
+    [data-testid="stSidebarCollapseButton"] button {
+        width: 32px !important;
+        height: 32px !important;
+        min-width: 32px !important;
+        min-height: 32px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border-radius: 8px !important;
+        background: rgba(255, 255, 255, 0.08) !important;
+        border: 1px solid rgba(220, 241, 243, 0.20) !important;
+        color: #DCF1F3 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+    [data-testid="stSidebarCollapseButton"] button:hover {
+        background: rgba(47, 184, 183, 0.24) !important;
+        border-color: var(--nusa-turquoise) !important;
+        color: #FFFFFF !important;
+    }
+    [data-testid="stSidebarCollapseButton"] svg {
+        color: #DCF1F3 !important;
+        fill: currentColor !important;
+    }
+
+    [data-testid="stExpandSidebarButton"] {
+        position: fixed !important;
+        top: 12px !important;
+        left: 16px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        z-index: 1000001 !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        width: 32px !important;
+        height: 32px !important;
+        min-width: 32px !important;
+        min-height: 32px !important;
+        border-radius: 8px !important;
+        background: #FFFFFF !important;
+        border: 1px solid #CEDEE5 !important;
+        color: #0F2C40 !important;
+        box-shadow: 0 1px 3px rgba(15, 44, 64, 0.08) !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+    [data-testid="stExpandSidebarButton"]:hover {
+        background: #F1F9FA !important;
+        border-color: var(--nusa-peacock) !important;
+    }
+    [data-testid="stExpandSidebarButton"] svg {
+        color: #0F2C40 !important;
+        fill: currentColor !important;
+    }
+
+    section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+        padding-top: var(--sp-2) !important;
     }
     section[data-testid="stSidebar"] .block-container {
         padding-top: var(--sp-4);
@@ -204,12 +363,15 @@ CUSTOM_CSS = """
         color: #CBE0E8;
     }
 
-    /* Sidebar Navigation (React Aria 1.51+ & BaseWeb compatible) */
+    /* Sidebar Navigation — force 100% width on wrapper so right edge aligns with Dataset & Buttons */
+    section[data-testid="stSidebar"] .stElementContainer:has([data-testid="stRadio"]),
+    section[data-testid="stSidebar"] .st-key-nav_page,
     section[data-testid="stSidebar"] div[data-testid="stRadio"],
     section[data-testid="stSidebar"] div[data-testid="stRadio"] > div,
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"],
     section[data-testid="stSidebar"] div[role="radiogroup"] {
         width: 100% !important;
+        max-width: 100% !important;
         display: flex !important;
         flex-direction: column !important;
         align-items: stretch !important;
@@ -669,6 +831,13 @@ CUSTOM_CSS = """
         color: #FFFFFF;
         border-radius: var(--rad-md);
         padding: var(--sp-5);
+        margin: 0 !important;
+        box-sizing: border-box !important;
+        flex: 1 1 auto;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
     }
     .nusa-dark-banner .banner-title {
         font-size: var(--fs-md);
@@ -805,6 +974,12 @@ CUSTOM_CSS = """
         border-radius: var(--rad-md);
         padding: var(--sp-3) var(--sp-4);
         min-height: 88px;
+        height: 100%;
+        box-sizing: border-box;
+        margin: 0 !important;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
     }
     .nusa-stat-lbl {
         font-size: var(--fs-sm);

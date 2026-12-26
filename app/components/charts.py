@@ -1105,19 +1105,20 @@ def build_whatif_cost_bar_chart(
             x=vals[::-1],
             orientation="h",
             marker=dict(color=colors[::-1], cornerradius=6),
-            text=[f"Rp {v:.2f} jt" for v in vals[::-1]],
-            textposition="outside",
-            textfont=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12, color="#0F2C40"),
+            text=[f"Rp {v:.2f} jt  " for v in vals[::-1]],
+            textposition="inside",
+            insidetextanchor="end",
+            textfont=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12, color="#FFFFFF"),
         )
     )
     fig.add_vline(x=target_cost_teu, line_dash="dash", line_color="#DC2626", annotation_text=f"batas {target_cost_teu:.2f}", annotation_position="top")
     fig.update_layout(
         height=165 if reopt_ev else 135,
-        margin=dict(l=12, r=68, t=24, b=16),
+        margin=dict(l=12, r=20, t=28, b=16),
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
         font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12, color="#0F2C40"),
-        xaxis=dict(range=[0, max(max(vals), target_cost_teu) * 1.18], showgrid=True, gridcolor="#EEF5F7"),
+        xaxis=dict(range=[0, max(max(vals), target_cost_teu) * 1.14], showgrid=True, gridcolor="#EEF5F7"),
         yaxis=dict(showgrid=False),
         showlegend=False,
     )
