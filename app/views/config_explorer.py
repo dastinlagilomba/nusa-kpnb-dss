@@ -207,62 +207,105 @@ def render_config_explorer() -> None:
                 top1 = ranked_records[0]
                 ev1 = top1.evaluation
                 s_meta = OBJECTIVE_METADATA[summary.objective]
-                routes_1 = ", ".join(sorted(m.route_code for m in ev1.active_modes))
-                fleet_1 = " + ".join(f"{fb.required}{k}" for k, fb in sorted(ev1.fleet.by_type.items()) if fb.required > 0)
+                fleet_1 = " + ".join(
+                    f"{ev1.fleet.by_type[k].required}{k}"
+                    for k in ("L", "M", "S")
+                    if k in ev1.fleet.by_type and ev1.fleet.by_type[k].required > 0
+                )
                 con1_b = ev1.annual_contribution_idr_m / 1000.0
-                diff_note = ""
+                route_dot_cols = {
+                    "R1": "#0F2C40",
+                    "R2": "#0F2C40",
+                    "R3": "#22738C",
+                    "R4": "#2FB8B7",
+                    "R5": "#1D6F8A",
+                    "R6": "#0F2C40",
+                    "R7": "#22738C",
+                    "R8": "#2FB8B7",
+                }
+                route_chips_html = "".join(
+                    f'<span style="display:inline-flex;align-items:center;gap:5px;background:#F6FAFB;'
+                    f'border:1px solid #DCE7EC;border-radius:7px;padding:3px 8px;font-size:var(--fs-sm);'
+                    f'font-weight:700;color:#0F2C40;">'
+                    f'<span style="width:7px;height:7px;border-radius:50%;background:{route_dot_cols.get(m.route_code, "#22738C")};display:inline-block;"></span>'
+                    f'{m.route_code} <span style="font-weight:500;color:#4E6778;">{m.vessel_type}</span></span>'
+                    for m in sorted(ev1.active_modes, key=lambda x: x.route_code)
+                )
+
+                # Adapt lead metric to active ranking objective
+                if summary.objective == ObjectiveMode.MAX_CONTRIBUTION:
+                    lead_val = f"{'+' if con1_b >= 0 else '-'}Rp {fmt_id_num(abs(con1_b), 2)} M"
+                    lead_unit = "kontribusi / thn"
+                elif summary.objective == ObjectiveMode.MIN_CO2_EMISSIONS:
+                    lead_val = fmt_id_num(ev1.annual_co2_ton, 0)
+                    lead_unit = "t CO₂ / thn"
+                elif summary.objective == ObjectiveMode.MIN_EMISSION_INTENSITY:
+                    lead_val = fmt_id_num(ev1.emission_intensity_kg_per_teu_km, 3)
+                    lead_unit = "kg CO₂/TEU-km"
+                elif summary.objective == ObjectiveMode.MAX_REVENUE:
+                    lead_val = f"Rp {fmt_id_num(ev1.annual_revenue_idr_m / 1000.0, 1)} M"
+                    lead_unit = "pendapatan / thn"
+                elif summary.objective == ObjectiveMode.MIN_TOTAL_COST:
+                    lead_val = f"Rp {fmt_id_num(ev1.annual_total_cost_idr_m / 1000.0, 1)} M"
+                    lead_unit = "biaya / thn"
+                elif summary.objective == ObjectiveMode.MAX_DEMAND_FULFILLMENT:
+                    lead_val = f"{fmt_id_num(ev1.total_demand_fulfillment_pct, 1)}%"
+                    lead_unit = "pemenuhan"
+                elif summary.objective == ObjectiveMode.MAX_TOTAL_SLOT_UTIL:
+                    lead_val = f"{fmt_id_num(ev1.total_slot_util_pct, 1)}%"
+                    lead_unit = "slot util total"
+                elif summary.objective == ObjectiveMode.MAX_RETURN_SLOT_UTIL:
+                    lead_val = f"{fmt_id_num(ev1.return_slot_util_pct, 1)}%"
+                    lead_unit = "slot util balik"
+                else:
+                    lead_val = f"Rp {fmt_id_num(ev1.cost_per_teu_idr_m, 2)} jt"
+                    lead_unit = "/ TEU"
+
+                diff_chip = ""
                 if len(ranked_records) >= 2:
                     ev2 = ranked_records[1].evaluation
-                    d_cost = (ev2.cost_per_teu_idr_m - ev1.cost_per_teu_idr_m) * 1000.0
-                    co2_rel = 100.0 * (ev2.annual_co2_ton - ev1.annual_co2_ton) / max(ev2.annual_co2_ton, 1e-9)
-                    diff_note = (
-                        f" Selisihnya dengan #2 Rp {fmt_id_num(abs(d_cost), 0)} rb/TEU dengan emisi "
-                        f"{fmt_id_num(abs(co2_rel), 1)}% {'lebih rendah' if co2_rel >= 0 else 'lebih tinggi'}."
+                    d_cost = (ev1.cost_per_teu_idr_m - ev2.cost_per_teu_idr_m) * 1000.0
+                    co2_rel = 100.0 * (ev1.annual_co2_ton - ev2.annual_co2_ton) / max(ev2.annual_co2_ton, 1e-9)
+                    cost_s = f"{fmt_id_num(d_cost, 0, signed=True)} rb/TEU"
+                    co2_s = f"{fmt_id_num(co2_rel, 1, signed=True)}% CO₂"
+                    c_col = "#047857" if d_cost <= 0 else "#4E6778"
+                    e_col = "#047857" if co2_rel <= 0 else "#4E6778"
+                    diff_chip = (
+                        f'<div style="font-size:var(--fs-sm);color:#4E6778;margin-top:2px;">'
+                        f'vs #2: <b style="color:{c_col};">{cost_s}</b> · <b style="color:{e_col};">{co2_s}</b></div>'
                     )
 
                 h_l, h_r = st.columns([1.56, 1.0])
                 with h_l:
-                    with st.container(border=True, height=388):
+                    with st.container(border=True):
                         wl, wr = st.columns([1.14, 1.12])
                         with wl:
                             top1_ex = "" if top1.kpi_compliant else render_exception_badge(f"{sum(ev1.kpi_pass.values())}/8 KPI", level="error")
-                            st.markdown(
-                                f"""
-                                {render_card_header("Rencana #1", meta=s_meta['label'] if top1.kpi_compliant else "", exception_html=top1_ex)}
-                                <div style="font-size:var(--fs-md);font-weight:500;color:#0F2C40;line-height:1.45;margin-bottom:12px;">
-                                    Rute <b>{routes_1}</b> dengan armada <b>{fleet_1}</b> menghasilkan biaya <b>Rp {fmt_id_num(ev1.cost_per_teu_idr_m, 3)} jt/TEU</b>.{diff_note}
-                                </div>
-                                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;
-                                            background:#F6FAFB;border:1px solid #DCE7EC;border-radius:10px;
-                                            padding:12px;margin-bottom:12px;">
-                                    <div>
-                                        <div style="font-size:var(--fs-sm);color:#4E6778;">Cost/TEU</div>
-                                        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.cost_per_teu_idr_m, 2)} jt</div>
-                                    </div>
-                                    <div>
-                                        <div style="font-size:var(--fs-sm);color:#4E6778;">Biaya / thn</div>
-                                        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.annual_total_cost_idr_m/1000, 1)} M</div>
-                                    </div>
-                                    <div>
-                                        <div style="font-size:var(--fs-sm);color:#4E6778;">Kontribusi</div>
-                                        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:var(--fs-md);font-variant-numeric:tabular-nums;white-space:nowrap;color:{'#047857' if con1_b >= 0 else '#B91C1C'};">{'+' if con1_b >= 0 else '-'}Rp {fmt_id_num(abs(con1_b), 2)} M</div>
-                                    </div>
-                                    <div>
-                                        <div style="font-size:var(--fs-sm);color:#4E6778;">Emisi CO₂</div>
-                                        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev1.annual_co2_ton, 0)} t</div>
-                                    </div>
-                                    <div>
-                                        <div style="font-size:var(--fs-sm);color:#4E6778;">Armada</div>
-                                        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;white-space:nowrap;">{fleet_1}</div>
-                                    </div>
-                                    <div>
-                                        <div style="font-size:var(--fs-sm);color:#4E6778;">Pemenuhan</div>
-                                        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev1.total_demand_fulfillment_pct, 1)}%</div>
-                                    </div>
-                                </div>
-                                """,
-                                unsafe_allow_html=True,
+                            card_html = (
+                                f'{render_card_header("Rencana #1", meta=f"{sum(ev1.kpi_pass.values())}/8 KPI" if top1.kpi_compliant else "", exception_html=top1_ex)}'
+                                f'<div style="margin-bottom:10px;">'
+                                f'<div><span class="nusa-hero-num">{lead_val}</span>'
+                                f'<span class="nusa-hero-unit">{lead_unit}</span></div>'
+                                f'{diff_chip}'
+                                f'</div>'
+                                f'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">{route_chips_html}</div>'
+                                f'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;'
+                                f'background:#F6FAFB;border:1px solid #E4EEF2;border-radius:10px;padding:10px 12px;margin-bottom:12px;">'
+                                f'<div><div style="font-size:var(--fs-sm);color:#4E6778;">Cost/TEU</div>'
+                                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.cost_per_teu_idr_m, 2)} jt</div></div>'
+                                f'<div><div style="font-size:var(--fs-sm);color:#4E6778;">Biaya / thn</div>'
+                                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.annual_total_cost_idr_m/1000, 1)} M</div></div>'
+                                f'<div><div style="font-size:var(--fs-sm);color:#4E6778;">Kontribusi</div>'
+                                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);font-variant-numeric:tabular-nums;white-space:nowrap;color:{"#047857" if con1_b >= 0 else "#B91C1C"};">{"+" if con1_b >= 0 else "-"}Rp {fmt_id_num(abs(con1_b), 2)} M</div></div>'
+                                f'<div><div style="font-size:var(--fs-sm);color:#4E6778;">Emisi CO₂</div>'
+                                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev1.annual_co2_ton, 0)} t</div></div>'
+                                f'<div><div style="font-size:var(--fs-sm);color:#4E6778;">Armada</div>'
+                                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;white-space:nowrap;">{fleet_1}</div></div>'
+                                f'<div><div style="font-size:var(--fs-sm);color:#4E6778;">Pemenuhan</div>'
+                                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev1.total_demand_fulfillment_pct, 1)}%</div></div>'
+                                f'</div>'
                             )
+                            st.markdown(card_html, unsafe_allow_html=True)
                             wb1, wb2 = st.columns([1.15, 1.0])
                             if wb1.button("Lihat Detail", type="primary", width="stretch", key="btn_exp_top1_detail"):
                                 select_configuration(top1)
@@ -277,17 +320,17 @@ def render_config_explorer() -> None:
                                 ev1,
                                 mode="mini",
                                 show_inactive_default=False,
-                                height_px=340,
+                                height_px=286,
                             )
 
                 with h_r:
-                    with st.container(border=True, height=388):
+                    with st.container(border=True):
                         st.markdown(
                             render_card_header(f"Trade-off Top-{len(ranked_records)}", meta="Cost/TEU vs CO₂"),
                             unsafe_allow_html=True,
                         )
                         st.plotly_chart(
-                            build_topn_tradeoff_scatter(ranked_records, height=296),
+                            build_topn_tradeoff_scatter(ranked_records, height=256),
                             width="stretch",
                             config={"displayModeBar": False},
                         )
