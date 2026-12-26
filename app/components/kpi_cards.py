@@ -33,42 +33,131 @@ CUSTOM_CSS = """
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
+    /* =====================================================================
+       NUSA UNIFIED DESIGN TOKENS
+       Single 8px macro / 4px micro spacing scale (Apple HIG + M3 + Fluent 2
+       + IBM Carbon + Atlassian + Ant Design — zero conflicting scales)
+       ===================================================================== */
+    :root {
+        --sp-1: 4px;
+        --sp-2: 8px;
+        --sp-3: 12px;
+        --sp-4: 16px;
+        --sp-5: 20px;
+        --sp-6: 24px;
+        --sp-8: 32px;
+
+        --rad-sm: 8px;
+        --rad-md: 12px;
+        --rad-pill: 999px;
+        --ctrl-h: 38px;
+
+        --nusa-night: #0F2C40;
+        --nusa-peacock: #22738C;
+        --nusa-turquoise: #2FB8B7;
+        --nusa-seafoam: #83E7DE;
+        --nusa-ice: #DCF1F3;
+        --nusa-canvas: #F6FAFB;
+        --nusa-surface: #FFFFFF;
+        --nusa-border: #DCE7EC;
+
+        /* WCAG 2.1 AA verified text ramp on #FFFFFF (>= 4.5:1) */
+        --text-primary: #0F2C40;     /* 14.5:1 AAA */
+        --text-secondary: #334E60;   /*  8.3:1 AAA */
+        --text-muted: #4E6778;       /*  5.9:1 AA+ */
+    }
+
     /* Global NUSA Typography — Plus Jakarta Sans primary, Inter secondary */
     html, body, [class*="css"], .stApp {
         font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
-        color: #0F2C40;
+        color: var(--text-primary);
     }
     p, li, td, th, .nusa-subtitle, .nusa-kpi-sub, .kpi-meta, .dss-context-sub, .nusa-footer {
         font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     }
     .stApp {
-        background-color: #F6FAFB;
+        background-color: var(--nusa-canvas);
     }
     .block-container {
-        padding-top: 1.15rem;
-        padding-bottom: 2rem;
-        max-width: 1420px;
+        padding-top: var(--sp-5);
+        padding-bottom: var(--sp-8);
+        padding-left: var(--sp-6);
+        padding-right: var(--sp-6);
+        max-width: 1440px;
     }
 
-    /* Headings & KPI numbers use Plus Jakarta Sans with crisp tabular numerals */
+    /* IBM Carbon Productive heading scale snapped to 4px line-height rhythm */
     h1, h2, h3, h4, h5,
     .nusa-title, .nusa-kpi-num, .nusa-hero-num,
     div[data-testid="stMetricValue"] {
         font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
         font-variant-numeric: tabular-nums;
     }
+    .stMarkdown h2 {
+        font-size: 1.25rem !important;   /* 20px */
+        line-height: 1.75rem !important; /* 28px */
+        font-weight: 700 !important;
+        color: var(--text-primary) !important;
+        margin: var(--sp-2) 0 var(--sp-2) 0 !important;
+    }
+    .stMarkdown h3 {
+        font-size: 1rem !important;      /* 16px */
+        line-height: 1.5rem !important;  /* 24px */
+        font-weight: 700 !important;
+        color: var(--text-primary) !important;
+        margin: var(--sp-3) 0 var(--sp-2) 0 !important;
+    }
 
-    /* Dark Night Teal Sidebar (#0F2C40) matching NUSA mockups */
+    /* Apple HIG Keyboard Accessibility — crisp focus rings & consistent hit height */
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    [role="tab"]:focus-visible,
+    [role="radio"]:focus-visible {
+        outline: 2px solid var(--nusa-peacock) !important;
+        outline-offset: 2px !important;
+    }
+    .stButton button,
+    .stDownloadButton button {
+        min-height: var(--ctrl-h) !important;
+        padding: var(--sp-2) var(--sp-3) !important;
+        border-radius: var(--rad-sm) !important;
+        font-size: 0.84rem !important;
+        line-height: 1.25rem !important;
+    }
+
+    /* Material Design 3 Window Size Class Responsive Adaptation */
+    @media (max-width: 1199px) {
+        .block-container {
+            padding-left: var(--sp-4);
+            padding-right: var(--sp-4);
+        }
+        .nusa-dark-subgrid-4 {
+            grid-template-columns: repeat(2, 1fr) !important;
+        }
+    }
+    @media (max-width: 839px) {
+        .nusa-dark-subgrid,
+        .nusa-dark-subgrid-4 {
+            grid-template-columns: 1fr !important;
+        }
+        .nusa-stat-strip {
+            grid-template-columns: repeat(2, 1fr) !important;
+        }
+    }
+
+    /* Dark Night Teal Sidebar (#0F2C40) — roomier 256px for zero clipping */
     section[data-testid="stSidebar"] {
-        background-color: #0F2C40 !important;
+        background-color: var(--nusa-night) !important;
         border-right: 1px solid #1B3E57;
-        min-width: 246px !important;
-        max-width: 262px !important;
+        min-width: 256px !important;
+        max-width: 268px !important;
     }
     section[data-testid="stSidebar"] .block-container {
-        padding-top: 1rem;
-        padding-left: 0.72rem;
-        padding-right: 0.72rem;
+        padding-top: var(--sp-4);
+        padding-left: var(--sp-3);
+        padding-right: var(--sp-3);
     }
     section[data-testid="stSidebar"] p,
     section[data-testid="stSidebar"] span,
@@ -325,7 +414,7 @@ CUSTOM_CSS = """
     }
     .nusa-breadcrumb {
         font-size: 0.74rem;
-        color: #6B8292;
+        color: #4E6778;
         font-weight: 500;
         letter-spacing: 0.01em;
     }
@@ -411,7 +500,7 @@ CUSTOM_CSS = """
     }
     .nusa-kpi-sub {
         font-size: 0.74rem;
-        color: #6B8292;
+        color: #4E6778;
     }
 
     /* Visual progress track with target marker & baseline dot */
@@ -582,7 +671,7 @@ CUSTOM_CSS = """
         font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
         font-size: 1.08rem; font-weight: 700; color: #0F2C40; line-height: 1.25;
     }
-    .dss-context-sub { font-size: 0.75rem; color: #6B8292; margin-top: 0.15rem; }
+    .dss-context-sub { font-size: 0.75rem; color: #4E6778; margin-top: 0.15rem; }
 
     .fin-card {
         background: #FFFFFF; border: 1px solid #DCE7EC; border-radius: 12px;
@@ -595,7 +684,7 @@ CUSTOM_CSS = """
     }
     .fin-delta-pos { font-size: 0.76rem; color: #047857; font-weight: 600; }
     .fin-delta-neg { font-size: 0.76rem; color: #B91C1C; font-weight: 600; }
-    .fin-delta-neu { font-size: 0.76rem; color: #6B8292; font-weight: 400; }
+    .fin-delta-neu { font-size: 0.76rem; color: #4E6778; font-weight: 400; }
 
     .kpi-card {
         border-radius: 12px; padding: 0.85rem 0.95rem; border: 1px solid #DCE7EC;
@@ -610,7 +699,7 @@ CUSTOM_CSS = """
         font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
         font-size: 1.45rem; font-weight: 700; color: #0F2C40; margin: 0.2rem 0 0.12rem 0;
     }
-    .kpi-meta { font-size: 0.75rem; color: #6B8292; }
+    .kpi-meta { font-size: 0.75rem; color: #4E6778; }
     .badge {
         display: inline-block; padding: 2px 8px; border-radius: 999px;
         font-size: 0.68rem; font-weight: 600; float: right;
@@ -619,11 +708,52 @@ CUSTOM_CSS = """
     .badge-fail { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
     .badge-gray { background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; }
 
+    /* Unified Zero-Truncation Stat Strip (Solution Detail & Input Data header KPIs) */
+    .nusa-stat-strip {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: var(--sp-3);
+        margin: var(--sp-3) 0 var(--sp-4) 0;
+    }
+    .nusa-stat-card {
+        background: var(--nusa-surface);
+        border: 1px solid var(--nusa-border);
+        border-radius: var(--rad-md);
+        padding: var(--sp-3) var(--sp-4);
+        box-shadow: 0 1px 2px rgba(15, 44, 64, 0.03);
+    }
+    .nusa-stat-lbl {
+        font-size: 0.75rem;
+        line-height: 1rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        margin-bottom: var(--sp-1);
+    }
+    .nusa-stat-val {
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        font-size: 1.25rem;
+        line-height: 1.75rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .nusa-stat-sub {
+        font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;
+        font-size: 0.75rem;
+        line-height: 1rem;
+        color: var(--text-muted);
+        margin-top: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
     /* Footer */
     .nusa-footer {
         display: flex; justify-content: space-between; align-items: center;
-        border-top: 1px solid #DCE7EC; margin-top: 1.4rem; padding-top: 0.65rem;
-        font-size: 0.74rem; color: #6B8292;
+        border-top: 1px solid var(--nusa-border); margin-top: var(--sp-8); padding-top: var(--sp-3);
+        font-size: 0.75rem; color: var(--text-muted);
     }
 </style>
 """
@@ -631,6 +761,25 @@ CUSTOM_CSS = """
 
 def inject_custom_css() -> None:
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+
+
+def render_nusa_stat_strip(items: list[tuple[str, str, str, str]]) -> str:
+    """
+    Render a clean horizontal zero-truncation stat card strip (Apple HIG + Carbon Productive).
+    Each item is (label, main_value, unit_or_subtext, value_color_hex_or_empty).
+    """
+    cols_css = f"grid-template-columns: repeat({len(items)}, minmax(0, 1fr));"
+    cards = []
+    for lbl, val, sub, color in items:
+        c_style = f"color:{color};" if color else ""
+        cards.append(
+            f'<div class="nusa-stat-card">'
+            f'<div class="nusa-stat-lbl">{lbl}</div>'
+            f'<div class="nusa-stat-val" style="{c_style}">{val}</div>'
+            f'<div class="nusa-stat-sub">{sub}</div>'
+            f'</div>'
+        )
+    return f'<div class="nusa-stat-strip" style="{cols_css}">{"".join(cards)}</div>'
 
 
 def render_page_banner(title: str, subtitle: str, breadcrumb: str = "") -> None:
@@ -643,11 +792,11 @@ def render_page_banner(title: str, subtitle: str, breadcrumb: str = "") -> None:
     modified = is_active_dataset_modified()
     crumb = breadcrumb or title
 
-    c_left, c_search, c_badge = st.columns([2.3, 1.35, 1.15])
+    c_left, c_search, c_badge = st.columns([2.25, 1.45, 1.2])
     with c_left:
         st.markdown(
             f"""
-            <div style="padding-top: 0.05rem;">
+            <div style="padding-top: 2px;">
                 <div class="nusa-breadcrumb">NUSA · KPNB Network DSS / <b>{crumb}</b></div>
                 <div class="nusa-title">{title}</div>
                 <div class="nusa-subtitle">{subtitle}</div>
@@ -656,15 +805,15 @@ def render_page_banner(title: str, subtitle: str, breadcrumb: str = "") -> None:
             unsafe_allow_html=True,
         )
     with c_search:
-        st.markdown("<div style='height: 0.35rem'></div>", unsafe_allow_html=True)
+        st.markdown("<div style='height: 8px'></div>", unsafe_allow_html=True)
         q = st.text_input(
             "Pencarian Cepat",
-            placeholder="Cari rute (R2, R7), pelabuhan (SRD), atau KPI...",
+            placeholder="Cari rute, pelabuhan, atau KPI...",
             label_visibility="collapsed",
             key=f"nusa_quick_search_{crumb}",
         )
     with c_badge:
-        st.markdown("<div style='height: 0.42rem'></div>", unsafe_allow_html=True)
+        st.markdown("<div style='height: 12px'></div>", unsafe_allow_html=True)
         dot_cls = "dot-mod" if modified else "dot-ok"
         ds_lbl = f"{ds_name} (Custom)" if modified else "Casebook LNC 2027"
         st.markdown(
@@ -672,14 +821,14 @@ def render_page_banner(title: str, subtitle: str, breadcrumb: str = "") -> None:
             <div style="text-align: right;">
                 <span class="nusa-dataset-pill">
                     <span class="{dot_cls}"></span>
-                    <span>Dataset: <b>{ds_lbl}</b> <span style="color:#8CA0AE;">#{ds_hash[:6]}</span></span>
+                    <span>Dataset: <b>{ds_lbl}</b> <span style="color:#4E6778;">#{ds_hash[:6]}</span></span>
                 </span>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-    st.markdown("<div style='border-bottom: 1px solid #DCE7EC; margin: 0.35rem 0 0.85rem 0;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='border-bottom: 1px solid #DCE7EC; margin: 8px 0 16px 0;'></div>", unsafe_allow_html=True)
 
     # Functional Quick Search Instant Lookup Panel
     if q and q.strip():
@@ -796,7 +945,7 @@ def render_nusa_kpi_track_card(
         </div>
         <div style="margin-top:0.2rem;">
             <span class="nusa-pill {pill_cls}">{delta_badge}</span>
-            <span style="font-size:0.73rem; color:#6B8292; margin-left:4px;">{target_line}</span>
+            <span style="font-size:0.73rem; color:#4E6778; margin-left:4px;">{target_line}</span>
         </div>
     </div>
     """
@@ -894,7 +1043,7 @@ def render_nusa_fleet_grid_html(ev: NetworkEvaluation) -> str:
             f'<div style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;padding:0.42rem 0;border-bottom:1px solid #F1F6F8;">'
             f'<div style="width:92px;flex-shrink:0;">'
             f'<div style="font-weight:700;font-size:0.82rem;color:#0F2C40;line-height:1.15;">Kelas {k}</div>'
-            f'<div style="font-size:0.67rem;color:#6B8292;font-family:\'Inter\',sans-serif;">{class_meta[k]}</div>'
+            f'<div style="font-size:0.67rem;color:#4E6778;font-family:\'Inter\',sans-serif;">{class_meta[k]}</div>'
             f'</div>'
             f'<div style="flex:1;display:flex;flex-wrap:wrap;align-items:center;">{"".join(icons) or "<span style=color:#94A3B8>—</span>"}</div>'
             f'<span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:0.86rem;color:#0F2C40;font-variant-numeric:tabular-nums;">{fb.required}/{max_cap}</span>'
@@ -940,7 +1089,7 @@ def render_nusa_freq_matrix_html(ds, ev: NetworkEvaluation) -> str:
             f'<span style="font-size:0.78rem;font-weight:600;color:{status_col};">{pp.calls_per_week} / min {pp.min_calls_per_week}</span>'
             f'</div>'
         )
-    return "".join(rows) + '<div style="font-size:0.72rem;color:#6B8292;margin-top:0.4rem;">Kotak bergaris gelap = standar minimum singgah per pelabuhan.</div>'
+    return "".join(rows) + '<div style="font-size:0.72rem;color:#4E6778;margin-top:0.4rem;">Kotak bergaris gelap = standar minimum singgah per pelabuhan.</div>'
 
 
 def render_context_tile(label: str, value: str, sub: str = "") -> str:

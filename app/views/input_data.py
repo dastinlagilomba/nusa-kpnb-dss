@@ -54,28 +54,40 @@ def _render_dataset_governance_bar() -> None:
     changes = diff_datasets(ref_ds, ds) if modified else []
 
     with st.container(border=True):
-        c1, c2, c3, c4 = st.columns([2.2, 1.0, 1.0, 1.2])
+        c1, c2, c3, c4 = st.columns([2.0, 1.0, 1.05, 1.35])
         with c1:
             if modified:
                 st.markdown(f"**Custom Dataset:** {ds_name}")
-                st.caption(f"{len(changes)} value(s) changed from the LNC 2027 default dataset.")
+                st.caption(f"{len(changes)} parameter diubah dari dataset resmi Casebook LNC 2027.")
             else:
                 st.markdown("**LNC 2027 Default Dataset**")
-                st.caption("Using official LNC 2027 casebook numbers. Edit any tab below to test custom assumptions.")
+                st.caption("Menggunakan data resmi Casebook LNC 2027. Ubah tab mana pun di bawah untuk menguji asumsi baru.")
         with c2:
-            st.metric("Weekly Demand", f"{sum(ds.demand_base.values()):,} TEU/wk", f"Default {sum(ref_ds.demand_base.values()):,}", delta_color="off")
+            st.markdown(
+                f'<div class="nusa-stat-card" style="padding:12px 14px;">'
+                f'<div class="nusa-stat-lbl">Demand Mingguan</div>'
+                f'<div class="nusa-stat-val" style="font-size:1.12rem;">{sum(ds.demand_base.values()):,} TEU/mgg</div>'
+                f'<div class="nusa-stat-sub">Default {sum(ref_ds.demand_base.values()):,} TEU</div></div>',
+                unsafe_allow_html=True,
+            )
         with c3:
-            st.metric("Fuel Price", f"Rp {ds.params.fuel_price_idr_m_per_ton:.2f} M/t", f"Default Rp {ref_ds.params.fuel_price_idr_m_per_ton:.1f} M/t", delta_color="off")
+            st.markdown(
+                f'<div class="nusa-stat-card" style="padding:12px 14px;">'
+                f'<div class="nusa-stat-lbl">Harga BBM (HFO)</div>'
+                f'<div class="nusa-stat-val" style="font-size:1.12rem;">Rp {ds.params.fuel_price_idr_m_per_ton:.2f} jt/t</div>'
+                f'<div class="nusa-stat-sub">Default Rp {ref_ds.params.fuel_price_idr_m_per_ton:.1f} jt/t</div></div>',
+                unsafe_allow_html=True,
+            )
         with c4:
             if st.button(
-                "Reset to Casebook Baseline",
+                "Reset ke Baseline",
                 type="secondary",
                 width="stretch",
-                help="Restore every dataset table, parameter, and KPI target to the original LNC 2027 casebook values.",
+                help="Kembalikan seluruh tabel, parameter, dan target KPI ke nilai resmi Casebook LNC 2027.",
                 key="btn_reset_casebook_top",
             ):
                 reset_to_casebook_baseline(clear_results=False)
-                st.toast("Restored all inputs to the Official LNC 2027 Casebook Baseline.")
+                st.toast("Seluruh input dikembalikan ke Casebook LNC 2027.")
                 st.rerun()
 
             xlsx_bytes = export_dataset_to_excel_bytes(
@@ -86,12 +98,12 @@ def _render_dataset_governance_bar() -> None:
             )
             safe_fname = "".join(ch if ch.isalnum() or ch in ("_", "-") else "_" for ch in ds_name).strip("_") or "kpnb_dataset"
             st.download_button(
-                "Export Dataset to Excel (.xlsx)",
+                "Export Excel (.xlsx)",
                 data=xlsx_bytes,
                 file_name=f"{safe_fname}_v{ds_ver}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 width="stretch",
-                help="Download a complete multi-sheet Excel workbook containing all current inputs and KPI targets (can be re-imported later).",
+                help="Unduh seluruh input dataset & target KPI dalam format Excel multi-sheet.",
             )
 
         # Expandable panels for Save / Manage Library / Import / Diff Audit

@@ -46,26 +46,26 @@ def render_manual_sim(embedded: bool = False) -> None:
         )
         render_active_dataset_status_banner(show_stale_check=False)
 
-    left_col, right_col = st.columns([1.45, 1.0])
+    left_col, right_col = st.columns([1.68, 1.0])
 
     # =========================================================================
     # LEFT PANEL: RANCANG JARINGAN MANUAL (8 ROUTES + CARGO/FLEET OPTIONS)
     # =========================================================================
     with left_col:
         with st.container(border=True):
-            h1, h2, h3 = st.columns([1.8, 0.9, 0.9])
+            h1, h2, h3 = st.columns([1.45, 0.95, 1.0])
             h1.markdown("**Rancang jaringan manual**")
-            if h2.button("Muat Rencana #1", width="stretch", disabled=(summary is None or summary.found_count < 1), key="btn_man_load_top1"):
+            if h2.button("Muat #1", width="stretch", disabled=(summary is None or summary.found_count < 1), key="btn_man_load_top1"):
                 load_modes_into_manual_state(ds, summary.records[0].evaluation.active_modes)
                 st.rerun()
-            if h3.button("Reset ke Baseline", width="stretch", key="btn_man_reset_base"):
+            if h3.button("Reset Baseline", width="stretch", key="btn_man_reset_base"):
                 st.session_state.manual_routes = default_manual_route_state(ds)
                 st.session_state.manual_fleet_mode = "Automatic (Owned-First)"
                 st.rerun()
 
             st.markdown(
-                '<div style="display:grid;grid-template-columns:0.7fr 1.85fr 0.72fr 0.85fr 0.72fr 0.55fr 0.65fr;gap:0.35rem;'
-                'font-size:0.69rem;font-weight:700;color:#6B8292;letter-spacing:0.04em;padding:0.35rem 0 0.25rem 0;'
+                '<div style="display:grid;grid-template-columns:0.68fr 1.6fr 0.92fr 1.08fr 0.88fr 0.52fr 0.72fr;gap:8px;'
+                'font-size:0.69rem;font-weight:700;color:#4E6778;letter-spacing:0.04em;padding:8px 0 4px 0;'
                 'border-bottom:1px solid #DCE7EC;">'
                 '<span>AKTIF / RUTE</span><span>URUTAN SINGGAH</span><span>KELAS</span><span>SPEED</span><span>FREK</span><span>KAPAL</span><span>TRANSIT</span></div>',
                 unsafe_allow_html=True,
@@ -77,7 +77,7 @@ def render_manual_sim(embedded: bool = False) -> None:
             for rcode in sorted(ds.routes.keys()):
                 rspec = ds.routes[rcode]
                 rstate = st.session_state.manual_routes[rcode]
-                c_act, c_seq, c_ves, c_spd, c_frq, c_req, c_tr = st.columns([0.72, 1.85, 0.72, 0.85, 0.72, 0.52, 0.65])
+                c_act, c_seq, c_ves, c_spd, c_frq, c_req, c_tr = st.columns([0.68, 1.6, 0.92, 1.08, 0.88, 0.52, 0.72])
 
                 active = c_act.checkbox(
                     rcode,
@@ -88,7 +88,7 @@ def render_manual_sim(embedded: bool = False) -> None:
 
                 pills = render_port_sequence_html(rspec.outbound_sequence, ds.transshipment_ports)
                 opacity = "1.0" if active else "0.42"
-                c_seq.markdown(f'<div style="padding-top:0.38rem;opacity:{opacity};">{pills}</div>', unsafe_allow_html=True)
+                c_seq.markdown(f'<div style="padding-top:8px;opacity:{opacity};">{pills}</div>', unsafe_allow_html=True)
 
                 allowed_v = list(rspec.allowed_vessel_types)
                 cur_v = rstate["vessel"] if rstate["vessel"] in allowed_v else allowed_v[0]
@@ -131,18 +131,18 @@ def render_manual_sim(embedded: bool = False) -> None:
                 if active:
                     try:
                         rm = compute_route_mode(ds, rcode, vtype, float(spd), int(freq), sim_preview_cfg)
-                        c_req.markdown(f'<div style="padding-top:0.45rem;font-weight:700;color:#0F2C40;">{rm.vessels_required}</div>', unsafe_allow_html=True)
+                        c_req.markdown(f'<div style="padding-top:8px;font-weight:700;color:#0F2C40;font-variant-numeric:tabular-nums;">{rm.vessels_required}</div>', unsafe_allow_html=True)
                         tr_col = "#0F2C40" if rm.transit_compliant else "#DC2626"
-                        c_tr.markdown(f'<div style="padding-top:0.45rem;font-weight:600;color:{tr_col};">{fmt_id_num(rm.one_way_transit_days, 1)} hr</div>', unsafe_allow_html=True)
+                        c_tr.markdown(f'<div style="padding-top:8px;font-weight:600;color:{tr_col};white-space:nowrap;font-variant-numeric:tabular-nums;">{fmt_id_num(rm.one_way_transit_days, 1)} hr</div>', unsafe_allow_html=True)
                     except Exception:
                         c_req.markdown("—")
                         c_tr.markdown("—")
                 else:
-                    c_req.markdown('<div style="padding-top:0.45rem;color:#94A3B8;">—</div>', unsafe_allow_html=True)
-                    c_tr.markdown('<div style="padding-top:0.45rem;color:#94A3B8;">—</div>', unsafe_allow_html=True)
+                    c_req.markdown('<div style="padding-top:8px;color:#4E6778;">—</div>', unsafe_allow_html=True)
+                    c_tr.markdown('<div style="padding-top:8px;color:#4E6778;">—</div>', unsafe_allow_html=True)
 
-            st.markdown("<div style='height:0.45rem'></div>", unsafe_allow_html=True)
-            opt1, opt2, opt3 = st.columns([1.3, 1.1, 1.1])
+            st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
+            opt1, opt2, opt3 = st.columns([1.45, 1.15, 1.0])
             cargo_mode = opt1.selectbox(
                 "Alokasi muatan",
                 options=[
@@ -150,18 +150,24 @@ def render_manual_sim(embedded: bool = False) -> None:
                     "Automatic Optimal Cargo Flow (Max Contribution)",
                     "Automatic Optimal Cargo Flow (Max Fulfillment)",
                 ],
+                format_func=lambda x: {
+                    "Automatic Optimal Cargo Flow (Min Cost/TEU)": "Otomatis · Min Cost/TEU",
+                    "Automatic Optimal Cargo Flow (Max Contribution)": "Otomatis · Max Kontribusi",
+                    "Automatic Optimal Cargo Flow (Max Fulfillment)": "Otomatis · Max Pemenuhan",
+                }[x],
                 index=0,
                 key="sel_man_cargo_mode",
             )
             fleet_mode = opt2.selectbox(
                 "Armada",
                 options=["Automatic (Owned-First)", "Manual Fleet Override"],
+                format_func=lambda x: "Otomatis (Milik dulu)" if x.startswith("Auto") else "Override Manual",
                 index=0 if st.session_state.manual_fleet_mode == "Automatic (Owned-First)" else 1,
                 key="sel_man_fleet_mode",
             )
             st.session_state.manual_fleet_mode = fleet_mode
 
-            opt3.markdown("<div style='height:1.65rem'></div>", unsafe_allow_html=True)
+            opt3.markdown("<div style='height:24px'></div>", unsafe_allow_html=True)
             run_clicked = opt3.button("RUN SIMULATION", type="primary", width="stretch", key="btn_manual_run_sim")
 
             # Optional fleet override expander
@@ -278,7 +284,7 @@ def render_manual_sim(embedded: bool = False) -> None:
                         f'<div style="background:#FFFFFF;border:1px solid #DCE7EC;border-radius:10px;padding:0.5rem 0.65rem;">'
                         f'<div style="display:flex;justify-content:space-between;font-size:0.73rem;color:#5C7384;"><span>{lbl}</span><b>{icon}</b></div>'
                         f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.28rem;font-weight:700;color:#0F2C40;">{val}</div>'
-                        f'<div style="font-size:0.70rem;color:#6B8292;">{tgt_s} · <span style="color:{d_col};font-weight:600;">{d_str} vs #1</span></div>'
+                        f'<div style="font-size:0.70rem;color:#4E6778;">{tgt_s} · <span style="color:{d_col};font-weight:600;">{d_str} vs #1</span></div>'
                         f'</div>'
                     )
                 grid_html.append("</div>")

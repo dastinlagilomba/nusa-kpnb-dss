@@ -790,7 +790,7 @@ def build_nusa_cartographic_map_html(
     font-size: 10.8px;
     margin-bottom: 3px;
   }}
-  .ts-sub {{ color: #6B8292; font-weight: 400; font-family: 'Inter', sans-serif; font-size: 10px; }}
+  .ts-sub {{ color: #4E6778; font-weight: 400; font-family: 'Inter', sans-serif; font-size: 10px; }}
   .ts-val {{ font-weight: 700; color: #0F2C40; font-variant-numeric: tabular-nums; font-size: 10.5px; }}
   .ts-track {{
     height: 5px;

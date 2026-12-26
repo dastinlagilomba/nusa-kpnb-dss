@@ -290,7 +290,7 @@ def render_overview() -> None:
                     routes_short = "+".join(sorted(m.route_code for m in alt_r.evaluation.active_modes))
                     alt_html.append(
                         f'<div style="display:flex;justify-content:space-between;font-size:0.78rem;padding:0.12rem 0;color:#3B5263;">'
-                        f'<span><b>#{idx_a}</b> {alt_r.config_id} <span style="color:#8CA0AE;">({routes_short})</span></span>'
+                        f'<span><b>#{idx_a}</b> {alt_r.config_id} <span style="color:#4E6778;">({routes_short})</span></span>'
                         f'<b style="font-family:Plus Jakarta Sans,sans-serif;color:#0F2C40;">{fmt_id_num(alt_r.evaluation.cost_per_teu_idr_m, 2)}</b>'
                         f'</div>'
                     )
@@ -498,7 +498,7 @@ def render_overview() -> None:
                     f'<div style="display:flex;justify-content:space-between;align-items:center;padding:0.24rem 0;'
                     f'border-bottom:1px solid #F1F6F8;font-size:0.79rem;">'
                     f'<span>{icon} &nbsp;{lbl}</span>'
-                    f'<span><span style="color:#8CA0AE;font-size:0.73rem;margin-right:8px;">{tgt_s}</span>'
+                    f'<span><span style="color:#4E6778;font-size:0.73rem;margin-right:8px;">{tgt_s}</span>'
                     f'<b style="font-family:Plus Jakarta Sans,sans-serif;color:#0F2C40;">{act_s}</b></span></div>'
                 )
             st.markdown("".join(line_html), unsafe_allow_html=True)
@@ -514,7 +514,7 @@ def render_overview() -> None:
             st.markdown(
                 '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.2rem;">'
                 '<span style="font-weight:700;font-size:0.93rem;color:#0F2C40;">Komposisi biaya</span>'
-                '<span style="font-size:0.72rem;color:#6B8292;">Rp miliar / tahun</span></div>',
+                '<span style="font-size:0.72rem;color:#4E6778;">Rp miliar / tahun</span></div>',
                 unsafe_allow_html=True,
             )
             dc1, dc2 = st.columns([1.05, 1.1])
@@ -541,7 +541,7 @@ def render_overview() -> None:
             st.markdown(
                 '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.15rem;">'
                 '<span style="font-weight:700;font-size:0.93rem;color:#0F2C40;">Pemenuhan per pelabuhan</span>'
-                f'<span style="font-size:0.72rem;color:#6B8292;">3TP ≥{100*t.min_3tp_port_fulfillment:.0f}% · lainnya ≥{100*t.min_other_port_fulfillment:.0f}%</span></div>',
+                f'<span style="font-size:0.72rem;color:#4E6778;">3TP ≥{100*t.min_3tp_port_fulfillment:.0f}% · lainnya ≥{100*t.min_other_port_fulfillment:.0f}%</span></div>',
                 unsafe_allow_html=True,
             )
             st.plotly_chart(build_nusa_port_fulfillment_chart(ds, ev, height=205), width="stretch")

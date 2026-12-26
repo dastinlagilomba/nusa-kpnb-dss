@@ -308,7 +308,7 @@ def render_scenarios() -> None:
                     f'<div style="font-size:0.74rem;color:#5C7384;">Masih bisa beroperasi?</div>'
                     f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.55rem;font-weight:700;color:{"#047857" if ops_ok else "#B91C1C"};">'
                     f'{"✓ Ya" if ops_ok else "✕ Tidak"}</div>'
-                    f'<div style="font-size:0.73rem;color:#6B8292;">{"Jaringan tetap feasible tanpa pelanggaran kapasitas" if ops_ok else "Terdapat pelanggaran kapasitas/transit"}</div></div>',
+                    f'<div style="font-size:0.73rem;color:#4E6778;">{"Jaringan tetap feasible tanpa pelanggaran kapasitas" if ops_ok else "Terdapat pelanggaran kapasitas/transit"}</div></div>',
                     unsafe_allow_html=True,
                 )
                 st2.markdown(
@@ -316,7 +316,7 @@ def render_scenarios() -> None:
                     f'<div style="font-size:0.74rem;color:#5C7384;">Lolos semua 8 KPI?</div>'
                     f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.55rem;font-weight:700;color:{"#047857" if kpi_ok else "#B91C1C"};">'
                     f'{"✓ Ya · 8/8" if kpi_ok else f"✕ Tidak · {sum(active_eval.kpi_pass.values())}/8"}</div>'
-                    f'<div style="font-size:0.73rem;color:#6B8292;">Cost/TEU {fmt_id_num(active_eval.cost_per_teu_idr_m, 2)} vs batas {fmt_id_num(t.max_cost_per_teu_idr_m, 2)}</div></div>',
+                    f'<div style="font-size:0.73rem;color:#4E6778;">Cost/TEU {fmt_id_num(active_eval.cost_per_teu_idr_m, 2)} vs batas {fmt_id_num(t.max_cost_per_teu_idr_m, 2)}</div></div>',
                     unsafe_allow_html=True,
                 )
                 con_a = active_eval.annual_contribution_idr_m / 1000.0
@@ -325,7 +325,7 @@ def render_scenarios() -> None:
                     f'<div style="font-size:0.74rem;color:#5C7384;">Masih untung?</div>'
                     f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.55rem;font-weight:700;color:{"#047857" if prof_ok else "#B91C1C"};">'
                     f'{"✓ Ya" if prof_ok else "⚠ Tidak"}</div>'
-                    f'<div style="font-size:0.73rem;color:#6B8292;">Kontribusi {"+" if con_a >= 0 else "-"}Rp {fmt_id_num(abs(con_a), 2)} M per tahun</div></div>',
+                    f'<div style="font-size:0.73rem;color:#4E6778;">Kontribusi {"+" if con_a >= 0 else "-"}Rp {fmt_id_num(abs(con_a), 2)} M per tahun</div></div>',
                     unsafe_allow_html=True,
                 )
 
@@ -415,16 +415,18 @@ def render_scenarios() -> None:
                 except ValueError as exc:
                     st.error(str(exc))
 
-            # Visual chip grid of all saved scenarios (5 per row matching Screen 08!)
-            grid_cols = st.columns(5)
-            for idx_s, sc_item in enumerate(all_sc[:10]):
-                with grid_cols[idx_s % 5]:
+            # Visual chip grid of all saved scenarios (4 per row for generous readable descriptions)
+            grid_cols = st.columns(4)
+            for idx_s, sc_item in enumerate(all_sc[:12]):
+                with grid_cols[idx_s % 4]:
                     short_nm = sc_item.name.replace("Official · ", "")
                     lock_ico = "🔒" if sc_item.is_official_preset else "📄"
                     st.markdown(
-                        f'<div style="background:#F6FAFB;border:1px solid #DCE7EC;border-radius:10px;padding:0.45rem 0.6rem;margin-bottom:0.45rem;font-size:0.75rem;">'
-                        f'<div style="display:flex;justify-content:space-between;"><b>{short_nm}</b><span>{lock_ico}</span></div>'
-                        f'<div style="color:#6B8292;font-size:0.70rem;margin-top:2px;">{sc_item.description[:36]}</div></div>',
+                        f'<div style="background:#F6FAFB;border:1px solid #DCE7EC;border-radius:10px;padding:12px;margin-bottom:8px;min-height:76px;">'
+                        f'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.78rem;color:#0F2C40;">'
+                        f'<b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{short_nm}</b><span style="flex-shrink:0;">{lock_ico}</span></div>'
+                        f'<div style="color:#4E6778;font-size:0.72rem;line-height:1.35;margin-top:4px;'
+                        f'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">{sc_item.description}</div></div>',
                         unsafe_allow_html=True,
                     )
 
@@ -479,17 +481,17 @@ def render_scenarios() -> None:
     # =========================================================================
     with tabs[1]:
         with st.container(border=True):
-            tb1, tb2, tb3, tb4 = st.columns([2.0, 1.05, 1.15, 0.95])
-            tb1.markdown(f"**Rencana diuji: `{anchor_rec.config_id}` · `{_routes_to_str(ref_ev)}`** · *Fixed vs Re-optimization*")
+            tb1, tb2, tb3, tb4 = st.columns([1.65, 0.95, 1.5, 1.0])
+            tb1.markdown(f"**Rencana diuji: `{anchor_rec.config_id}` · `{_routes_to_str(ref_ev)}`** · *Fixed vs Re-opt*")
 
-            if tb2.button("Jalankan ulang (4 tes)", type="primary", width="stretch", key="btn_run_all_4_stress"):
+            if tb2.button("Jalankan 4 Tes", type="primary", width="stretch", key="btn_run_all_4_stress"):
                 with st.spinner("Menjalankan seluruh 4 stress test LNC 2027 (Demand, BBM, Muatan Balik, Transit)..."):
                     st.session_state.demand_scenario_report = run_demand_scenarios_analysis(ds, ref_rcs, fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=45.0)
                     st.session_state.fuel_sensitivity_report = run_fuel_price_sensitivity(ds, ref_rcs, base_network_label=anchor_rec.config_id, fuel_prices=(9.0, 11.0, 12.5, 13.5, 14.0, 15.0, 16.5), fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=30.0)
                     st.session_state.return_cargo_report = run_return_cargo_sensitivity(ds, ref_rcs, fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=40.0)
                     st.session_state.transit_time_report = run_transit_time_sensitivity(ds, ref_rcs, transit_limits=(14.5, 13.0, 12.0, 11.0), fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=40.0)
 
-            if tb3.button("Run 6 Official Competition Presets (Fixed Network)", width="stretch", key="btn_run_6_presets"):
+            if tb3.button("6 Official Competition Presets", width="stretch", key="btn_run_6_presets"):
                 presets = default_competition_scenarios()
                 st.session_state.scenario_results = []
                 with st.spinner("Menjalankan 6 preset resmi LNC 2027..."):
@@ -511,7 +513,7 @@ def render_scenarios() -> None:
                 if all(o.scenario.name != lo.scenario.name for o in outcomes_to_export):
                     outcomes_to_export = [lo] + outcomes_to_export
             tb4.download_button(
-                label="Export Excel (9 sheet)",
+                label="Export Excel (9)",
                 data=export_solution_and_sensitivity_excel_bytes(
                     dataset=ds,
                     selected_record=anchor_rec,

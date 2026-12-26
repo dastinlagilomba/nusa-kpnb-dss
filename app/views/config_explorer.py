@@ -81,7 +81,7 @@ def render_config_explorer() -> None:
                 else ObjectiveMode.MIN_COST_PER_TEU
             )
 
-            c1, c2, c3, c4, c5 = st.columns([1.85, 0.72, 1.15, 1.0, 1.15])
+            c1, c2, c3, c4, c5 = st.columns([1.75, 0.62, 1.08, 1.2, 1.48])
             chosen_obj = c1.selectbox(
                 "Ranking Objective",
                 options=all_objectives,
@@ -112,7 +112,7 @@ def render_config_explorer() -> None:
                 key="sel_explorer_scenario",
             )
 
-            c4.markdown("<div style='height: 1.7rem'></div>", unsafe_allow_html=True)
+            c4.markdown("<div style='height: 28px'></div>", unsafe_allow_html=True)
             only_8_kpi = c4.toggle(
                 "Hanya lolos 8/8 KPI",
                 value=(st.session_state.get("explorer_feasibility_scope", "kpi_compliant_only") == "kpi_compliant_only"),
@@ -120,7 +120,7 @@ def render_config_explorer() -> None:
             )
             search_scope = "kpi_compliant_only" if only_8_kpi else "all_operationally_feasible"
 
-            c5.markdown("<div style='height: 1.55rem'></div>", unsafe_allow_html=True)
+            c5.markdown("<div style='height: 24px'></div>", unsafe_allow_html=True)
             generate_clicked = c5.button(
                 "Generate Configurations",
                 type="primary",
@@ -224,58 +224,62 @@ def render_config_explorer() -> None:
                         f"{'lebih rendah' if co2_rel >= 0 else 'lebih tinggi'}."
                     )
 
-                h_l, h_r = st.columns([1.52, 1.0])
+                h_l, h_r = st.columns([1.56, 1.0])
                 with h_l:
-                    with st.container(border=True, height=358):
-                        wl, wr = st.columns([1.18, 1.12])
+                    with st.container(border=True, height=376):
+                        wl, wr = st.columns([1.14, 1.12])
                         with wl:
                             st.markdown(
                                 f"""
-                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:0.45rem;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;">
                                     <span class="nusa-pill nusa-pill-dark">#1</span>
-                                    <span style="font-size:0.71rem;font-weight:700;color:#22738C;letter-spacing:0.04em;">
+                                    <span style="font-size:0.69rem;font-weight:700;color:#22738C;letter-spacing:0.04em;">
                                         PEMENANG · {s_meta['label'].upper()}
                                     </span>
                                     <span class="nusa-pill {'nusa-pill-pass' if top1.kpi_compliant else 'nusa-pill-fail'}">
                                         {sum(ev1.kpi_pass.values())}/8 KPI
                                     </span>
                                 </div>
-                                <div style="font-size:0.89rem;font-weight:600;color:#0F2C40;line-height:1.45;margin-bottom:0.75rem;">
+                                <div style="font-size:0.875rem;font-weight:600;color:#0F2C40;line-height:1.45;margin-bottom:12px;">
                                     Jalankan <b>{routes_1}</b> dengan armada <b>{fleet_1}</b>.
                                     Biaya per TEU <b>Rp {fmt_id_num(ev1.cost_per_teu_idr_m, 3)} jt</b>.{diff_note}
                                 </div>
-                                <div style="display:flex;flex-wrap:nowrap;justify-content:space-between;gap:0.4rem;
-                                            background:#F6FAFB;border:1px solid #E3EFF3;border-radius:10px;
-                                            padding:0.52rem 0.68rem;margin-bottom:0.85rem;overflow-x:auto;">
-                                    <div style="white-space:nowrap;">
-                                        <div style="font-size:0.65rem;color:#6B8292;font-weight:600;">Cost/TEU</div>
-                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.86rem;color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.cost_per_teu_idr_m, 2)} jt</div>
+                                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;
+                                            background:#F6FAFB;border:1px solid #DCE7EC;border-radius:10px;
+                                            padding:12px;margin-bottom:12px;">
+                                    <div>
+                                        <div style="font-size:0.69rem;color:#4E6778;font-weight:600;">Cost/TEU</div>
+                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.92rem;color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.cost_per_teu_idr_m, 2)} jt</div>
                                     </div>
-                                    <div style="white-space:nowrap;">
-                                        <div style="font-size:0.65rem;color:#6B8292;font-weight:600;">Biaya/thn</div>
-                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.86rem;color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.annual_total_cost_idr_m/1000, 1)} M</div>
+                                    <div>
+                                        <div style="font-size:0.69rem;color:#4E6778;font-weight:600;">Biaya / thn</div>
+                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.92rem;color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.annual_total_cost_idr_m/1000, 1)} M</div>
                                     </div>
-                                    <div style="white-space:nowrap;">
-                                        <div style="font-size:0.65rem;color:#6B8292;font-weight:600;">Kontribusi</div>
-                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.86rem;font-variant-numeric:tabular-nums;white-space:nowrap;color:{'#047857' if con1_b >= 0 else '#B91C1C'};">{'+' if con1_b >= 0 else '-'}Rp {fmt_id_num(abs(con1_b), 2)} M</div>
+                                    <div>
+                                        <div style="font-size:0.69rem;color:#4E6778;font-weight:600;">Kontribusi</div>
+                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.92rem;font-variant-numeric:tabular-nums;white-space:nowrap;color:{'#047857' if con1_b >= 0 else '#B91C1C'};">{'+' if con1_b >= 0 else '-'}Rp {fmt_id_num(abs(con1_b), 2)} M</div>
                                     </div>
-                                    <div style="white-space:nowrap;">
-                                        <div style="font-size:0.65rem;color:#6B8292;font-weight:600;">Emisi CO₂</div>
-                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.86rem;color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev1.annual_co2_ton, 0)} t</div>
+                                    <div>
+                                        <div style="font-size:0.69rem;color:#4E6778;font-weight:600;">Emisi CO₂</div>
+                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.92rem;color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev1.annual_co2_ton, 0)} t</div>
                                     </div>
-                                    <div style="white-space:nowrap;">
-                                        <div style="font-size:0.65rem;color:#6B8292;font-weight:600;">Armada</div>
-                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.86rem;color:#0F2C40;white-space:nowrap;">{fleet_1}</div>
+                                    <div>
+                                        <div style="font-size:0.69rem;color:#4E6778;font-weight:600;">Armada aktif</div>
+                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.92rem;color:#0F2C40;white-space:nowrap;">{fleet_1}</div>
+                                    </div>
+                                    <div>
+                                        <div style="font-size:0.69rem;color:#4E6778;font-weight:600;">Pemenuhan</div>
+                                        <div style="font-family:Plus Jakarta Sans,sans-serif;font-weight:700;font-size:0.92rem;color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev1.total_demand_fulfillment_pct, 1)}%</div>
                                     </div>
                                 </div>
                                 """,
                                 unsafe_allow_html=True,
                             )
                             wb1, wb2 = st.columns([1.15, 1.0])
-                            if wb1.button("Buka Solution Detail →", type="primary", width="stretch", key="btn_exp_top1_detail"):
+                            if wb1.button("Lihat Detail →", type="primary", width="stretch", key="btn_exp_top1_detail"):
                                 select_configuration(top1)
                                 navigate_to("Solution Detail")
-                            if wb2.button("Pilih rencana aktif", width="stretch", key="btn_exp_top1_pin"):
+                            if wb2.button("Pilih Aktif", width="stretch", key="btn_exp_top1_pin"):
                                 select_configuration(top1)
                                 st.toast(f"{top1.config_id} dipilih sebagai rencana aktif.")
                                 st.rerun()
@@ -285,19 +289,19 @@ def render_config_explorer() -> None:
                                 ev1,
                                 mode="mini",
                                 show_inactive_default=False,
-                                height_px=310,
+                                height_px=328,
                             )
 
                 with h_r:
-                    with st.container(border=True, height=358):
+                    with st.container(border=True, height=376):
                         st.markdown(
                             '<div style="display:flex;justify-content:space-between;align-items:center;">'
-                            f'<span style="font-weight:700;font-size:0.93rem;color:#0F2C40;">Trade-off Top-{len(ranked_records)}</span>'
-                            '<span style="font-size:0.74rem;color:#6B8292;">Cost/TEU vs CO₂</span></div>',
+                            f'<span style="font-weight:700;font-size:0.94rem;color:#0F2C40;">Trade-off Top-{len(ranked_records)}</span>'
+                            '<span style="font-size:0.75rem;color:#4E6778;">Cost/TEU vs CO₂</span></div>',
                             unsafe_allow_html=True,
                         )
                         st.plotly_chart(
-                            build_topn_tradeoff_scatter(ranked_records, height=272),
+                            build_topn_tradeoff_scatter(ranked_records, height=290),
                             width="stretch",
                             config={"displayModeBar": False},
                         )
@@ -346,7 +350,7 @@ def render_config_explorer() -> None:
                         sel_rec: ConfigurationRecord | None = st.session_state.get("selected_config_record")
                         default_idx = ranked_ids.index(sel_rec.config_id) if (sel_rec is not None and sel_rec.config_id in ranked_ids) else 0
 
-                        ac1, ac2, ac3, ac4 = st.columns([2.2, 1.05, 1.05, 1.05])
+                        ac1, ac2, ac3, ac4 = st.columns([2.0, 1.15, 1.0, 1.15])
                         pick_id = ac1.selectbox(
                             "Pilih Rencana untuk Aksi",
                             options=ranked_ids,
@@ -356,13 +360,13 @@ def render_config_explorer() -> None:
                         )
                         picked_rec = rec_by_id[pick_id]
 
-                        ac2.markdown("<div style='height: 1.65rem'></div>", unsafe_allow_html=True)
+                        ac2.markdown("<div style='height: 24px'></div>", unsafe_allow_html=True)
                         if ac2.button("Select Configuration", type="primary", width="stretch", key="btn_explorer_select_cfg"):
                             select_configuration(picked_rec)
                             st.toast(f"{picked_rec.config_id} dipilih sebagai rencana aktif.")
                             st.rerun()
 
-                        ac3.markdown("<div style='height: 1.65rem'></div>", unsafe_allow_html=True)
+                        ac3.markdown("<div style='height: 24px'></div>", unsafe_allow_html=True)
                         if ac3.button("Inspect Full Plan", width="stretch", key="btn_explorer_view_detail"):
                             select_configuration(picked_rec)
                             navigate_to("Solution Detail")
@@ -373,9 +377,9 @@ def render_config_explorer() -> None:
                             search_summary=summary,
                             objective=summary.objective,
                         )
-                        ac4.markdown("<div style='height: 1.65rem'></div>", unsafe_allow_html=True)
+                        ac4.markdown("<div style='height: 24px'></div>", unsafe_allow_html=True)
                         ac4.download_button(
-                            label="Export ranking (5 sheet)",
+                            label="Export Excel (5)",
                             data=xlsx_bytes,
                             file_name=f"NUSA_Ranking_{summary.objective.value}.xlsx",
                             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

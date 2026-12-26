@@ -85,7 +85,7 @@ def render_solution_detail() -> None:
 
     # Persistent Top Plan Selector Strip (shared across Screens 04–07)
     with st.container(border=True):
-        s1, s2, s3, s4, s5 = st.columns([2.1, 1.0, 1.0, 0.95, 1.05])
+        s1, s2, s3, s4, s5 = st.columns([2.05, 1.05, 0.85, 1.1, 1.2])
         id_options = list(by_id.keys())
         inspect_id = s1.selectbox(
             "Rencana yang Diinspeksi",
@@ -99,18 +99,18 @@ def render_solution_detail() -> None:
         rank_pos, rank_obj = _lookup_rank_and_objective(active_rec)
         goal_txt = str(OBJECTIVE_METADATA[rank_obj]["label"]) if rank_obj is not None else "Referensi"
 
-        s2.markdown("<div style='height:1.75rem'></div>", unsafe_allow_html=True)
+        s2.markdown("<div style='height:26px'></div>", unsafe_allow_html=True)
         s2.markdown(f'<span class="nusa-pill nusa-pill-ice">Goal: {goal_txt.replace("Lowest ", "Min ").replace("Highest ", "Max ")}</span>', unsafe_allow_html=True)
 
-        s3.markdown("<div style='height:1.55rem'></div>", unsafe_allow_html=True)
+        s3.markdown("<div style='height:24px'></div>", unsafe_allow_html=True)
         if s3.button("Pin Rencana", width="stretch", key="btn_sol_detail_pin"):
             select_configuration(active_rec)
             save_configuration_record(active_rec)
             st.toast(f"{active_rec.config_id} dikunci sebagai rencana aktif.")
             st.rerun()
 
-        s4.markdown("<div style='height:1.55rem'></div>", unsafe_allow_html=True)
-        if s4.button("→ Uji di Sensitivity", width="stretch", key="btn_sol_detail_sens"):
+        s4.markdown("<div style='height:24px'></div>", unsafe_allow_html=True)
+        if s4.button("→ Uji Sensitivity", width="stretch", key="btn_sol_detail_sens"):
             select_configuration(active_rec)
             navigate_to("Sensitivity Analysis")
 
@@ -135,9 +135,9 @@ def render_solution_detail() -> None:
             comparison_evals=cmp_evals_export,
             sensitivity_outcomes=batch_outs or None,
         )
-        s5.markdown("<div style='height:1.55rem'></div>", unsafe_allow_html=True)
+        s5.markdown("<div style='height:24px'></div>", unsafe_allow_html=True)
         s5.download_button(
-            label="Export Excel (9 sheet)",
+            label="Export Excel (9)",
             data=xlsx_bytes,
             file_name=f"NUSA_Plan_{active_rec.config_id}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -145,18 +145,25 @@ def render_solution_detail() -> None:
             width="stretch",
         )
 
-    # Persistent 5-Card Headline Metric Strip (Screens 04–07)
+    # Persistent 5-Card Zero-Truncation Headline Stat Strip (Apple HIG + Carbon Productive)
+    from app.components.kpi_cards import render_nusa_stat_strip
+
     con_b = ev.annual_contribution_idr_m / 1000.0
     tot_ships = sum(fb.required for fb in ev.fleet.by_type.values())
     lay_ships = sum(fb.layup for fb in ev.fleet.by_type.values())
-    m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("Cost per TEU", f"{fmt_id_num(ev.cost_per_teu_idr_m, 2)} Rp jt")
-    m2.metric("Biaya operasi", f"{fmt_id_num(ev.annual_total_cost_idr_m / 1000, 1)} Rp M/thn")
-    m3.metric("Kontribusi", f"{'+' if con_b >= 0 else '-'}{fmt_id_num(abs(con_b), 2)} Rp M/thn")
-    m4.metric("TEU terangkut", f"{ev.weekly_shipped_teu:.0f} dari {ev.weekly_demand_teu:.0f}/mgg")
-    m5.metric("Armada aktif", f"{tot_ships} kapal · {lay_ships} lay-up")
-
-    st.markdown("<div style='height:0.35rem'></div>", unsafe_allow_html=True)
+    fleet_mix = " + ".join(f"{fb.required}{k}" for k, fb in sorted(ev.fleet.by_type.items()) if fb.required > 0)
+    st.markdown(
+        render_nusa_stat_strip(
+            [
+                ("Cost per TEU", f"Rp {fmt_id_num(ev.cost_per_teu_idr_m, 2)} jt", "per TEU terangkut", ""),
+                ("Biaya operasi", f"Rp {fmt_id_num(ev.annual_total_cost_idr_m / 1000, 1)} M", "per tahun (52 mgg)", ""),
+                ("Kontribusi", f"{'+' if con_b >= 0 else '-'}Rp {fmt_id_num(abs(con_b), 2)} M", f"margin {fmt_id_num(ev.operating_margin_pct, 2, signed=True)}%", "#047857" if con_b >= 0 else "#B91C1C"),
+                ("TEU terangkut", f"{ev.weekly_shipped_teu:.0f} TEU/mgg", f"dari {ev.weekly_demand_teu:.0f} TEU ({fmt_id_num(ev.total_demand_fulfillment_pct, 1)}%)", ""),
+                ("Armada aktif", f"{tot_ships} kapal", f"{fleet_mix} · {lay_ships} lay-up", ""),
+            ]
+        ),
+        unsafe_allow_html=True,
+    )
 
     # =========================================================================
     # 4 CORE NUSA TABS (Screens 04, 05, 06, 07)
@@ -212,12 +219,12 @@ def render_solution_detail() -> None:
                             Pendulum {len(rspec.outbound_sequence)} pelabuhan · {fmt_id_num(insp_mode.one_way_distance_nm, 0)} nm sekali jalan
                         </div>
                         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.4rem;margin-bottom:0.65rem;">
-                            <div style="background:#F6FAFB;border-radius:8px;padding:0.4rem 0.55rem;"><div style="font-size:0.68rem;color:#6B8292;">Kapal</div><div style="font-weight:700;font-size:0.86rem;">{insp_mode.vessel_type} · {cap_teu} TEU</div></div>
-                            <div style="background:#F6FAFB;border-radius:8px;padding:0.4rem 0.55rem;"><div style="font-size:0.68rem;color:#6B8292;">Speed</div><div style="font-weight:700;font-size:0.86rem;">{fmt_id_num(insp_mode.speed_kn, 1).replace(',0','')} kn</div></div>
-                            <div style="background:#F6FAFB;border-radius:8px;padding:0.4rem 0.55rem;"><div style="font-size:0.68rem;color:#6B8292;">Frekuensi</div><div style="font-weight:700;font-size:0.86rem;">{insp_mode.frequency_per_week}×/mgg</div></div>
-                            <div style="background:#F6FAFB;border-radius:8px;padding:0.4rem 0.55rem;"><div style="font-size:0.68rem;color:#6B8292;">Armada</div><div style="font-weight:700;font-size:0.86rem;">{insp_mode.vessels_required} kapal</div></div>
-                            <div style="background:#F6FAFB;border-radius:8px;padding:0.4rem 0.55rem;"><div style="font-size:0.68rem;color:#6B8292;">Round trip</div><div style="font-weight:700;font-size:0.86rem;">{fmt_id_num(insp_mode.round_trip_days, 1)} hari</div></div>
-                            <div style="background:#F6FAFB;border-radius:8px;padding:0.4rem 0.55rem;"><div style="font-size:0.68rem;color:#6B8292;">Transit</div><div style="font-weight:700;font-size:0.86rem;">{fmt_id_num(insp_mode.one_way_transit_days, 1)} hari</div></div>
+                            <div style="background:#F6FAFB;border-radius:8px;padding:0.4rem 0.55rem;"><div style="font-size:0.68rem;color:#4E6778;">Kapal</div><div style="font-weight:700;font-size:0.86rem;">{insp_mode.vessel_type} · {cap_teu} TEU</div></div>
+                            <div style="background:#F6FAFB;border-radius:8px;padding:0.4rem 0.55rem;"><div style="font-size:0.68rem;color:#4E6778;">Speed</div><div style="font-weight:700;font-size:0.86rem;">{fmt_id_num(insp_mode.speed_kn, 1).replace(',0','')} kn</div></div>
+                            <div style="background:#F6FAFB;border-radius:8px;padding:0.4rem 0.55rem;"><div style="font-size:0.68rem;color:#4E6778;">Frekuensi</div><div style="font-weight:700;font-size:0.86rem;">{insp_mode.frequency_per_week}×/mgg</div></div>
+                            <div style="background:#F6FAFB;border-radius:8px;padding:0.4rem 0.55rem;"><div style="font-size:0.68rem;color:#4E6778;">Armada</div><div style="font-weight:700;font-size:0.86rem;">{insp_mode.vessels_required} kapal</div></div>
+                            <div style="background:#F6FAFB;border-radius:8px;padding:0.4rem 0.55rem;"><div style="font-size:0.68rem;color:#4E6778;">Round trip</div><div style="font-weight:700;font-size:0.86rem;">{fmt_id_num(insp_mode.round_trip_days, 1)} hari</div></div>
+                            <div style="background:#F6FAFB;border-radius:8px;padding:0.4rem 0.55rem;"><div style="font-size:0.68rem;color:#4E6778;">Transit</div><div style="font-weight:700;font-size:0.86rem;">{fmt_id_num(insp_mode.one_way_transit_days, 1)} hari</div></div>
                         </div>
                         <div style="font-size:0.69rem;font-weight:700;color:#5C7384;letter-spacing:0.05em;margin-bottom:0.35rem;">
                             MUATAN PER LEG (TEU/MGG · KAPASITAS {cap_teu * insp_mode.frequency_per_week})
@@ -236,7 +243,7 @@ def render_solution_detail() -> None:
                         leg_bars_html.append(
                             f'<div style="margin-bottom:0.5rem;">'
                             f'<div style="display:flex;justify-content:space-between;font-size:0.75rem;margin-bottom:2px;">'
-                            f'<span><b>{lu.from_port} → {lu.to_port}</b> <span style="color:#8CA0AE;">{lu.distance_nm} nm</span></span>'
+                            f'<span><b>{lu.from_port} → {lu.to_port}</b> <span style="color:#4E6778;">{lu.distance_nm} nm</span></span>'
                             f'<span style="font-weight:600;color:#0F2C40;">{lu.load_teu_wk:.0f} / {r_load:.0f} TEU</span></div>'
                             f'<div style="display:flex;align-items:center;gap:6px;font-size:0.70rem;color:#5C7384;">'
                             f'<span style="width:28px;">Pergi</span>'
@@ -361,7 +368,7 @@ def render_solution_detail() -> None:
                 segs = [
                     ("Armada milik", own_c, "#0F2C40"),
                     ("Charter", cht_c, "#22738C"),
-                    ("Lay-up", lay_c, "#6B8292"),
+                    ("Lay-up", lay_c, "#4E6778"),
                     ("Bahan bakar", ev.annual_fuel_cost_idr_m, "#2FB8B7"),
                     ("Handling & transshipment", ev.annual_od_handling_cost_idr_m + ev.annual_transshipment_cost_idr_m, "#83E7DE"),
                     ("Port call", ev.annual_port_call_cost_idr_m, "#B7DFE4"),
@@ -432,9 +439,9 @@ def render_solution_detail() -> None:
                 bar_c = "#D97706" if pct_u >= 92.0 else "#2FB8B7"
                 col.markdown(
                     f'<div style="background:#F6FAFB;border:1px solid #E2EEF2;border-radius:10px;padding:0.65rem 0.8rem;">'
-                    f'<div style="font-size:0.80rem;"><b>{tp}</b> <span style="color:#6B8292;">{ds.ports[tp].name}</span></div>'
+                    f'<div style="font-size:0.80rem;"><b>{tp}</b> <span style="color:#4E6778;">{ds.ports[tp].name}</span></div>'
                     f'<div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.32rem;font-weight:700;color:#0F2C40;margin:0.15rem 0;">'
-                    f'{vol:.0f} <span style="font-size:0.8rem;font-weight:500;color:#6B8292;">/ {lim:.0f} TEU/mgg ({pct_u:.0f}%)</span></div>'
+                    f'{vol:.0f} <span style="font-size:0.8rem;font-weight:500;color:#4E6778;">/ {lim:.0f} TEU/mgg ({pct_u:.0f}%)</span></div>'
                     f'<div style="height:6px;background:#DCE7EC;border-radius:999px;"><div style="height:6px;width:{pct_u:.1f}%;background:{bar_c};border-radius:999px;"></div></div>'
                     f'</div>',
                     unsafe_allow_html=True,
