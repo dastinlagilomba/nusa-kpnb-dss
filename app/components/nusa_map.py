@@ -384,20 +384,34 @@ def build_nusa_cartographic_map_html(
         ts_vol = ev.transship_by_port.get(pcode, 0.0)
         ts_lim = port.transshipment_yard_limit or 0.0
         ts_pct = (100.0 * ts_vol / ts_lim) if ts_lim > 0 else 0.0
-        ts_line = (
-            f"<br>Transshipment: <b>{ts_vol:.0f}/{ts_lim:.0f} TEU/mgg</b> ({ts_pct:.0f}%)"
-            if is_hub and ts_lim > 0
-            else ""
-        )
         shipped_tot = pp.served_in_teu_wk + pp.served_out_teu_wk
         demand_tot = pp.demand_in_teu_wk + pp.demand_out_teu_wk
-        p_badge = ", Hub Transshipment" if is_hub else (", Prioritas 3TP" if is_3tp else "")
-        tip = html.escape(
-            f"<b>{pcode}: {port.name}</b>{p_badge}<br>"
-            f"Singgah: <b>{pp.calls_per_week}x/mgg</b> (min {pp.min_calls_per_week})<br>"
-            f"Pemenuhan: <b>{pp.fulfillment_pct:.1f}%</b> ({shipped_tot:.0f}/{demand_tot:.0f} TEU)"
-            f"{ts_line}"
-        )
+        if is_mini:
+            mini_badge = " · Hub" if is_hub else (" · 3TP" if is_3tp else "")
+            mini_ts_line = (
+                f"<br>Transshipment: <b>{ts_vol:.0f}/{ts_lim:.0f} TEU</b> ({ts_pct:.0f}%)"
+                if is_hub and ts_lim > 0
+                else ""
+            )
+            tip = html.escape(
+                f"<b>{pcode}: {port.name}</b>{mini_badge}<br>"
+                f"Singgah: <b>{pp.calls_per_week}x/mgg</b> (min {pp.min_calls_per_week})<br>"
+                f"Pemenuhan: <b>{pp.fulfillment_pct:.1f}%</b> ({shipped_tot:.0f}/{demand_tot:.0f} TEU)"
+                f"{mini_ts_line}"
+            )
+        else:
+            ts_line = (
+                f"<br>Transshipment: <b>{ts_vol:.0f}/{ts_lim:.0f} TEU/mgg</b> ({ts_pct:.0f}%)"
+                if is_hub and ts_lim > 0
+                else ""
+            )
+            p_badge = ", Hub Transshipment" if is_hub else (", Prioritas 3TP" if is_3tp else "")
+            tip = html.escape(
+                f"<b>{pcode}: {port.name}</b>{p_badge}<br>"
+                f"Singgah: <b>{pp.calls_per_week}x/mgg</b> (min {pp.min_calls_per_week})<br>"
+                f"Pemenuhan: <b>{pp.fulfillment_pct:.1f}%</b> ({shipped_tot:.0f}/{demand_tot:.0f} TEU)"
+                f"{ts_line}"
+            )
 
         # Optional subtle Hub Capacity halo ring (toggleable in Layer peta)
         if is_hub and not is_mini:
@@ -413,14 +427,14 @@ def build_nusa_cartographic_map_html(
         if is_mini:
             if is_hub:
                 ports_svg.append(
-                    f'<g class="port-node" data-tip="{tip}" style="cursor:pointer;">'
+                    f'<g class="port-node" data-port="{pcode}" data-tip="{tip}" style="cursor:pointer;">'
                     f'<circle cx="{sx}" cy="{sy}" r="8.0" fill="#FFFFFF" stroke="#0F2C40" stroke-width="3.0"/>'
                     f'<circle cx="{sx}" cy="{sy}" r="2.8" fill="#0F2C40"/>'
                     f'</g>'
                 )
             else:
                 ports_svg.append(
-                    f'<g class="port-node" data-tip="{tip}" style="cursor:pointer;">'
+                    f'<g class="port-node" data-port="{pcode}" data-tip="{tip}" style="cursor:pointer;">'
                     f'<circle cx="{sx}" cy="{sy}" r="6.0" fill="#FFFFFF" stroke="#22738C" stroke-width="2.6"/>'
                     f'</g>'
                 )
@@ -432,14 +446,14 @@ def build_nusa_cartographic_map_html(
         else:
             if is_hub:
                 ports_svg.append(
-                    f'<g class="port-node" data-tip="{tip}" style="cursor:pointer;">'
+                    f'<g class="port-node" data-port="{pcode}" data-tip="{tip}" style="cursor:pointer;">'
                     f'<circle cx="{sx}" cy="{sy}" r="8.2" fill="#FFFFFF" stroke="#0F2C40" stroke-width="2.8"/>'
                     f'<circle cx="{sx}" cy="{sy}" r="2.8" fill="#0F2C40"/>'
                     f'</g>'
                 )
             else:
                 ports_svg.append(
-                    f'<g class="port-node" data-tip="{tip}" style="cursor:pointer;">'
+                    f'<g class="port-node" data-port="{pcode}" data-tip="{tip}" style="cursor:pointer;">'
                     f'<circle cx="{sx}" cy="{sy}" r="5.6" fill="#FFFFFF" stroke="#22738C" stroke-width="2.3"/>'
                     f'</g>'
                 )
@@ -831,17 +845,77 @@ def build_nusa_cartographic_map_html(
     display: none;
     pointer-events: none;
     z-index: 20;
+    width: max-content;
     max-width: 260px;
     background: rgba(15, 44, 64, 0.96);
     color: #FFFFFF;
     padding: 8px 11px;
     border-radius: 9px;
+    border: 1px solid rgba(131, 231, 222, 0.30);
     font-family: 'Inter', sans-serif;
     font-size: 12px;
     line-height: 1.45;
+    overflow-wrap: break-word;
     box-shadow: 0 8px 22px rgba(15, 44, 64, 0.24);
   }}
+  #map-tip.mini-tip {{
+    max-width: 206px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    font-size: 10.5px;
+    line-height: 1.38;
+    box-shadow: 0 6px 16px rgba(15, 44, 64, 0.26);
+  }}
   #map-tip b {{ color: #83E7DE; font-family: 'Plus Jakarta Sans', sans-serif; }}
+  #map-tip::after {{
+    content: "";
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: rgba(15, 44, 64, 0.96);
+    transform: rotate(45deg);
+    display: none;
+  }}
+  #map-tip.mini-tip::after {{
+    width: 7px;
+    height: 7px;
+  }}
+  #map-tip[data-side="right"]::after {{
+    display: block;
+    left: -4.5px;
+    top: var(--ay, 50%);
+    margin-top: -4px;
+    border-left: 1px solid rgba(131, 231, 222, 0.30);
+    border-bottom: 1px solid rgba(131, 231, 222, 0.30);
+  }}
+  #map-tip[data-side="left"]::after {{
+    display: block;
+    right: -4.5px;
+    top: var(--ay, 50%);
+    margin-top: -4px;
+    border-right: 1px solid rgba(131, 231, 222, 0.30);
+    border-top: 1px solid rgba(131, 231, 222, 0.30);
+  }}
+  #map-tip[data-side="below"]::after {{
+    display: block;
+    top: -4.5px;
+    left: var(--ax, 50%);
+    margin-left: -4px;
+    border-left: 1px solid rgba(131, 231, 222, 0.30);
+    border-top: 1px solid rgba(131, 231, 222, 0.30);
+  }}
+  #map-tip[data-side="above"]::after {{
+    display: block;
+    bottom: -4.5px;
+    left: var(--ax, 50%);
+    margin-left: -4px;
+    border-right: 1px solid rgba(131, 231, 222, 0.30);
+    border-bottom: 1px solid rgba(131, 231, 222, 0.30);
+  }}
+  #map-tip.mini-tip[data-side="right"]::after {{ left: -4px; margin-top: -3.5px; }}
+  #map-tip.mini-tip[data-side="left"]::after {{ right: -4px; margin-top: -3.5px; }}
+  #map-tip.mini-tip[data-side="below"]::after {{ top: -4px; margin-left: -3.5px; }}
+  #map-tip.mini-tip[data-side="above"]::after {{ bottom: -4px; margin-left: -3.5px; }}
 
   .ov-zoom-mini {{ top: 8px; right: 8px; border-radius: 8px; }}
   .ov-zoom-mini button {{ width: 26px; height: 24px; }}
@@ -892,7 +966,7 @@ def build_nusa_cartographic_map_html(
       </g>
     </svg>
     {overlays_html}
-    <div id="map-tip"></div>
+    <div id="map-tip" class="{'mini-tip' if is_mini else ''}" data-side="none"></div>
   </div>
   {mini_footer_html}
 
@@ -946,10 +1020,196 @@ def build_nusa_cartographic_map_html(
   }};
 
   // Smooth pan via mouse drag + wheel zoom (enabled on all modes including mini)
+  const isMini = {"true" if is_mini else "false"};
+  const tipPad = isMini ? 6 : 8;
+  const tipGap = isMini ? 10 : 12;
+  const zoomEl = shell.querySelector('.ov-zoom');
+  let activeTipEl = null;
+
+  function hideTip() {{
+    activeTipEl = null;
+    tip.style.display = 'none';
+    tip.setAttribute('data-side', 'none');
+  }}
+
+  function clamp(v, lo, hi) {{
+    return Math.max(lo, Math.min(hi, v));
+  }}
+
+  function getNodeBounds(el, shellRect) {{
+    const c = el.querySelector('circle');
+    if (c && svg.createSVGPoint) {{
+      const ctm = c.getScreenCTM();
+      if (ctm) {{
+        const cxSvg = parseFloat(c.getAttribute('cx')) || 0;
+        const cySvg = parseFloat(c.getAttribute('cy')) || 0;
+        const rSvg = (parseFloat(c.getAttribute('r')) || 6) + (parseFloat(c.getAttribute('stroke-width')) || 2.5) / 2;
+        const pCenter = svg.createSVGPoint();
+        pCenter.x = cxSvg;
+        pCenter.y = cySvg;
+        const sc = pCenter.matrixTransform(ctm);
+        const pEdge = svg.createSVGPoint();
+        pEdge.x = cxSvg + rSvg;
+        pEdge.y = cySvg;
+        const se = pEdge.matrixTransform(ctm);
+        const rPx = Math.max(4, Math.hypot(se.x - sc.x, se.y - sc.y) * 1.24);
+        const cx = sc.x - shellRect.left;
+        const cy = sc.y - shellRect.top;
+        return {{
+          left: cx - rPx,
+          top: cy - rPx,
+          right: cx + rPx,
+          bottom: cy + rPx,
+          cx,
+          cy,
+        }};
+      }}
+    }}
+    const nr = el.getBoundingClientRect();
+    return {{
+      left: nr.left - shellRect.left,
+      top: nr.top - shellRect.top,
+      right: nr.right - shellRect.left,
+      bottom: nr.bottom - shellRect.top,
+      cx: (nr.left + nr.right) / 2 - shellRect.left,
+      cy: (nr.top + nr.bottom) / 2 - shellRect.top,
+    }};
+  }}
+
+  function overlapArea(a, b) {{
+    const ox = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+    const oy = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    return ox * oy;
+  }}
+
+  function positionTip(el, clientX, clientY) {{
+    const r = shell.getBoundingClientRect();
+    const isNode = el.classList.contains('port-node');
+    const b = isNode
+      ? getNodeBounds(el, r)
+      : {{
+          left: clientX - r.left - 4,
+          top: clientY - r.top - 4,
+          right: clientX - r.left + 4,
+          bottom: clientY - r.top + 4,
+          cx: clientX - r.left,
+          cy: clientY - r.top,
+        }};
+
+    // Reset anchor before measuring so CSS never shrink-wraps against the right edge
+    tip.style.visibility = 'hidden';
+    tip.style.display = 'block';
+    tip.style.left = '0px';
+    tip.style.top = '0px';
+    const tipW = tip.offsetWidth;
+    const tipH = tip.offsetHeight;
+    const maxLeft = Math.max(tipPad, r.width - tipW - tipPad);
+    const maxTop = Math.max(tipPad, r.height - tipH - tipPad);
+
+    const candidates = {{
+      right: {{ side: 'right', left: b.right + tipGap, top: clamp(b.cy - tipH / 2, tipPad, maxTop) }},
+      left:  {{ side: 'left',  left: b.left - tipGap - tipW, top: clamp(b.cy - tipH / 2, tipPad, maxTop) }},
+      below: {{ side: 'below', left: clamp(b.cx - tipW / 2, tipPad, maxLeft), top: b.bottom + tipGap }},
+      above: {{ side: 'above', left: clamp(b.cx - tipW / 2, tipPad, maxLeft), top: b.top - tipGap - tipH }},
+    }};
+
+    const spaceAbove = b.top - tipPad;
+    const spaceBelow = r.height - tipPad - b.bottom;
+    const horizOrder = b.cx <= r.width / 2 ? ['right', 'left'] : ['left', 'right'];
+    const vertOrder = spaceBelow >= spaceAbove ? ['below', 'above'] : ['above', 'below'];
+    const order = horizOrder.concat(vertOrder);
+
+    const zoomRect = zoomEl ? zoomEl.getBoundingClientRect() : null;
+    const zoomBox = zoomRect
+      ? {{
+          left: zoomRect.left - r.left,
+          top: zoomRect.top - r.top,
+          right: zoomRect.right - r.left,
+          bottom: zoomRect.bottom - r.top,
+        }}
+      : null;
+
+    function boxFor(c) {{
+      return {{ left: c.left, top: c.top, right: c.left + tipW, bottom: c.top + tipH }};
+    }}
+    function fitsInside(c) {{
+      return c.left >= tipPad && c.top >= tipPad && c.left + tipW <= r.width - tipPad && c.top + tipH <= r.height - tipPad;
+    }}
+    function clearsNode(c) {{
+      const box = boxFor(c);
+      const padClear = 1;
+      return (
+        box.right + padClear <= b.left ||
+        box.left - padClear >= b.right ||
+        box.bottom + padClear <= b.top ||
+        box.top - padClear >= b.bottom
+      );
+    }}
+
+    const valid = order.map(k => candidates[k]).filter(c => fitsInside(c) && clearsNode(c));
+    let best = null;
+    if (valid.length > 0) {{
+      if (zoomBox) {{
+        best = valid.find(c => overlapArea(boxFor(c), zoomBox) === 0) || null;
+        if (!best) {{
+          for (const c of valid) {{
+            if (c.side === 'above' || c.side === 'below') {{
+              const shiftedLeft = clamp(zoomBox.left - tipPad - tipW, tipPad, maxLeft);
+              const nudged = {{ side: c.side, left: shiftedLeft, top: c.top }};
+              if (fitsInside(nudged) && clearsNode(nudged) && overlapArea(boxFor(nudged), zoomBox) === 0) {{
+                best = nudged;
+                break;
+              }}
+            }}
+          }}
+        }}
+        if (!best) best = valid[0];
+      }} else {{
+        best = valid[0];
+      }}
+    }} else {{
+      // Extreme small-container fallback: clamp into shell and minimize overlap with node
+      let minArea = Infinity;
+      for (const k of order) {{
+        const raw = candidates[k];
+        const clamped = {{
+          side: raw.side,
+          left: clamp(raw.left, tipPad, maxLeft),
+          top: clamp(raw.top, tipPad, maxTop),
+        }};
+        const area = overlapArea(boxFor(clamped), b);
+        if (area < minArea) {{
+          minArea = area;
+          best = clamped;
+        }}
+      }}
+    }}
+
+    const finalBox = boxFor(best);
+    const arrowMargin = isMini ? 10 : 12;
+    if (isNode && clearsNode(best)) {{
+      tip.setAttribute('data-side', best.side);
+      if (best.side === 'right' || best.side === 'left') {{
+        const ay = clamp(b.cy - finalBox.top, arrowMargin, Math.max(arrowMargin, tipH - arrowMargin));
+        tip.style.setProperty('--ay', ay.toFixed(1) + 'px');
+      }} else {{
+        const ax = clamp(b.cx - finalBox.left, arrowMargin, Math.max(arrowMargin, tipW - arrowMargin));
+        tip.style.setProperty('--ax', ax.toFixed(1) + 'px');
+      }}
+    }} else {{
+      tip.setAttribute('data-side', 'none');
+    }}
+
+    tip.style.left = best.left.toFixed(1) + 'px';
+    tip.style.top = best.top.toFixed(1) + 'px';
+    tip.style.visibility = 'visible';
+  }}
+
   let dragging = false, startX = 0, startY = 0, startVB = null;
   svg.addEventListener('mousedown', (e) => {{
     dragging = true; startX = e.clientX; startY = e.clientY;
     startVB = {{ ...vb }};
+    hideTip();
   }});
   window.addEventListener('mousemove', (e) => {{
     if (!dragging) return;
@@ -966,27 +1226,25 @@ def build_nusa_cartographic_map_html(
   svg.addEventListener('wheel', (e) => {{
     e.preventDefault();
     zoomMap(e.deltaY < 0 ? 1.14 : 0.88);
+    if (activeTipEl) positionTip(activeTipEl, e.clientX, e.clientY);
   }}, {{ passive: false }});
 
   // Interactive hover tooltips
   document.querySelectorAll('[data-tip]').forEach(el => {{
     el.addEventListener('mouseenter', (e) => {{
+      if (dragging) return;
+      activeTipEl = el;
       tip.innerHTML = el.getAttribute('data-tip');
-      tip.style.display = 'block';
+      positionTip(el, e.clientX, e.clientY);
     }});
     el.addEventListener('mousemove', (e) => {{
-      const r = shell.getBoundingClientRect();
-      let left = e.clientX - r.left + 12;
-      let top = e.clientY - r.top - 12;
-      if (left + 250 > r.width) left = e.clientX - r.left - 255;
-      if (top + 95 > r.height) top = e.clientY - r.top - 95;
-      if (top < 6) top = 6;
-      if (left < 6) left = 6;
-      tip.style.left = left + 'px';
-      tip.style.top = top + 'px';
+      if (dragging) return;
+      if (!el.classList.contains('port-node')) {{
+        positionTip(el, e.clientX, e.clientY);
+      }}
     }});
     el.addEventListener('mouseleave', () => {{
-      tip.style.display = 'none';
+      hideTip();
     }});
   }});
 }})();
