@@ -537,12 +537,13 @@ CUSTOM_CSS = """
         color: #FFFFFF !important;
     }
 
-    /* Uniform neutral white cards (no colored top/left borders) */
+    /* Uniform pure-white cards for ALL bordered containers (Streamlit 1.5x + legacy, no colored top/left borders) */
+    .block-container div[data-testid="stLayoutWrapper"] > div[data-testid="stVerticalBlock"],
     div[data-testid="stVerticalBlockBorderWrapper"] {
-        background: var(--nusa-surface);
+        background-color: var(--nusa-surface) !important;
         border: 1px solid var(--nusa-border) !important;
         border-radius: var(--rad-md) !important;
-        box-shadow: 0 1px 2px rgba(15, 44, 64, 0.03);
+        box-shadow: 0 1px 2px rgba(15, 44, 64, 0.03) !important;
     }
 
     /* Tabs */
@@ -1006,6 +1007,104 @@ CUSTOM_CSS = """
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+    }
+
+    /* Visual-First Overview Hero Primitives */
+    .nusa-hero-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--sp-3);
+        margin-bottom: var(--sp-3);
+    }
+    .nusa-hero-comp {
+        background: #F6FAFB;
+        border: 1px solid #EAF2F5;
+        border-radius: var(--rad-sm);
+        padding: var(--sp-3);
+        margin-bottom: var(--sp-3);
+    }
+    .nusa-hero-comp-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        margin-bottom: var(--sp-2);
+    }
+    .nusa-hero-bars {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-2);
+    }
+    .nusa-hero-bar-row {
+        display: grid;
+        grid-template-columns: 74px 1fr 78px;
+        align-items: center;
+        gap: var(--sp-2);
+        font-size: var(--fs-sm);
+    }
+    .nusa-hero-bar-track {
+        position: relative;
+        height: 10px;
+        background: #E6F0F3;
+        border-radius: var(--rad-pill);
+        overflow: visible;
+    }
+    .nusa-hero-bar-fill {
+        height: 10px;
+        border-radius: var(--rad-pill);
+    }
+    .nusa-hero-bar-tgt {
+        position: absolute;
+        top: -3px;
+        bottom: -3px;
+        width: 2px;
+        background: var(--nusa-night);
+        border-radius: 2px;
+        z-index: 2;
+    }
+    .nusa-hero-gauges {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--sp-2);
+        margin-bottom: var(--sp-3);
+    }
+    .nusa-hero-gauge {
+        background: #F6FAFB;
+        border: 1px solid #EAF2F5;
+        border-radius: var(--rad-sm);
+        padding: var(--sp-2) var(--sp-1);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: var(--sp-1);
+    }
+    .nusa-hero-gauge-lbl {
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        font-weight: 500;
+        line-height: 1rem;
+        white-space: nowrap;
+    }
+    .nusa-hero-routes {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: var(--sp-2);
+        margin-bottom: var(--sp-3);
+    }
+    .nusa-hero-route-chip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--sp-2);
+        background: #F6FAFB;
+        border: 1px solid #EAF2F5;
+        border-radius: var(--rad-sm);
+        padding: 6px 10px;
+        font-size: var(--fs-sm);
     }
 </style>
 """
