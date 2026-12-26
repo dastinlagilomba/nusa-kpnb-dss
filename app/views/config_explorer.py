@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+
 import streamlit as st
 
 from app.components.charts import build_topn_tradeoff_scatter
@@ -699,12 +701,36 @@ def render_config_explorer() -> None:
                             render_card_header("Perbandingan berdampingan", exception_html=cmp_legend),
                             unsafe_allow_html=True,
                         )
+                        cmp_options = [r.config_id for r in ranked_records]
+                        cmp_opt_set = set(cmp_options)
+                        cmp_rank_lookup = {cid: i + 1 for i, cid in enumerate(cmp_options)}
+                        cmp_sig = hashlib.sha1("|".join(cmp_options).encode("utf-8")).hexdigest()[:8]
+                        cmp_widget_key = f"ms_explorer_compare_ids_{cmp_sig}"
+
+                        prev_cmp_key = st.session_state.get("_explorer_compare_widget_key")
+                        if prev_cmp_key and prev_cmp_key != cmp_widget_key:
+                            prev_cmp_ids = st.session_state.pop(prev_cmp_key, None) or []
+                            preserved = [cid for cid in prev_cmp_ids if cid in cmp_opt_set]
+                            default_cmp_ids = (
+                                preserved[:4]
+                                if len(preserved) >= 2
+                                else cmp_options[: min(3, len(cmp_options))]
+                            )
+                        else:
+                            default_cmp_ids = cmp_options[: min(3, len(cmp_options))]
+
+                        def _format_cmp_option(cid: str) -> str:
+                            rk = cmp_rank_lookup.get(cid)
+                            return f"#{rk} {cid}" if rk is not None else cid
+
                         cmp_ids = st.multiselect(
                             "Pilih 2 sampai 4 rencana",
-                            options=[r.config_id for r in ranked_records],
-                            default=[r.config_id for r in ranked_records[: min(3, len(ranked_records))]],
-                            key="ms_explorer_compare_ids",
+                            options=cmp_options,
+                            default=default_cmp_ids,
+                            format_func=_format_cmp_option,
+                            key=cmp_widget_key,
                         )
+                        st.session_state["_explorer_compare_widget_key"] = cmp_widget_key
                         if len(cmp_ids) < 2:
                             st.markdown(
                                 '<div style="font-size:var(--fs-sm);color:#4E6778;margin:4px 0;">Pilih minimal 2 rencana untuk membandingkan secara berdampingan.</div>',
