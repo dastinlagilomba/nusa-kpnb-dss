@@ -225,81 +225,114 @@ def render_overview() -> None:
     with hero_l:
         with st.container(border=True):
             kpi_ex = "" if kpi_ok else render_exception_badge(f"{n_pass}/8 KPI", level="error")
-            kpi_meta = f"{n_pass}/8 KPI" if kpi_ok else ""
             delta_col = "#047857" if cost_delta_pct <= 0 else "#B91C1C"
 
-            st.markdown(
-                f"""
-                {render_card_header("Rencana #1", meta=kpi_meta, exception_html=kpi_ex)}
-                <div>
-                    <span class="nusa-hero-num">{fmt_id_num(ev.cost_per_teu_idr_m, 2)}</span>
-                    <span class="nusa-hero-unit">Rp jt / TEU</span>
-                </div>
-                <div style="margin:4px 0 12px 0;font-size:var(--fs-sm);color:#4E6778;">
-                    <span style="font-weight:700;color:{delta_col};">{fmt_id_num(cost_delta_pct, 1, signed=True)}%</span>
-                    vs baseline Rp {fmt_id_num(base_ev.cost_per_teu_idr_m, 2)} jt (target ≤ {fmt_id_num(t.max_cost_per_teu_idr_m, 2)})
-                </div>
-                <div style="font-size:var(--fs-sm);font-weight:600;color:#4E6778;margin-bottom:4px;">
-                    Rute aktif ({len(active_sorted)} dari {len(ds.routes)})
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+            def _svg_donut(pct: float, main_txt: str, stroke_col: str, size: int = 54, sw: int = 5, sub_txt: str = "") -> str:
+                r = (size - sw) / 2.0
+                c = 2.0 * 3.14159265 * r
+                clamped = max(0.0, min(100.0, float(pct)))
+                dash = c * clamped / 100.0
+                cx = size / 2.0
+                if sub_txt:
+                    text_els = (
+                        f'<text x="{cx:.1f}" y="{cx - 4:.1f}" text-anchor="middle" dominant-baseline="central" '
+                        f'font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="800" fill="#0F2C40">{main_txt}</text>'
+                        f'<text x="{cx:.1f}" y="{cx + 11:.1f}" text-anchor="middle" dominant-baseline="central" '
+                        f'font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#4E6778">{sub_txt}</text>'
+                    )
+                else:
+                    text_els = (
+                        f'<text x="{cx:.1f}" y="{cx:.1f}" text-anchor="middle" dominant-baseline="central" '
+                        f'font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0F2C40">{main_txt}</text>'
+                    )
+                return (
+                    f'<svg width="{size}" height="{size}" viewBox="0 0 {size} {size}" style="display:block;flex-shrink:0;">'
+                    f'<circle cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="#E2EEF2" stroke-width="{sw}"/>'
+                    f'<circle cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="{stroke_col}" stroke-width="{sw}" '
+                    f'stroke-linecap="round" stroke-dasharray="{dash:.1f} {c:.1f}" transform="rotate(-90 {cx:.1f} {cx:.1f})"/>'
+                    f'{text_els}</svg>'
+                )
 
-            route_list_html = []
+            # Visual metrics for Hero Snapshot
+            kpi_ring_col = "#2FB8B7" if kpi_ok else "#B91C1C"
+            kpi_ring_svg = _svg_donut(100.0 * n_pass / 8.0, f"{n_pass}/8", kpi_ring_col, size=64, sw=6, sub_txt="KPI")
+
+            bar_scale = max(base_ev.cost_per_teu_idr_m, ev.cost_per_teu_idr_m, t.max_cost_per_teu_idr_m, 1.0) * 1.06
+            base_w = min(100.0, 100.0 * base_ev.cost_per_teu_idr_m / bar_scale)
+            plan_w = min(100.0, 100.0 * ev.cost_per_teu_idr_m / bar_scale)
+            tgt_w = min(98.0, 100.0 * t.max_cost_per_teu_idr_m / bar_scale)
+
+            co2_delta_pct = (
+                100.0 * (ev.annual_co2_ton - base_ev.annual_co2_ton) / base_ev.annual_co2_ton
+                if base_ev.annual_co2_ton > 0
+                else 0.0
+            )
+            co2_ring_pct = min(100.0, abs(co2_delta_pct)) if co2_delta_pct < 0 else 100.0
+            co2_ring_col = "#22738C" if co2_delta_pct <= 0 else "#B91C1C"
+            co2_center = f"{fmt_id_num(co2_delta_pct, 0, signed=True)}%"
+
+            total_avail_ships = sum(fb.owned_available + fb.max_charter for fb in ev.fleet.by_type.values()) or 1
+            fleet_parts = [f"{ev.fleet.by_type[vt].required}{vt}" for vt in ("L", "M", "S") if ev.fleet.by_type[vt].required > 0]
+            fleet_short = " · ".join(fleet_parts) if fleet_parts else "0"
+
+            fulf_ring_svg = _svg_donut(ev.total_demand_fulfillment_pct, f"{fmt_id_num(ev.total_demand_fulfillment_pct, 1)}%", "#2FB8B7", size=54, sw=5)
+            co2_ring_svg = _svg_donut(co2_ring_pct, co2_center, co2_ring_col, size=54, sw=5)
+            fleet_ring_svg = _svg_donut(100.0 * total_ships / total_avail_ships, f"{total_ships}", "#0F2C40", size=54, sw=5)
+
+            route_chips = []
             for m in active_sorted:
                 rcol = ROUTE_DOT_COLORS.get(m.route_code, "#22738C")
-                seq = " - ".join(ds.routes[m.route_code].outbound_sequence)
                 spd_s = fmt_id_num(m.speed_kn, 1).replace(",0", "")
-                route_list_html.append(
-                    f'<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;'
-                    f'border-bottom:1px solid #F1F6F8;font-size:var(--fs-sm);">'
-                    f'<div><span style="display:inline-block;width:7px;height:7px;background:{rcol};border-radius:50%;vertical-align:middle;margin-right:7px;"></span>'
-                    f'<b style="color:#0F2C40;">{m.route_code}</b> '
-                    f'<span style="color:#4E6778;margin-left:4px;">{seq}</span></div>'
-                    f'<span style="font-weight:600;color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{m.vessel_type}, {spd_s} kn</span>'
+                route_chips.append(
+                    f'<div class="nusa-hero-route-chip">'
+                    f'<span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#0F2C40;">'
+                    f'<span style="width:8px;height:8px;border-radius:50%;background:{rcol};display:inline-block;"></span>{m.route_code}</span>'
+                    f'<span style="color:#4E6778;font-variant-numeric:tabular-nums;white-space:nowrap;">{m.vessel_type} · {spd_s} kn</span>'
                     f'</div>'
                 )
-            st.markdown("".join(route_list_html), unsafe_allow_html=True)
 
-            # 2x2 Compact Operational Grid
-            st.markdown(
-                f"""
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;">
-                    <div style="background:#F6FAFB;border-radius:8px;padding:8px 10px;">
-                        <div style="font-size:var(--fs-sm);color:#4E6778;">Armada aktif</div>
-                        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;">{total_ships} kapal</div>
-                    </div>
-                    <div style="background:#F6FAFB;border-radius:8px;padding:8px 10px;">
-                        <div style="font-size:var(--fs-sm);color:#4E6778;">Transit maks</div>
-                        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;">{fmt_id_num(max_transit, 1)} hari</div>
-                    </div>
-                    <div style="background:#F6FAFB;border-radius:8px;padding:8px 10px;">
-                        <div style="font-size:var(--fs-sm);color:#4E6778;">Slot util total</div>
-                        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;">{fmt_id_num(ev.total_slot_util_pct, 1)}%</div>
-                    </div>
-                    <div style="background:#F6FAFB;border-radius:8px;padding:8px 10px;">
-                        <div style="font-size:var(--fs-sm);color:#4E6778;">Backhaul util</div>
-                        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;">{fmt_id_num(ev.return_slot_util_pct, 1)}%</div>
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+            hero_html = (
+                f'{render_card_header("Rencana #1", exception_html=kpi_ex)}'
+                f'<div class="nusa-hero-top">'
+                f'<div>'
+                f'<div><span class="nusa-hero-num">{fmt_id_num(ev.cost_per_teu_idr_m, 2)}</span>'
+                f'<span class="nusa-hero-unit">Rp jt / TEU</span></div>'
+                f'<div style="margin-top:4px;font-size:var(--fs-sm);color:#4E6778;">'
+                f'<span style="font-weight:700;color:{delta_col};">{fmt_id_num(cost_delta_pct, 1, signed=True)}%</span> dari baseline</div>'
+                f'</div>'
+                f'{kpi_ring_svg}'
+                f'</div>'
+                f'<div class="nusa-hero-comp">'
+                f'<div class="nusa-hero-comp-head"><span>Biaya per TEU</span><span>Target ≤ {fmt_id_num(t.max_cost_per_teu_idr_m, 2)}</span></div>'
+                f'<div class="nusa-hero-bars">'
+                f'<div class="nusa-hero-bar-row">'
+                f'<span style="color:#4E6778;">Baseline</span>'
+                f'<div class="nusa-hero-bar-track">'
+                f'<div class="nusa-hero-bar-fill" style="width:{base_w:.1f}%;background:#CBD5E1;"></div>'
+                f'<div class="nusa-hero-bar-tgt" style="left:{tgt_w:.1f}%;"></div>'
+                f'</div>'
+                f'<span style="text-align:right;color:#4E6778;font-variant-numeric:tabular-nums;">Rp {fmt_id_num(base_ev.cost_per_teu_idr_m, 2)}</span>'
+                f'</div>'
+                f'<div class="nusa-hero-bar-row">'
+                f'<span style="font-weight:700;color:#0F2C40;">Rencana #1</span>'
+                f'<div class="nusa-hero-bar-track">'
+                f'<div class="nusa-hero-bar-fill" style="width:{plan_w:.1f}%;background:linear-gradient(90deg,#0F2C40 0%,#2FB8B7 100%);"></div>'
+                f'<div class="nusa-hero-bar-tgt" style="left:{tgt_w:.1f}%;"></div>'
+                f'</div>'
+                f'<span style="text-align:right;font-weight:700;color:#0F2C40;font-variant-numeric:tabular-nums;">Rp {fmt_id_num(ev.cost_per_teu_idr_m, 2)}</span>'
+                f'</div>'
+                f'</div></div>'
+                f'<div class="nusa-hero-gauges">'
+                f'<div class="nusa-hero-gauge">{fulf_ring_svg}<span class="nusa-hero-gauge-lbl">Pemenuhan</span></div>'
+                f'<div class="nusa-hero-gauge">{co2_ring_svg}<span class="nusa-hero-gauge-lbl">Emisi CO₂</span></div>'
+                f'<div class="nusa-hero-gauge">{fleet_ring_svg}<span class="nusa-hero-gauge-lbl">Kapal ({fleet_short})</span></div>'
+                f'</div>'
+                f'<div style="display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-sm);color:#4E6778;margin-bottom:6px;">'
+                f'<span style="font-weight:600;color:#0F2C40;">Rute aktif</span><span>{len(active_sorted)} dari {len(ds.routes)}</span></div>'
+                f'<div class="nusa-hero-routes">{"".join(route_chips)}</div>'
             )
+            st.markdown(hero_html, unsafe_allow_html=True)
 
-            if summary.found_count >= 2:
-                alt_html = ['<div style="font-size:var(--fs-sm);font-weight:600;color:#4E6778;margin-bottom:4px;">Alternatif terdekat</div>']
-                for idx_a, alt_r in enumerate(summary.records[1:3], start=2):
-                    routes_short = "+".join(sorted(m.route_code for m in alt_r.evaluation.active_modes))
-                    alt_html.append(
-                        f'<div style="display:flex;justify-content:space-between;font-size:var(--fs-sm);padding:2px 0;color:#334E60;">'
-                        f'<span><b>#{idx_a}</b> {alt_r.config_id} <span style="color:#4E6778;">({routes_short})</span></span>'
-                        f'<b style="font-family:\'Plus Jakarta Sans\',sans-serif;color:#0F2C40;font-variant-numeric:tabular-nums;">{fmt_id_num(alt_r.evaluation.cost_per_teu_idr_m, 2)}</b>'
-                        f'</div>'
-                    )
-                st.markdown("".join(alt_html), unsafe_allow_html=True)
-
-            st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
             b1, b2 = st.columns([1.45, 1.0])
             if b1.button("View Full Configuration", type="primary", width="stretch", key="btn_ov_view_full"):
                 select_configuration(top_rec)
