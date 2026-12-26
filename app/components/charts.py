@@ -879,7 +879,7 @@ def build_kpi_delta_comparison_chart(evals: dict[str, NetworkEvaluation]) -> go.
 
 
 def build_cost_donut_chart(ev: NetworkEvaluation) -> go.Figure:
-    """Clean NUSA Ocean donut chart for Komposisi Biaya (Screen 01)."""
+    """NUSA Ocean donut chart for Komposisi biaya."""
     fleet_b = ev.annual_fleet_cost_idr_m / 1000.0
     fuel_b = ev.annual_fuel_cost_idr_m / 1000.0
     hand_b = (ev.annual_od_handling_cost_idr_m + ev.annual_transshipment_cost_idr_m) / 1000.0
@@ -901,11 +901,11 @@ def build_cost_donut_chart(ev: NetworkEvaluation) -> go.Figure:
         )
     )
     fig.add_annotation(
-        text=f"<b>{tot_b:.1f}</b><br><span style='font-size:10px;color:#5C7384'>Rp M/thn</span>",
+        text=f"<b>{tot_b:.1f}</b><br><span style='font-size:12px;color:#4E6778'>Rp M/thn</span>",
         x=0.5,
         y=0.5,
         showarrow=False,
-        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=17, color="#0F2C40"),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=20, color="#0F2C40"),
     )
     fig.update_layout(
         height=210,
@@ -922,7 +922,7 @@ def build_nusa_port_fulfillment_chart(
     height: int = 215,
     show_labels: bool = False,
 ) -> go.Figure:
-    """Clean 9-port fulfillment bar chart (3TP in Peacock #22738C, standard in Turquoise #2FB8B7)."""
+    """9-port fulfillment bar chart (3TP in Peacock, standard in Turquoise)."""
     ports = list(dataset.port_order)
     vals = [ev.port_performance[p].fulfillment_pct for p in ports]
     colors = ["#22738C" if dataset.ports[p].is_3tp else "#2FB8B7" for p in ports]
@@ -935,18 +935,18 @@ def build_nusa_port_fulfillment_chart(
             marker=dict(color=colors, cornerradius=5),
             text=texts,
             textposition="outside" if show_labels else None,
-            textfont=dict(size=10, color="#0F2C40"),
+            textfont=dict(size=12, color="#0F2C40"),
             hovertemplate="<b>%{x}</b><br>Pemenuhan: %{y:.1f}%<extra></extra>",
         )
     )
     fig.add_hline(y=100.0 * dataset.kpi_targets.min_3tp_port_fulfillment, line_dash="dot", line_color="#0F2C40", line_width=1.2)
-    fig.add_hline(y=100.0 * dataset.kpi_targets.min_other_port_fulfillment, line_dash="dot", line_color="#5C7384", line_width=1.0)
+    fig.add_hline(y=100.0 * dataset.kpi_targets.min_other_port_fulfillment, line_dash="dot", line_color="#4E6778", line_width=1.0)
     fig.update_layout(
         height=height,
         margin=dict(l=14, r=10, t=22 if show_labels else 10, b=24),
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
-        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=11, color="#0F2C40"),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12, color="#0F2C40"),
         yaxis=dict(range=[75 if show_labels else 0, 108], showgrid=True, gridcolor="#EEF5F7", ticksuffix="%"),
         xaxis=dict(showgrid=False),
         showlegend=False,
@@ -955,20 +955,20 @@ def build_nusa_port_fulfillment_chart(
 
 
 def build_topn_tradeoff_scatter(records: list, height: int = 286) -> go.Figure:
-    """Trade-off Top-N scatter (Cost/TEU vs CO2) colored by route family matching Screen 02."""
+    """Trade-off Top-N scatter (Cost/TEU vs CO2) colored by route family."""
     family_colors = {
-        "Hybrid (R2·R4·R7·R8)": "#0F2C40",
-        "Mainline-Feeder (R1·R2·R3·R4)": "#2FB8B7",
-        "Kombinasi Lainnya": "#D97706",
+        "Hybrid (R2, R4, R7, R8)": "#0F2C40",
+        "Mainline-Feeder (R1-R4)": "#2FB8B7",
+        "Kombinasi lain": "#D97706",
     }
 
     def _classify_family(rec) -> str:
         rcodes = tuple(sorted(m.route_code for m in rec.evaluation.active_modes))
         if rcodes == ("R2", "R4", "R7", "R8"):
-            return "Hybrid (R2·R4·R7·R8)"
+            return "Hybrid (R2, R4, R7, R8)"
         if rcodes == ("R1", "R2", "R3", "R4"):
-            return "Mainline-Feeder (R1·R2·R3·R4)"
-        return "Kombinasi Lainnya"
+            return "Mainline-Feeder (R1-R4)"
+        return "Kombinasi lain"
 
     all_x = [r.evaluation.cost_per_teu_idr_m for r in records]
     all_y = [r.evaluation.annual_co2_ton / 1000.0 for r in records]
@@ -981,7 +981,6 @@ def build_topn_tradeoff_scatter(records: list, height: int = 286) -> go.Figure:
 
     fig = go.Figure()
 
-    # Subtle outer halo ring around #1 winner for instant visual focus
     if records:
         r1 = records[0].evaluation
         fig.add_trace(
@@ -1007,40 +1006,40 @@ def build_topn_tradeoff_scatter(records: list, height: int = 286) -> go.Figure:
                 name=fam,
                 text=[f"<b>#{rank}</b>" if rank == 1 else (f"#{rank}" if rank <= 3 else "") for rank, _ in pts],
                 textposition="top center",
-                textfont=dict(size=10.5, color="#0F2C40"),
+                textfont=dict(size=12, color="#0F2C40"),
                 marker=dict(
                     size=[13 if rank == 1 else (10 if rank <= 3 else 8.5) for rank, _ in pts],
                     color=col,
                     line=dict(color="#FFFFFF", width=1.5),
                 ),
-                hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]}<br>Cost/TEU: <b>Rp %{x:.3f} jt</b><br>Emisi CO₂: <b>%{y:.2f} rb t/thn</b><extra></extra>",
-                customdata=[[f"#{rank} · {r.config_id}", r.route_summary] for rank, r in pts],
+                hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]}<br>Cost/TEU: <b>Rp %{x:.3f} jt</b><br>CO₂: <b>%{y:.2f} rb t/thn</b><extra></extra>",
+                customdata=[[f"#{rank} ({r.config_id})", r.route_summary] for rank, r in pts],
             )
         )
 
     fig.update_layout(
         height=height,
-        margin=dict(l=46, r=14, t=34, b=42),
+        margin=dict(l=48, r=14, t=34, b=42),
         plot_bgcolor="#FAFDFE",
         paper_bgcolor="#FFFFFF",
-        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=10.5, color="#0F2C40"),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12, color="#0F2C40"),
         xaxis=dict(
-            title=dict(text="Cost/TEU (Rp jt)", font=dict(size=10.5, color="#5C7384"), standoff=8),
+            title=dict(text="Cost/TEU (Rp jt)", font=dict(size=12, color="#4E6778"), standoff=8),
             range=x_range,
             nticks=5,
             showgrid=True,
             gridcolor="#EAF2F5",
             zeroline=False,
-            tickfont=dict(size=10, color="#4F6B7B"),
+            tickfont=dict(size=12, color="#4E6778"),
         ),
         yaxis=dict(
-            title=dict(text="CO₂ (rb t/thn)", font=dict(size=10.5, color="#5C7384"), standoff=6),
+            title=dict(text="CO₂ (rb t/thn)", font=dict(size=12, color="#4E6778"), standoff=6),
             range=y_range,
             nticks=5,
             showgrid=True,
             gridcolor="#EAF2F5",
             zeroline=False,
-            tickfont=dict(size=10, color="#4F6B7B"),
+            tickfont=dict(size=12, color="#4E6778"),
         ),
         legend=dict(
             orientation="h",
@@ -1048,7 +1047,7 @@ def build_topn_tradeoff_scatter(records: list, height: int = 286) -> go.Figure:
             y=1.02,
             xanchor="left",
             x=0.0,
-            font=dict(size=9.8, color="#244559"),
+            font=dict(size=12, color="#244559"),
             bgcolor="rgba(255,255,255,0)",
             itemsizing="constant",
         ),
@@ -1057,31 +1056,30 @@ def build_topn_tradeoff_scatter(records: list, height: int = 286) -> go.Figure:
 
 
 def build_nusa_leg_grouped_chart(ev: NetworkEvaluation) -> go.Figure:
-    """Grouped Outbound (Peacock) vs Return (Seafoam) leg utilization chart matching Screen 05."""
-    # Pair outbound and return legs by route & corridor segment
+    """Grouped Outbound vs Return leg utilization chart."""
     out_legs = [lu for lu in ev.leg_utilizations if lu.direction == "out"]
     ret_map = {(lu.route_code, lu.to_port, lu.from_port): lu for lu in ev.leg_utilizations if lu.direction == "ret"}
 
     x_labels, out_vals, ret_vals = [], [], []
     for lu in out_legs:
-        x_labels.append(f"{lu.route_code}<br>{lu.from_port}–{lu.to_port}")
+        x_labels.append(f"{lu.route_code}<br>{lu.from_port}-{lu.to_port}")
         out_vals.append(lu.nominal_util_pct)
         rlu = ret_map.get((lu.route_code, lu.from_port, lu.to_port))
         ret_vals.append(rlu.nominal_util_pct if rlu else 0.0)
 
     fig = go.Figure()
-    fig.add_trace(go.Bar(name="Pergi (barat → timur)", x=x_labels, y=out_vals, marker=dict(color="#22738C", cornerradius=4)))
-    fig.add_trace(go.Bar(name="Balik (timur → barat)", x=x_labels, y=ret_vals, marker=dict(color="#83E7DE", cornerradius=4)))
-    fig.add_hline(y=95.0, line_dash="dot", line_color="#D97706", annotation_text="Batas isi 95%", annotation_position="top right")
+    fig.add_trace(go.Bar(name="Pergi (barat ke timur)", x=x_labels, y=out_vals, marker=dict(color="#22738C", cornerradius=4)))
+    fig.add_trace(go.Bar(name="Balik (timur ke barat)", x=x_labels, y=ret_vals, marker=dict(color="#83E7DE", cornerradius=4)))
+    fig.add_hline(y=95.0, line_dash="dot", line_color="#D97706", annotation_text="Batas 95%", annotation_position="top right")
     fig.update_layout(
         barmode="group",
         height=275,
-        margin=dict(l=30, r=12, t=24, b=46),
+        margin=dict(l=30, r=12, t=28, b=48),
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
-        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=10.5, color="#0F2C40"),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12, color="#0F2C40"),
         yaxis=dict(range=[0, 108], ticksuffix="%", gridcolor="#EEF5F7"),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10)),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=12)),
     )
     return fig
 
@@ -1092,7 +1090,7 @@ def build_whatif_cost_bar_chart(
     reopt_ev: Optional[NetworkEvaluation],
     target_cost_teu: float,
 ) -> go.Figure:
-    """Horizontal Cost per TEU comparison bar chart with red target line matching Screen 08."""
+    """Horizontal Cost per TEU comparison bar chart with target line."""
     labels = ["Sebelum", "Fixed config"]
     vals = [base_ev.cost_per_teu_idr_m, fixed_ev.cost_per_teu_idr_m]
     colors = ["#94A3B8", "#2FB8B7"]
@@ -1115,10 +1113,10 @@ def build_whatif_cost_bar_chart(
     fig.add_vline(x=target_cost_teu, line_dash="dash", line_color="#DC2626", annotation_text=f"batas {target_cost_teu:.2f}", annotation_position="top")
     fig.update_layout(
         height=165 if reopt_ev else 135,
-        margin=dict(l=12, r=65, t=22, b=16),
+        margin=dict(l=12, r=68, t=24, b=16),
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
-        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=11, color="#0F2C40"),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12, color="#0F2C40"),
         xaxis=dict(range=[0, max(max(vals), target_cost_teu) * 1.18], showgrid=True, gridcolor="#EEF5F7"),
         yaxis=dict(showgrid=False),
         showlegend=False,

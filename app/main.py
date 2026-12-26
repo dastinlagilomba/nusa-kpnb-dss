@@ -14,13 +14,12 @@ for p in (str(ROOT), str(ROOT / "src")):
 import streamlit as st
 
 st.set_page_config(
-    page_title="NUSA | KPNB Shipping Network DSS",
-    page_icon="⚓",
+    page_title="NUSA | KPNB Network DSS",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-from app.components.kpi_cards import inject_custom_css, render_nusa_footer
+from app.components.kpi_cards import inject_custom_css
 from app.state import (
     init_session_state,
     is_active_dataset_modified,
@@ -58,36 +57,34 @@ elif "nav_page" not in st.session_state or st.session_state["nav_page"] not in N
     st.session_state["nav_page"] = "Overview"
 
 
-@st.dialog("Panduan NUSA — KPNB Network DSS", width="large")
+@st.dialog("Panduan NUSA", width="large")
 def _show_help_dialog() -> None:
     st.markdown(
         """
-        **NUSA** (*Nusantara Shipping Network Analytics*) adalah sistem pendukung keputusan jaringan pelayaran
-        untuk **Konsorsium Pelayaran Nusantara Bahari (KPNB)** berdasarkan studi kasus resmi **LNC 2027**.
+        NUSA membantu perencanaan rute, armada, kecepatan kapal, dan alokasi muatan untuk Konsorsium Pelayaran Nusantara Bahari (KPNB) berdasarkan studi kasus LNC 2027.
 
-        #### Alur Penggunaan (5 Halaman)
-        1. **Overview (`Ringkasan Jaringan`)** — Langsung menampilkan rencana rekomendasi terbaik #1, perbandingan terhadap baseline saat ini (`R1 + R7`), peta rute 9 pelabuhan, komposisi biaya, armada, dan skor 8 KPI.
-        2. **Configuration Explorer** — Membandingkan hingga Top-20 rencana alternatif terbaik berdasarkan tujuan bisnis pilihan (biaya, kontribusi, utilisasi, atau emisi), dilengkapi *Manual Simulator* opsional.
-        3. **Solution Detail** — Bedah lengkap rencana terpilih dalam 4 tab: *Overview & Map* (dengan Route Inspector), *Routes & Fleet*, *Financials & Cargo* (termasuk transshipment hub `TSM/BNR/KRT`), dan *KPI Scorecard (8 Target)*.
-        4. **Sensitivity Analysis** — Menguji ketahanan rencana terpilih lewat *What-If Lab* (*Fixed Configuration* vs *Re-optimization*) serta *4 Key Casebook Stress Tests* (Demand 85/100/115%, BBM break-even, muatan balik +50%, batas transit 14,5 → 11 hari).
-        5. **Input Data** — Mengubah seluruh data permintaan OD, pelabuhan, armada, spesifikasi kapal, biaya, lingkungan, batasan operasional, maupun target KPI; semua kalkulasi dan optimasi otomatis mengikuti data aktif.
+        ### Halaman di dashboard
 
-        #### Catatan Model & Transparansi
-        - Seluruh rumus biaya, bahan bakar, emisi CO₂, utilisasi slot, dan 8 KPI mengikuti **Lampiran 2 LNC 2027** secara eksak.
-        - Optimasi menggunakan **HiGHS MILP** dan metode **Dinkelbach** untuk objektif rasio (Cost/TEU, Margin, Utilisasi, Intensitas Emisi).
-        - Posisi pelabuhan pada peta diturunkan langsung dari matriks jarak laut **Tabel D.2** (*peta ilustratif*).
+        1. Overview menampilkan rencana rekomendasi #1 dibandingkan operasi baseline (R1 dan R7), lengkap dengan peta 9 pelabuhan, komposisi biaya, armada, dan ringkasan 8 KPI.
+        2. Configuration Explorer membandingkan hingga 20 konfigurasi terbaik sesuai tujuan bisnis yang dipilih, serta menyediakan Manual Simulator untuk mencoba kombinasi sendiri.
+        3. Solution Detail membedah rencana terpilih dalam 4 tab: peta dan inspeksi rute, jadwal dan armada, struktur biaya dan muatan, serta evaluasi 8 target KPI.
+        4. Sensitivity Analysis menguji ketahanan rencana lewat What-If Lab (Fixed Configuration vs Re-optimization) dan 4 uji tekanan utama: perubahan demand, harga BBM, muatan arah balik, serta batas waktu transit.
+        5. Input Data mengatur matriks permintaan OD, pelabuhan, armada, spesifikasi kapal, tarif, parameter lingkungan, batasan operasi, dan target KPI. Setiap perubahan langsung dipakai ulang oleh mesin perhitungan.
+
+        ### Catatan perhitungan
+
+        Seluruh rumus biaya, konsumsi bahan bakar, emisi CO₂, utilisasi slot, dan 8 KPI mengikuti Lampiran 2 LNC 2027. Optimasi dijalankan dengan solver HiGHS MILP dan metode Dinkelbach untuk target berbentuk rasio. Posisi pelabuhan di peta diturunkan langsung dari matriks jarak laut Tabel D.2.
         """
     )
 
 
 with st.sidebar:
-    # NUSA Brand Block with Turquoise Anchor Icon
     st.markdown(
         """
-        <div style="display:flex;align-items:center;gap:0.65rem;padding:0.2rem 0 0.85rem 0;border-bottom:1px solid rgba(220,241,243,0.14);margin-bottom:0.75rem;">
-            <div style="width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#2FB8B7 0%,#22738C 100%);
-                        display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 3px 10px rgba(0,0,0,0.22);">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <div style="display:flex;align-items:center;gap:12px;padding:4px 0 14px 0;border-bottom:1px solid rgba(220,241,243,0.14);margin-bottom:12px;">
+            <div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#2FB8B7 0%,#22738C 100%);
+                        display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="5" r="2.5"></circle>
                     <line x1="12" y1="7.5" x2="12" y2="21"></line>
                     <path d="M5 13H2a10 10 0 0 0 20 0h-3"></path>
@@ -95,10 +92,10 @@ with st.sidebar:
                 </svg>
             </div>
             <div>
-                <div style="font-family:Plus Jakarta Sans,sans-serif;font-size:1.22rem;font-weight:700;color:#FFFFFF;letter-spacing:0.04em;line-height:1.05;">
+                <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:20px;font-weight:700;color:#FFFFFF;letter-spacing:0.03em;line-height:1.1;">
                     NUSA
                 </div>
-                <div style="font-size:0.71rem;color:#83E7DE;letter-spacing:0.01em;">
+                <div style="font-size:12px;color:#83E7DE;line-height:1.2;">
                     KPNB Network DSS
                 </div>
             </div>
@@ -114,9 +111,8 @@ with st.sidebar:
         label_visibility="collapsed",
     )
 
-    st.markdown("<div style='height: 1.2rem'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height: 16px'></div>", unsafe_allow_html=True)
 
-    # Subtle dark status card
     ds_name = st.session_state.active_dataset_name
     ds_label = f"{ds_name} (Custom)" if is_active_dataset_modified() else "Casebook LNC 2027"
     sel_rec = st.session_state.get("selected_config_record")
@@ -124,8 +120,8 @@ with st.sidebar:
 
     st.markdown(
         f"""
-        <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(220,241,243,0.12);border-radius:10px;padding:0.65rem 0.75rem;font-size:0.76rem;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:0.25rem;">
+        <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(220,241,243,0.12);border-radius:10px;padding:10px 12px;font-size:12px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
                 <span style="color:#8CAAB8;">Dataset</span>
                 <span style="color:#FFFFFF;font-weight:600;">{ds_label}</span>
             </div>
@@ -138,17 +134,16 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    st.markdown("<div style='height: 0.65rem'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height: 12px'></div>", unsafe_allow_html=True)
     if st.button("Bantuan & Panduan", width="stretch", key="btn_sidebar_help"):
         _show_help_dialog()
 
     if st.button(
         "Reset to Casebook Baseline",
         width="stretch",
-        help="Kembalikan seluruh input dan hasil simulasi ke data resmi Casebook LNC 2027.",
+        help="Kembalikan semua input dan hasil simulasi ke data Casebook LNC 2027.",
     ):
         reset_to_original_case()
         st.rerun()
 
 NAV_SECTIONS[page]()
-render_nusa_footer()

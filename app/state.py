@@ -743,21 +743,15 @@ def render_active_dataset_status_banner(show_stale_check: bool = True) -> None:
     if modified:
         n_changes = len(diff_datasets(ref_ds, ds))
         st.info(
-            f"Using custom dataset **{ds_name}** ({n_changes} change(s) from LNC 2027 default · "
-            f"Weekly Demand: {sum(ds.demand_base.values()):,} TEU · Fuel Price: Rp {ds.params.fuel_price_idr_m_per_ton:.2f} M/ton)."
+            f"Menggunakan dataset kustom **{ds_name}** ({n_changes} perubahan dari Casebook LNC 2027, "
+            f"demand {sum(ds.demand_base.values()):,} TEU/mgg, BBM Rp {ds.params.fuel_price_idr_m_per_ton:.2f} jt/t)."
         )
 
     if show_stale_check:
         exp_sum = st.session_state.get("explorer_search_summary")
         if exp_sum is not None and exp_sum.dataset_hash != ds_hash:
-            st.warning(
-                "Your input data has changed since the last plan search. "
-                "Re-run **Generate Configurations** to update results for your current inputs."
-            )
+            st.warning("Data input berubah sejak pencarian terakhir. Jalankan Generate Configurations untuk memperbarui hasil.")
         elif st.session_state.opt_report is not None:
             prov = getattr(st.session_state.opt_report, "provenance", None)
             if prov is not None and prov.dataset_hash != ds_hash:
-                st.warning(
-                    "Your input data has changed since the last optimization. "
-                    "Re-run **Generate Configurations** to update results for your current inputs."
-                )
+                st.warning("Data input berubah sejak optimasi terakhir. Jalankan Generate Configurations untuk memperbarui hasil.")

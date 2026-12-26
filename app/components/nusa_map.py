@@ -260,14 +260,19 @@ def build_nusa_cartographic_map_html(
     ts_set = set(dataset.transshipment_ports)
     is_mini = mode == "mini"
 
+    _ZOOM_PLUS_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>'
+    _ZOOM_MINUS_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>'
+    _ZOOM_RESET_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>'
+    _TRI_3TP_SVG = '<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,10 1,10" fill="#D97706"/></svg>'
+
     # 1. Build Inactive Candidate Route Paths
     inactive_paths_svg: list[str] = []
     for rcode, rspec in sorted(dataset.routes.items()):
         if rcode in active_by_code:
             continue
         curve = _SVG_ROUTE_CURVE.get(rcode, 0.0)
-        seq_str = " → ".join(rspec.outbound_sequence)
-        tip = html.escape(f"<b>{rcode} — {rspec.name}</b><br>Status: Kandidat tidak aktif<br>Urutan: {seq_str}")
+        seq_str = " - ".join(rspec.outbound_sequence)
+        tip = html.escape(f"<b>{rcode}: {rspec.name}</b><br>Status: Kandidat tidak aktif<br>Urutan: {seq_str}")
         for u, w in rspec.outbound_legs:
             x0, y0 = svg_coords[u]
             x1, y1 = svg_coords[w]
@@ -304,7 +309,7 @@ def build_nusa_cartographic_map_html(
             mini_legend_chips.append(
                 f'<span class="mini-chip">'
                 f'<span style="display:inline-block;width:14px;{line_style}"></span>'
-                f'<b>{rcode}</b> <span style="color:#5C7384;">{m.vessel_type}·{speed_txt}kn</span>'
+                f'<b>{rcode}</b> <span style="color:#4E6778;">{m.vessel_type} {speed_txt} kn</span>'
                 f'</span>'
             )
 
@@ -321,10 +326,10 @@ def build_nusa_cartographic_map_html(
 
             d_str, pmx, pmy, ang = _quad_bezier_path(x0, y0, x1, y1, curve)
             tip = html.escape(
-                f"<b>{rcode}: {u} ↔ {w}</b> ({dist_nm} nm)<br>"
-                f"Kapal <b>Kelas {m.vessel_type}</b> ({cap_teu} TEU) · {speed_txt} kn · {m.frequency_per_week}×/mgg<br>"
-                f"Pergi ({u}→{w}): <b>{out_ld:.0f} TEU/mgg</b> ({out_ut:.0f}%)<br>"
-                f"Balik ({w}→{u}): <b>{ret_ld:.0f} TEU/mgg</b> ({ret_ut:.0f}%)"
+                f"<b>{rcode}: {u} - {w}</b> ({dist_nm} nm)<br>"
+                f"Kapal <b>Kelas {m.vessel_type}</b> ({cap_teu} TEU), {speed_txt} kn, {m.frequency_per_week}x/mgg<br>"
+                f"Pergi ({u} ke {w}): <b>{out_ld:.0f} TEU/mgg</b> ({out_ut:.0f}%)<br>"
+                f"Balik ({w} ke {u}): <b>{ret_ld:.0f} TEU/mgg</b> ({ret_ut:.0f}%)"
             )
 
             # White coastal halo underneath for crisp separation over islands & crossing lanes
@@ -348,9 +353,9 @@ def build_nusa_cartographic_map_html(
             if mode == "solution_detail" and highlight_route == rcode:
                 arrow_ang = ang + 180.0 if direction_filter in ("Inbound (Westbound)", "Return (Westbound)") else ang
                 if direction_filter == "Outbound (Eastbound)":
-                    lbl = f"{out_ld:.0f} TEU →"
+                    lbl = f"{out_ld:.0f} TEU"
                 elif direction_filter in ("Inbound (Westbound)", "Return (Westbound)"):
-                    lbl = f"← {ret_ld:.0f} TEU"
+                    lbl = f"{ret_ld:.0f} TEU"
                 else:
                     lbl = f"{out_ld:.0f} / {ret_ld:.0f}"
                 leg_badges_svg.append(
@@ -386,15 +391,15 @@ def build_nusa_cartographic_map_html(
         )
         shipped_tot = pp.served_in_teu_wk + pp.served_out_teu_wk
         demand_tot = pp.demand_in_teu_wk + pp.demand_out_teu_wk
-        p_badge = " · Hub Transshipment" if is_hub else (" · Prioritas 3TP" if is_3tp else "")
+        p_badge = ", Hub Transshipment" if is_hub else (", Prioritas 3TP" if is_3tp else "")
         tip = html.escape(
-            f"<b>{pcode} — {port.name}</b>{p_badge}<br>"
-            f"Singgah: <b>{pp.calls_per_week}×/mgg</b> (min {pp.min_calls_per_week})<br>"
+            f"<b>{pcode}: {port.name}</b>{p_badge}<br>"
+            f"Singgah: <b>{pp.calls_per_week}x/mgg</b> (min {pp.min_calls_per_week})<br>"
             f"Pemenuhan: <b>{pp.fulfillment_pct:.1f}%</b> ({shipped_tot:.0f}/{demand_tot:.0f} TEU)"
             f"{ts_line}"
         )
 
-        # Optional subtle Hub Capacity halo ring (toggleable in Layer Peta)
+        # Optional subtle Hub Capacity halo ring (toggleable in Layer peta)
         if is_hub and not is_mini:
             halo_col = "#D97706" if ts_pct >= 92.0 else "#2FB8B7"
             halo_r = 13.5 + min(7.0, ts_pct * 0.065)
@@ -404,7 +409,7 @@ def build_nusa_cartographic_map_html(
                 f'stroke-opacity="0.52" stroke-width="1.2" stroke-dasharray="3 2.5" pointer-events="none"/>'
             )
 
-        # Crisp Minimalist Port Pin (matches reference image.png!)
+        # Crisp Minimalist Port Pin
         if is_mini:
             if is_hub:
                 ports_svg.append(
@@ -481,7 +486,7 @@ def build_nusa_cartographic_map_html(
             vol = ev.transship_by_port.get(tp, 0.0)
             lim = dataset.ports[tp].transshipment_yard_limit or 1.0
             pct = min(100.0, 100.0 * vol / lim)
-            bar_col = "#EAB308" if pct >= 95.0 else "#2FB8B7"
+            bar_col = "#D97706" if pct >= 95.0 else "#2FB8B7"
             if pct >= 95.0:
                 ts_full_labels.append(f"{tp} penuh")
             ts_rows.append(
@@ -493,16 +498,17 @@ def build_nusa_cartographic_map_html(
                 f'  <div class="ts-track"><div class="ts-fill" style="width:{pct:.1f}%;background:{bar_col};"></div></div>'
                 f'</div>'
             )
+        # Exception-only badge: show warning ONLY when a hub hits >= 95%
         full_badge = (
             f'<span class="ts-warn">{", ".join(ts_full_labels)}</span>'
             if ts_full_labels
-            else '<span class="ts-ok">Aman</span>'
+            else ""
         )
 
         overlays_html = f"""
-        <!-- Top-Right Layer Peta Card (live JS toggles) -->
+        <!-- Top-Right Layer Peta Card -->
         <div class="ov-card ov-layers">
-          <div class="ov-title">LAYER PETA</div>
+          <div class="ov-title">Layer peta</div>
           <label class="ly-row">
             <span class="ly-lbl">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><path d="M4 18c4-10 12-10 16-2"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="16" r="2"/></svg>
@@ -522,7 +528,7 @@ def build_nusa_cartographic_map_html(
           <label class="ly-row">
             <span class="ly-lbl">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
-              Port prioritas 3TP
+              Prioritas 3TP
             </span>
             <input type="checkbox" id="tg-3tp" checked onchange="toggleLayer('layer-3tp', this.checked)">
             <span class="sw"></span>
@@ -530,7 +536,7 @@ def build_nusa_cartographic_map_html(
           <label class="ly-row">
             <span class="ly-lbl">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-              Rute kandidat ({n_total_routes})
+              Kandidat ({n_total_routes})
             </span>
             <input type="checkbox" id="tg-cand" {cand_checked} onchange="toggleLayer('route-cand', this.checked)">
             <span class="sw"></span>
@@ -539,22 +545,22 @@ def build_nusa_cartographic_map_html(
 
         <!-- Top-Right Zoom Controls -->
         <div class="ov-zoom">
-          <button type="button" onclick="zoomMap(1.22)" title="Perbesar">+</button>
-          <button type="button" onclick="zoomMap(0.82)" title="Perkecil">−</button>
-          <button type="button" onclick="resetZoom()" title="Reset tampilan">⤢</button>
+          <button type="button" onclick="zoomMap(1.22)" title="Perbesar">{_ZOOM_PLUS_SVG}</button>
+          <button type="button" onclick="zoomMap(0.82)" title="Perkecil">{_ZOOM_MINUS_SVG}</button>
+          <button type="button" onclick="resetZoom()" title="Reset tampilan">{_ZOOM_RESET_SVG}</button>
         </div>
 
         <!-- Bottom-Left Legend Pill -->
         <div class="ov-card ov-legend">
-          <span class="lg-item"><span class="lg-hub"></span> Hub transshipment</span>
-          <span class="lg-item"><span class="lg-port"></span> Port cabang</span>
-          <span class="lg-item"><span class="lg-3tp">▲</span> Prioritas 3TP</span>
+          <span class="lg-item"><span class="lg-hub"></span> Hub</span>
+          <span class="lg-item"><span class="lg-port"></span> Pelabuhan cabang</span>
+          <span class="lg-item">{_TRI_3TP_SVG} Prioritas 3TP</span>
         </div>
 
         <!-- Bottom-Right Transshipment Card -->
         <div class="ov-card ov-ts" id="card-ts">
           <div class="ov-ts-head">
-            <span class="ov-title" style="margin:0;">TRANSSHIPMENT PER MINGGU</span>
+            <span class="ov-title" style="margin:0;">Transshipment mingguan</span>
             {full_badge}
           </div>
           {''.join(ts_rows)}
@@ -574,14 +580,14 @@ def build_nusa_cartographic_map_html(
             )
         overlays_html = f"""
         <div class="ov-zoom" style="right:12px;">
-          <button type="button" onclick="zoomMap(1.22)" title="Perbesar">+</button>
-          <button type="button" onclick="zoomMap(0.82)" title="Perkecil">−</button>
-          <button type="button" onclick="resetZoom()" title="Reset tampilan">⤢</button>
+          <button type="button" onclick="zoomMap(1.22)" title="Perbesar">{_ZOOM_PLUS_SVG}</button>
+          <button type="button" onclick="zoomMap(0.82)" title="Perkecil">{_ZOOM_MINUS_SVG}</button>
+          <button type="button" onclick="resetZoom()" title="Reset tampilan">{_ZOOM_RESET_SVG}</button>
         </div>
         <div class="ov-card ov-legend" style="gap:12px;">
           {''.join(route_pills)}
-          <span style="color:#7C95A3;font-size:10.5px;border-left:1px solid #DCE7EC;padding-left:10px;">
-            Posisi dari jarak Tabel D.2 (RMSE {rmse_nm:.1f} nm) · peta ilustratif
+          <span style="color:#4E6778;font-size:12px;border-left:1px solid #DCE7EC;padding-left:10px;font-weight:400;">
+            Skala jarak Tabel D.2 (RMSE {rmse_nm:.1f} nm)
           </span>
         </div>
         <div class="ov-scale">
@@ -590,11 +596,11 @@ def build_nusa_cartographic_map_html(
         </div>
         """
     elif is_mini:
-        overlays_html = """
+        overlays_html = f"""
         <div class="ov-zoom ov-zoom-mini">
-          <button type="button" onclick="zoomMap(1.24)" title="Perbesar">+</button>
-          <button type="button" onclick="zoomMap(0.81)" title="Perkecil">−</button>
-          <button type="button" onclick="resetZoom()" title="Reset tampilan">⤢</button>
+          <button type="button" onclick="zoomMap(1.24)" title="Perbesar">{_ZOOM_PLUS_SVG}</button>
+          <button type="button" onclick="zoomMap(0.81)" title="Perkecil">{_ZOOM_MINUS_SVG}</button>
+          <button type="button" onclick="resetZoom()" title="Reset tampilan">{_ZOOM_RESET_SVG}</button>
         </div>
         """
 
@@ -648,34 +654,33 @@ def build_nusa_cartographic_map_html(
   /* Floating Glassmorphic Cards */
   .ov-card {{
     position: absolute;
-    background: rgba(255, 255, 255, 0.94);
+    background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border: 1px solid rgba(212, 229, 236, 0.95);
     border-radius: 12px;
-    box-shadow: 0 6px 20px rgba(15, 44, 64, 0.08);
+    box-shadow: 0 4px 16px rgba(15, 44, 64, 0.07);
     z-index: 5;
   }}
   .ov-title {{
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.07em;
-    color: #5C7384;
+    font-size: 12px;
+    font-weight: 700;
+    color: #0F2C40;
     margin-bottom: 6px;
   }}
   .ov-layers {{
     top: 10px;
-    right: 50px;
-    width: 176px;
+    right: 48px;
+    width: 196px;
     padding: 8px 10px;
   }}
   .ly-row {{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 3.5px 0;
+    padding: 3px 0;
     cursor: pointer;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 500;
     color: #1A3A4F;
   }}
@@ -716,7 +721,7 @@ def build_nusa_cartographic_map_html(
     background: rgba(255, 255, 255, 0.95);
     border: 1px solid #D4E5EC;
     border-radius: 10px;
-    box-shadow: 0 4px 14px rgba(15, 44, 64, 0.08);
+    box-shadow: 0 4px 12px rgba(15, 44, 64, 0.07);
     overflow: hidden;
     z-index: 6;
   }}
@@ -725,16 +730,13 @@ def build_nusa_cartographic_map_html(
     border: none;
     background: transparent;
     color: #0F2C40;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 15px;
-    font-weight: 600;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     border-bottom: 1px solid #EDF4F6;
   }}
-  .ov-zoom button:last-child {{ border-bottom: none; font-size: 12.5px; }}
+  .ov-zoom button:last-child {{ border-bottom: none; }}
   .ov-zoom button:hover {{ background: #EDF6F8; }}
 
   /* Bottom-Left Legend Pill */
@@ -745,8 +747,8 @@ def build_nusa_cartographic_map_html(
     border-radius: 999px;
     display: inline-flex;
     align-items: center;
-    gap: 11px;
-    font-size: 10.5px;
+    gap: 12px;
+    font-size: 12px;
     font-weight: 600;
     color: #244559;
   }}
@@ -764,34 +766,42 @@ def build_nusa_cartographic_map_html(
     width: 8.5px; height: 8.5px; border-radius: 50%;
     border: 2px solid #22738C; background: #FFFFFF; display: inline-block;
   }}
-  .lg-3tp {{ color: #D97706; font-size: 9.5px; line-height: 1; }}
 
   /* Bottom-Right Transshipment Card */
   .ov-ts {{
     bottom: 10px;
     right: 10px;
-    width: 224px;
-    padding: 9px 11px;
+    width: 248px;
+    padding: 10px 12px;
   }}
   .ov-ts-head {{
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
     margin-bottom: 8px;
   }}
-  .ts-warn {{ font-size: 10px; font-weight: 700; color: #D97706; white-space: nowrap; margin-left: 6px; }}
-  .ts-ok {{ font-size: 10px; font-weight: 700; color: #059669; white-space: nowrap; margin-left: 6px; }}
+  .ts-warn {{
+    font-size: 12px;
+    font-weight: 600;
+    color: #B45309;
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    border-radius: 999px;
+    padding: 1px 7px;
+    white-space: nowrap;
+  }}
   .ts-row {{ margin-bottom: 7px; }}
   .ts-row:last-child {{ margin-bottom: 0; }}
   .ts-head {{
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    font-size: 10.8px;
+    font-size: 12px;
     margin-bottom: 3px;
   }}
-  .ts-sub {{ color: #4E6778; font-weight: 400; font-family: 'Inter', sans-serif; font-size: 10px; }}
-  .ts-val {{ font-weight: 700; color: #0F2C40; font-variant-numeric: tabular-nums; font-size: 10.5px; }}
+  .ts-sub {{ color: #4E6778; font-weight: 400; font-family: 'Inter', sans-serif; font-size: 12px; }}
+  .ts-val {{ font-weight: 700; color: #0F2C40; font-variant-numeric: tabular-nums; font-size: 12px; white-space: nowrap; }}
   .ts-track {{
     height: 5px;
     border-radius: 999px;
@@ -806,7 +816,7 @@ def build_nusa_cartographic_map_html(
     bottom: 16px;
     right: 16px;
     z-index: 5;
-    width: 82px;
+    width: 84px;
   }}
   .scale-bar {{
     height: 4px;
@@ -816,7 +826,7 @@ def build_nusa_cartographic_map_html(
   }}
   .scale-lbl {{
     display: flex; justify-content: space-between;
-    font-size: 9px; color: #5C7384; margin-top: 2px; font-weight: 600;
+    font-size: 12px; color: #4E6778; margin-top: 2px; font-weight: 600;
   }}
 
   /* Floating Hover Tooltip */
@@ -825,21 +835,20 @@ def build_nusa_cartographic_map_html(
     display: none;
     pointer-events: none;
     z-index: 20;
-    max-width: 245px;
-    background: rgba(15, 44, 64, 0.95);
+    max-width: 260px;
+    background: rgba(15, 44, 64, 0.96);
     color: #FFFFFF;
     padding: 8px 11px;
     border-radius: 9px;
     font-family: 'Inter', sans-serif;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.45;
-    box-shadow: 0 8px 22px rgba(15, 44, 64, 0.25);
+    box-shadow: 0 8px 22px rgba(15, 44, 64, 0.24);
   }}
   #map-tip b {{ color: #83E7DE; font-family: 'Plus Jakarta Sans', sans-serif; }}
 
   .ov-zoom-mini {{ top: 8px; right: 8px; border-radius: 8px; }}
-  .ov-zoom-mini button {{ width: 24px; height: 22px; font-size: 13px; }}
-  .ov-zoom-mini button:last-child {{ font-size: 11px; }}
+  .ov-zoom-mini button {{ width: 26px; height: 24px; }}
 
   /* Mini-Map Inline Legend Strip */
   .mini-legend {{
@@ -848,7 +857,7 @@ def build_nusa_cartographic_map_html(
     align-items: center;
     gap: 4px 6px;
     padding: 6px 2px 0 2px;
-    font-size: 10px;
+    font-size: 12px;
     color: #0F2C40;
   }}
   .mini-chip {{
@@ -858,7 +867,7 @@ def build_nusa_cartographic_map_html(
     background: #F4FAFB;
     border: 1px solid #DFECF0;
     border-radius: 999px;
-    padding: 2px 7px;
+    padding: 2px 8px;
     white-space: nowrap;
   }}
 </style>

@@ -1,4 +1,4 @@
-"""NUSA Design System — Ocean Palette (#0F2C40 -> #DCF1F3), Plus Jakarta Sans + Inter Typography & Custom UI Components."""
+"""NUSA Design System: Ocean Palette, 4-Size Type Scale, and Reusable UI Components."""
 
 from __future__ import annotations
 
@@ -8,17 +8,14 @@ import pandas as pd
 import streamlit as st
 
 from app.components.formatting import (
-    fmt_co2,
     fmt_ei,
     fmt_id_num,
     fmt_pct,
-    fmt_rp_b,
-    fmt_rp_m,
     fmt_rp_per_teu,
 )
 from kpnb.kpi_calculator import NetworkEvaluation
 
-# NUSA Official Ocean Palette (from user palette attachment)
+# NUSA Ocean Palette
 NIGHT_TEAL = "#0F2C40"
 PEACOCK = "#22738C"
 TURQUOISE = "#2FB8B7"
@@ -27,16 +24,17 @@ ICE = "#DCF1F3"
 CANVAS_BG = "#F6FAFB"
 BORDER_COLOR = "#DCE7EC"
 TEXT_PRIMARY = "#0F2C40"
-TEXT_MUTED = "#5C7384"
+TEXT_MUTED = "#4E6778"
 
 CUSTOM_CSS = """
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
     /* =====================================================================
-       NUSA UNIFIED DESIGN TOKENS
-       Single 8px macro / 4px micro spacing scale (Apple HIG + M3 + Fluent 2
-       + IBM Carbon + Atlassian + Ant Design — zero conflicting scales)
+       NUSA DESIGN TOKENS
+       - Single 8px macro / 4px micro spacing scale
+       - Strictly 4 font sizes: 12px, 14px, 20px, 28px
+       - Uniform neutral hairlines (no colored top/left card borders)
        ===================================================================== */
     :root {
         --sp-1: 4px;
@@ -46,6 +44,11 @@ CUSTOM_CSS = """
         --sp-5: 20px;
         --sp-6: 24px;
         --sp-8: 32px;
+
+        --fs-sm: 0.75rem;   /* 12px: metadata, units, captions, table headers */
+        --fs-md: 0.875rem;  /* 14px: body, controls, tabs, nav, card titles */
+        --fs-lg: 1.25rem;   /* 20px: page titles, KPI values, section headings */
+        --fs-xl: 1.75rem;   /* 28px: hero primary metric only */
 
         --rad-sm: 8px;
         --rad-md: 12px;
@@ -61,54 +64,89 @@ CUSTOM_CSS = """
         --nusa-surface: #FFFFFF;
         --nusa-border: #DCE7EC;
 
-        /* WCAG 2.1 AA verified text ramp on #FFFFFF (>= 4.5:1) */
-        --text-primary: #0F2C40;     /* 14.5:1 AAA */
-        --text-secondary: #334E60;   /*  8.3:1 AAA */
-        --text-muted: #4E6778;       /*  5.9:1 AA+ */
+        --text-primary: #0F2C40;
+        --text-secondary: #334E60;
+        --text-muted: #4E6778;
+        --status-pos: #047857;
+        --status-warn: #B45309;
+        --status-err: #B91C1C;
     }
 
-    /* Global NUSA Typography — Plus Jakarta Sans primary, Inter secondary */
+    /* Custom Scrollbars (thin, subtle, unobtrusive) */
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: #C5D7DF transparent;
+    }
+    ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: #C5D7DF;
+        border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: #9AB6C4;
+    }
+    section[data-testid="stSidebar"] * {
+        scrollbar-color: rgba(220, 241, 243, 0.24) transparent;
+    }
+    section[data-testid="stSidebar"] ::-webkit-scrollbar-thumb {
+        background: rgba(220, 241, 243, 0.24);
+    }
+
+    /* Typography */
     html, body, [class*="css"], .stApp {
         font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
         color: var(--text-primary);
+        font-size: var(--fs-md);
     }
-    p, li, td, th, .nusa-subtitle, .nusa-kpi-sub, .kpi-meta, .dss-context-sub, .nusa-footer {
+    p, li, td, th, .nusa-subtitle, .nusa-kpi-sub, .kpi-meta, .dss-context-sub {
         font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     }
     .stApp {
         background-color: var(--nusa-canvas);
     }
     .block-container {
-        padding-top: var(--sp-5);
+        padding-top: 3.75rem !important;
         padding-bottom: var(--sp-8);
         padding-left: var(--sp-6);
         padding-right: var(--sp-6);
         max-width: 1440px;
     }
 
-    /* IBM Carbon Productive heading scale snapped to 4px line-height rhythm */
     h1, h2, h3, h4, h5,
     .nusa-title, .nusa-kpi-num, .nusa-hero-num,
     div[data-testid="stMetricValue"] {
         font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
         font-variant-numeric: tabular-nums;
     }
-    .stMarkdown h2 {
-        font-size: 1.25rem !important;   /* 20px */
-        line-height: 1.75rem !important; /* 28px */
+    .stMarkdown h2,
+    [data-testid="stHeadingWithActionElements"] h2,
+    [data-testid="stHeadingWithActionElements"] h3 {
+        font-size: var(--fs-lg) !important;
+        line-height: 1.75rem !important;
         font-weight: 700 !important;
         color: var(--text-primary) !important;
         margin: var(--sp-2) 0 var(--sp-2) 0 !important;
     }
-    .stMarkdown h3 {
-        font-size: 1rem !important;      /* 16px */
-        line-height: 1.5rem !important;  /* 24px */
+    .stMarkdown h3, .stMarkdown h4, .stMarkdown h5,
+    [data-testid="stHeadingWithActionElements"] h4 {
+        font-size: var(--fs-md) !important;
+        line-height: 1.25rem !important;
         font-weight: 700 !important;
         color: var(--text-primary) !important;
         margin: var(--sp-3) 0 var(--sp-2) 0 !important;
     }
+    .stCaption, [data-testid="stCaptionContainer"] p {
+        font-size: var(--fs-sm) !important;
+        color: var(--text-muted) !important;
+    }
 
-    /* Apple HIG Keyboard Accessibility — crisp focus rings & consistent hit height */
+    /* Keyboard focus & stable control height */
     button:focus-visible,
     input:focus-visible,
     select:focus-visible,
@@ -123,11 +161,11 @@ CUSTOM_CSS = """
         min-height: var(--ctrl-h) !important;
         padding: var(--sp-2) var(--sp-3) !important;
         border-radius: var(--rad-sm) !important;
-        font-size: 0.84rem !important;
+        font-size: var(--fs-md) !important;
         line-height: 1.25rem !important;
     }
 
-    /* Material Design 3 Window Size Class Responsive Adaptation */
+    /* Responsive breakpoints */
     @media (max-width: 1199px) {
         .block-container {
             padding-left: var(--sp-4);
@@ -147,7 +185,7 @@ CUSTOM_CSS = """
         }
     }
 
-    /* Dark Night Teal Sidebar (#0F2C40) — roomier 256px for zero clipping */
+    /* Dark Night Teal Sidebar */
     section[data-testid="stSidebar"] {
         background-color: var(--nusa-night) !important;
         border-right: 1px solid #1B3E57;
@@ -166,10 +204,7 @@ CUSTOM_CSS = """
         color: #CBE0E8;
     }
 
-    /* =====================================================================
-       NUSA SIDEBAR NAVIGATION (Supports BOTH Streamlit 1.51+ React Aria
-       AND legacy BaseWeb st.radio — uniform 100% width + single-line labels!)
-       ===================================================================== */
+    /* Sidebar Navigation (React Aria 1.51+ & BaseWeb compatible) */
     section[data-testid="stSidebar"] div[data-testid="stRadio"],
     section[data-testid="stSidebar"] div[data-testid="stRadio"] > div,
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"],
@@ -178,123 +213,107 @@ CUSTOM_CSS = """
         display: flex !important;
         flex-direction: column !important;
         align-items: stretch !important;
-        gap: 0.28rem;
+        gap: var(--sp-1);
     }
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div {
         width: 100% !important;
     }
-
-    /* Hide native white radio circles in BOTH React Aria (1.51+) & BaseWeb (<=1.50) without touching labels */
     section[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-of-type,
     section[data-testid="stSidebar"] label[data-baseweb="radio"] > div:first-of-type {
         display: none !important;
     }
-
-    /* Nav item tile styling — uniform 100% width across all 5 items */
     section[data-testid="stSidebar"] [data-testid="stRadioOption"],
     section[data-testid="stSidebar"] label[data-baseweb="radio"] {
         display: flex !important;
         align-items: center !important;
-        gap: 0.56rem !important;
+        gap: var(--sp-2) !important;
         width: 100% !important;
         min-width: 100% !important;
         box-sizing: border-box !important;
         background: transparent;
         border: 1px solid transparent;
-        border-radius: 10px;
-        padding: 0.54rem 0.72rem !important;
+        border-radius: var(--rad-sm);
+        padding: var(--sp-2) var(--sp-3) !important;
         margin: 0 !important;
         cursor: pointer;
-        transition: all 0.16s ease;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"] > div,
     section[data-testid="stSidebar"] label[data-baseweb="radio"] > div:last-of-type {
         width: 100% !important;
         display: flex !important;
         align-items: center !important;
-        gap: 0.56rem !important;
+        gap: var(--sp-2) !important;
         min-width: 0;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover,
     section[data-testid="stSidebar"] label[data-baseweb="radio"]:hover {
-        background: rgba(47, 184, 183, 0.13) !important;
-        border-color: rgba(131, 231, 222, 0.22) !important;
+        background: rgba(47, 184, 183, 0.12) !important;
+        border-color: rgba(131, 231, 222, 0.20) !important;
     }
-
-    /* Active selected NUSA nav tile */
     section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"],
     section[data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked),
     section[data-testid="stSidebar"] label[data-baseweb="radio"]:has(input:checked) {
-        background: linear-gradient(90deg, #1B4F66 0%, #163F54 100%) !important;
-        border: 1px solid #2FB8B7 !important;
-        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+        background: #17465D !important;
+        border: 1px solid rgba(47, 184, 183, 0.65) !important;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] p,
     section[data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) p,
     section[data-testid="stSidebar"] label[data-baseweb="radio"]:has(input:checked) p {
         color: #FFFFFF !important;
-        font-weight: 650 !important;
+        font-weight: 600 !important;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"] p,
     section[data-testid="stSidebar"] label[data-baseweb="radio"] p {
-        font-size: 0.83rem !important;
+        font-size: var(--fs-md) !important;
         font-weight: 500 !important;
         color: #AFC8D4 !important;
         margin: 0 !important;
         white-space: nowrap !important;
-        line-height: 1.25 !important;
+        line-height: 1.25rem !important;
     }
-
-    /* Crisp NUSA SVG icons before each of the 5 nav items */
     section[data-testid="stSidebar"] [data-testid="stRadioOption"] > div::before,
     section[data-testid="stSidebar"] label[data-baseweb="radio"]::before {
         content: "";
         display: inline-block;
-        width: 17px;
-        height: 17px;
+        width: 16px;
+        height: 16px;
         flex-shrink: 0;
         background-repeat: no-repeat;
         background-position: center;
         background-size: 16px 16px;
         opacity: 0.82;
-        margin-right: 0.14rem;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] > div::before,
     section[data-testid="stSidebar"] label[data-baseweb="radio"]:has(input:checked)::before {
         opacity: 1.0;
     }
-
-    /* 1. Overview — 4-square grid icon */
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"] > div::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(1)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2383E7DE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E");
     }
-    /* 2. Configuration Explorer — network/nodes icon */
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(2) [data-testid="stRadioOption"] > div::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(2)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2383E7DE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='5' r='3'/%3E%3Ccircle cx='6' cy='12' r='3'/%3E%3Ccircle cx='18' cy='19' r='3'/%3E%3Cline x1='8.59' y1='13.51' x2='15.42' y2='17.49'/%3E%3Cline x1='15.41' y1='6.51' x2='8.59' y2='10.49'/%3E%3C/svg%3E");
     }
-    /* 3. Solution Detail — document/inspect icon */
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(3) [data-testid="stRadioOption"] > div::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(3)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2383E7DE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpolyline points='14 2 14 8 20 8'/%3E%3Cline x1='16' y1='13' x2='8' y2='13'/%3E%3Cline x1='16' y1='17' x2='8' y2='17'/%3E%3C/svg%3E");
     }
-    /* 4. Sensitivity Analysis — sliders icon */
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(4) [data-testid="stRadioOption"] > div::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(4)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2383E7DE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='4' y1='21' x2='4' y2='14'/%3E%3Cline x1='4' y1='10' x2='4' y2='3'/%3E%3Cline x1='12' y1='21' x2='12' y2='12'/%3E%3Cline x1='12' y1='8' x2='12' y2='3'/%3E%3Cline x1='20' y1='21' x2='20' y2='16'/%3E%3Cline x1='20' y1='12' x2='20' y2='3'/%3E%3Cline x1='1' y1='14' x2='7' y2='14'/%3E%3Cline x1='9' y1='8' x2='15' y2='8'/%3E%3Cline x1='17' y1='16' x2='23' y2='16'/%3E%3C/svg%3E");
     }
-    /* 5. Input Data — database icon + crisp full-width visual separator above it */
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(5),
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(5) {
-        margin-top: 0.72rem !important;
+        margin-top: var(--sp-3) !important;
         position: relative;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(5)::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(5)::after {
         content: "";
         position: absolute;
-        top: -0.42rem;
+        top: -6px;
         left: 0;
         right: 0;
         height: 1px;
@@ -306,208 +325,195 @@ CUSTOM_CSS = """
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2383E7DE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='5' rx='9' ry='3'/%3E%3Cpath d='M21 12c0 1.66-4 3-9 3s-9-1.34-9-3'/%3E%3Cpath d='M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5'/%3E%3C/svg%3E");
     }
 
-    /* Main-Canvas Primary & Secondary Buttons — Night Teal (#0F2C40) */
+    /* Buttons */
     .stButton button[kind="primary"],
     .stDownloadButton button[kind="primary"] {
-        background-color: #0F2C40 !important;
+        background-color: var(--nusa-night) !important;
         color: #FFFFFF !important;
-        border: 1px solid #0F2C40 !important;
-        border-radius: 9px !important;
+        border: 1px solid var(--nusa-night) !important;
         font-weight: 600 !important;
     }
     .stButton button[kind="primary"]:hover,
     .stDownloadButton button[kind="primary"]:hover {
-        background-color: #22738C !important;
-        border-color: #22738C !important;
+        background-color: var(--nusa-peacock) !important;
+        border-color: var(--nusa-peacock) !important;
     }
     .stButton button[kind="secondary"],
     .stDownloadButton button[kind="secondary"] {
-        background-color: #FFFFFF !important;
-        color: #0F2C40 !important;
+        background-color: var(--nusa-surface) !important;
+        color: var(--text-primary) !important;
         border: 1px solid #CEDEE5 !important;
-        border-radius: 9px !important;
         font-weight: 500 !important;
     }
     .stButton button[kind="secondary"]:hover,
     .stDownloadButton button[kind="secondary"]:hover {
-        border-color: #22738C !important;
+        border-color: var(--nusa-peacock) !important;
         background-color: #F1F9FA !important;
     }
 
-    /* Sidebar Buttons (Bantuan & Reset — higher specificity & descendant selector for tooltip-wrapped buttons!) */
     section[data-testid="stSidebar"] .stButton button,
     section[data-testid="stSidebar"] .stButton button[kind="secondary"] {
-        background: rgba(255, 255, 255, 0.07) !important;
+        background: rgba(255, 255, 255, 0.06) !important;
         color: #DCF1F3 !important;
-        border: 1px solid rgba(220, 241, 243, 0.20) !important;
-        border-radius: 9px !important;
-        font-size: 0.80rem !important;
+        border: 1px solid rgba(220, 241, 243, 0.18) !important;
+        font-size: var(--fs-sm) !important;
         font-weight: 500 !important;
         white-space: nowrap !important;
     }
     section[data-testid="stSidebar"] .stButton button p,
     section[data-testid="stSidebar"] .stButton button[kind="secondary"] p {
         color: #DCF1F3 !important;
+        font-size: var(--fs-sm) !important;
     }
     section[data-testid="stSidebar"] .stButton button:hover,
     section[data-testid="stSidebar"] .stButton button[kind="secondary"]:hover {
-        background: rgba(47, 184, 183, 0.22) !important;
-        border-color: #2FB8B7 !important;
+        background: rgba(47, 184, 183, 0.20) !important;
+        border-color: var(--nusa-turquoise) !important;
         color: #FFFFFF !important;
     }
     section[data-testid="stSidebar"] .stButton button:hover p {
         color: #FFFFFF !important;
     }
 
-    /* Clean White Bordered Cards */
+    /* Uniform neutral white cards (no colored top/left borders) */
     div[data-testid="stVerticalBlockBorderWrapper"] {
-        background: #FFFFFF;
-        border: 1px solid #DCE7EC !important;
-        border-radius: 14px !important;
-        box-shadow: 0 1px 3px rgba(15, 44, 64, 0.04);
+        background: var(--nusa-surface);
+        border: 1px solid var(--nusa-border) !important;
+        border-radius: var(--rad-md) !important;
+        box-shadow: 0 1px 2px rgba(15, 44, 64, 0.03);
     }
 
-    /* Tabs styled like NUSA numbered pill tabs */
+    /* Tabs */
     div[data-baseweb="tab-list"] {
-        gap: 0.35rem;
-        border-bottom: 1px solid #DCE7EC;
-        padding-bottom: 0.1rem;
+        gap: var(--sp-1);
+        border-bottom: 1px solid var(--nusa-border);
+        padding-bottom: 2px;
     }
     button[data-baseweb="tab"] {
         font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
-        font-size: 0.90rem !important;
+        font-size: var(--fs-md) !important;
         font-weight: 500 !important;
-        color: #5C7384 !important;
-        padding: 0.45rem 0.9rem !important;
-        border-radius: 8px 8px 0 0 !important;
+        color: var(--text-muted) !important;
+        padding: var(--sp-2) var(--sp-3) !important;
+        border-radius: var(--rad-sm) var(--rad-sm) 0 0 !important;
     }
     button[data-baseweb="tab"][aria-selected="true"] {
-        color: #0F2C40 !important;
+        color: var(--text-primary) !important;
         font-weight: 700 !important;
-        border-bottom: 2.5px solid #2FB8B7 !important;
+        border-bottom: 2px solid var(--nusa-turquoise) !important;
     }
 
-    /* Native Metric Cards */
+    /* Native Metrics aligned to 4-size scale */
     div[data-testid="stMetric"] {
-        background: #FFFFFF;
-        border: 1px solid #DCE7EC;
-        border-radius: 12px;
-        padding: 0.7rem 0.9rem;
-        box-shadow: 0 1px 2px rgba(15, 44, 64, 0.03);
+        background: var(--nusa-surface);
+        border: 1px solid var(--nusa-border);
+        border-radius: var(--rad-md);
+        padding: var(--sp-3) var(--sp-4);
     }
     div[data-testid="stMetricLabel"] {
-        font-size: 0.76rem !important;
-        color: #5C7384 !important;
+        font-size: var(--fs-sm) !important;
+        color: var(--text-muted) !important;
         font-weight: 600 !important;
     }
     div[data-testid="stMetricValue"] {
-        font-size: 1.38rem !important;
-        color: #0F2C40 !important;
+        font-size: var(--fs-lg) !important;
+        color: var(--text-primary) !important;
         font-weight: 700 !important;
     }
 
-    /* Top Header Breadcrumb & Page Title */
-    .nusa-header-wrap {
-        padding-bottom: 0.65rem;
-        margin-bottom: 0.75rem;
-        border-bottom: 1px solid #DCE7EC;
-    }
-    .nusa-breadcrumb {
-        font-size: 0.74rem;
-        color: #4E6778;
-        font-weight: 500;
-        letter-spacing: 0.01em;
-    }
-    .nusa-breadcrumb b { color: #22738C; }
+    /* Page Header */
     .nusa-title {
-        font-size: 1.62rem;
+        font-size: var(--fs-lg);
         font-weight: 700;
-        color: #0F2C40;
+        color: var(--text-primary);
         letter-spacing: -0.015em;
-        line-height: 1.18;
-        margin: 0.1rem 0 0 0;
+        line-height: 1.75rem;
+        margin: 0;
     }
     .nusa-subtitle {
-        font-size: 0.86rem;
-        color: #5C7384;
-        margin: 0.18rem 0 0 0;
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        line-height: 1.15rem;
+        margin: 2px 0 0 0;
     }
-    .nusa-dataset-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        background: #FFFFFF;
-        border: 1px solid #DCE7EC;
-        border-radius: 999px;
-        padding: 0.34rem 0.8rem;
-        font-size: 0.78rem;
-        color: #0F2C40;
-        font-weight: 500;
+    .nusa-dataset-meta {
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
         white-space: nowrap;
+        line-height: var(--ctrl-h);
     }
-    .nusa-dataset-pill .dot-ok {
-        width: 8px; height: 8px; border-radius: 50%; background: #2FB8B7; display: inline-block;
-    }
-    .nusa-dataset-pill .dot-mod {
-        width: 8px; height: 8px; border-radius: 50%; background: #D97706; display: inline-block;
+    .nusa-dataset-meta b {
+        color: var(--text-primary);
+        font-weight: 600;
     }
 
-    /* NUSA Hero & Visual KPI Track Cards */
+    /* Reusable Card & Header Primitives */
     .nusa-card {
-        background: #FFFFFF;
-        border: 1px solid #DCE7EC;
-        border-radius: 14px;
-        padding: 0.95rem 1.05rem;
-        box-shadow: 0 1px 3px rgba(15, 44, 64, 0.04);
+        background: var(--nusa-surface);
+        border: 1px solid var(--nusa-border);
+        border-radius: var(--rad-md);
+        padding: var(--sp-4);
+        min-height: 128px;
         height: 100%;
     }
-    .nusa-card-top-pass { border-top: 3px solid #10B981; }
-    .nusa-card-top-warn { border-top: 3px solid #D97706; }
-    .nusa-card-top-fail { border-top: 3px solid #DC2626; }
-    .nusa-card-top-teal { border-top: 3px solid #2FB8B7; }
-
-    .nusa-eyebrow {
-        font-size: 0.71rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: #22738C;
+    .nusa-card-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--sp-2);
+        margin-bottom: var(--sp-2);
     }
-    .nusa-hero-num {
-        font-size: 2.35rem;
+    .nusa-card-title {
+        font-size: var(--fs-md);
         font-weight: 700;
-        color: #0F2C40;
-        line-height: 1.05;
+        color: var(--text-primary);
+        line-height: 1.25rem;
+    }
+    .nusa-card-meta {
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    /* Hero & KPI Typography */
+    .nusa-hero-num {
+        font-size: var(--fs-xl);
+        font-weight: 700;
+        color: var(--text-primary);
+        line-height: 2.1rem;
         letter-spacing: -0.02em;
     }
     .nusa-hero-unit {
-        font-size: 0.92rem;
+        font-size: var(--fs-md);
         font-weight: 500;
-        color: #5C7384;
-        margin-left: 0.25rem;
+        color: var(--text-muted);
+        margin-left: var(--sp-1);
     }
     .nusa-kpi-label {
-        font-size: 0.78rem;
+        font-size: var(--fs-sm);
         font-weight: 600;
-        color: #5C7384;
+        color: var(--text-muted);
+        line-height: 1rem;
     }
     .nusa-kpi-num {
-        font-size: 1.55rem;
+        font-size: var(--fs-lg);
         font-weight: 700;
-        color: #0F2C40;
-        line-height: 1.12;
-        margin: 0.2rem 0 0.08rem 0;
+        color: var(--text-primary);
+        line-height: 1.65rem;
+        margin: var(--sp-1) 0 2px 0;
+        font-variant-numeric: tabular-nums;
     }
     .nusa-kpi-sub {
-        font-size: 0.74rem;
-        color: #4E6778;
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        line-height: 1rem;
     }
 
     /* Visual progress track with target marker & baseline dot */
     .nusa-track-wrap {
         position: relative;
         height: 14px;
-        margin: 0.55rem 0 0.4rem 0;
+        margin: var(--sp-2) 0 var(--sp-2) 0;
         display: flex;
         align-items: center;
     }
@@ -515,13 +521,13 @@ CUSTOM_CSS = """
         width: 100%;
         height: 6px;
         background: #E6F0F3;
-        border-radius: 999px;
+        border-radius: var(--rad-pill);
         position: relative;
         overflow: visible;
     }
     .nusa-track-fill {
         height: 6px;
-        border-radius: 999px;
+        border-radius: var(--rad-pill);
         position: absolute;
         left: 0;
         top: 0;
@@ -531,7 +537,7 @@ CUSTOM_CSS = """
         top: -4px;
         width: 2px;
         height: 14px;
-        background: #0F2C40;
+        background: var(--nusa-night);
         border-radius: 2px;
     }
     .nusa-track-base {
@@ -545,170 +551,248 @@ CUSTOM_CSS = """
         transform: translateX(-50%);
     }
 
-    /* Semantic Pills */
-    .nusa-pill {
+    /* Exception-Only Badges (strictly for errors, failures, warnings, or custom overrides) */
+    .nusa-ex-badge {
         display: inline-block;
         padding: 2px 8px;
-        border-radius: 999px;
-        font-size: 0.71rem;
+        border-radius: var(--rad-pill);
+        font-size: var(--fs-sm);
         font-weight: 600;
-        letter-spacing: 0.01em;
+        line-height: 1.1rem;
+        white-space: nowrap;
     }
-    .nusa-pill-pass { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
-    .nusa-pill-fail { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
-    .nusa-pill-warn { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
-    .nusa-pill-ice  { background: #DCF1F3; color: #0F2C40; border: 1px solid #B7DFE4; }
-    .nusa-pill-dark { background: #0F2C40; color: #FFFFFF; }
-    .nusa-pill-gray { background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; }
+    .nusa-ex-err {
+        background: #FEF2F2;
+        color: var(--status-err);
+        border: 1px solid #FECACA;
+    }
+    .nusa-ex-warn {
+        background: #FFFBEB;
+        color: var(--status-warn);
+        border: 1px solid #FDE68A;
+    }
+
+    /* Reusable Key-Value List & Progress Rows */
+    .nusa-kv-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: var(--sp-2);
+        padding: 6px 0;
+        border-bottom: 1px solid #F1F6F8;
+        font-size: var(--fs-sm);
+    }
+    .nusa-kv-row:last-child { border-bottom: none; }
+    .nusa-kv-k { color: var(--text-muted); }
+    .nusa-kv-v {
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        font-weight: 700;
+        color: var(--text-primary);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+
+    .nusa-prog-row {
+        margin-bottom: var(--sp-2);
+    }
+    .nusa-prog-row:last-child { margin-bottom: 0; }
+    .nusa-prog-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-size: var(--fs-sm);
+        margin-bottom: 4px;
+    }
+    .nusa-prog-track {
+        height: 6px;
+        background: #E6F0F3;
+        border-radius: var(--rad-pill);
+        overflow: hidden;
+    }
+    .nusa-prog-fill {
+        height: 6px;
+        border-radius: var(--rad-pill);
+    }
+
+    /* Unified Single Skeleton Component */
+    @keyframes nusaShimmer {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+    }
+    .nusa-skel-wrap {
+        background: transparent;
+        border: none;
+        padding: var(--sp-2) 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: var(--sp-2);
+    }
+    .nusa-skel-bar {
+        height: 12px;
+        border-radius: 6px;
+        background: linear-gradient(90deg, #EDF4F7 25%, #E1EDF2 50%, #EDF4F7 75%);
+        background-size: 200% 100%;
+        animation: nusaShimmer 1.6s infinite linear;
+    }
+    .nusa-skel-note {
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        margin-top: var(--sp-1);
+    }
 
     /* Port sequence chips */
     .nusa-port-chip {
         display: inline-block;
-        padding: 2px 7px;
+        padding: 2px 6px;
         border-radius: 5px;
-        font-size: 0.72rem;
+        font-size: var(--fs-sm);
         font-weight: 700;
         font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
         background: #EEF5F7;
-        color: #0F2C40;
-        margin-right: 2px;
+        color: var(--text-primary);
     }
     .nusa-port-hub {
-        background: #0F2C40;
+        background: var(--nusa-night);
         color: #FFFFFF;
     }
-    .nusa-arrow { color: #94A3B8; font-size: 0.72rem; margin: 0 2px; }
+    .nusa-sep {
+        display: inline-flex;
+        vertical-align: middle;
+        margin: 0 2px;
+        color: #94A3B8;
+    }
 
-    /* Dark Night Teal Executive Takeaway Banner (Screen 01 & 09) */
+    /* Dark Night Teal Summary Banner */
     .nusa-dark-banner {
-        background: linear-gradient(135deg, #0F2C40 0%, #164059 65%, #1D556E 100%);
+        background: linear-gradient(135deg, #0F2C40 0%, #164059 70%, #1B5069 100%);
         color: #FFFFFF;
-        border-radius: 14px;
-        padding: 1.1rem 1.25rem;
-        box-shadow: 0 4px 14px rgba(15, 44, 64, 0.14);
+        border-radius: var(--rad-md);
+        padding: var(--sp-5);
     }
-    .nusa-dark-banner .eyebrow {
-        font-size: 0.78rem;
+    .nusa-dark-banner .banner-title {
+        font-size: var(--fs-md);
         font-weight: 700;
-        color: #83E7DE;
-        letter-spacing: 0.03em;
-        margin-bottom: 0.35rem;
+        color: #FFFFFF;
+        margin-bottom: var(--sp-2);
     }
     .nusa-dark-banner .body-txt {
-        font-size: 0.90rem;
-        color: #E2F1F5;
+        font-size: var(--fs-md);
+        color: #DCECF2;
         line-height: 1.5;
-        margin-bottom: 0.85rem;
+        margin-bottom: var(--sp-4);
     }
     .nusa-dark-subgrid {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        gap: 0.65rem;
+        gap: var(--sp-3);
     }
     .nusa-dark-subgrid-4 {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
-        gap: 0.65rem;
+        gap: var(--sp-3);
     }
     .nusa-dark-subtile {
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(131, 231, 222, 0.18);
-        border-radius: 10px;
-        padding: 0.65rem 0.8rem;
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(131, 231, 222, 0.16);
+        border-radius: var(--rad-sm);
+        padding: var(--sp-3);
     }
-    .nusa-dark-subtile .lbl { font-size: 0.72rem; color: #9BC4D2; font-weight: 600; }
+    .nusa-dark-subtile .lbl {
+        font-size: var(--fs-sm);
+        color: #9BC4D2;
+        font-weight: 600;
+    }
     .nusa-dark-subtile .val {
         font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-        font-size: 1.2rem; font-weight: 700; color: #FFFFFF; margin-top: 0.1rem;
+        font-size: var(--fs-lg);
+        font-weight: 700;
+        color: #FFFFFF;
+        margin-top: 2px;
+        font-variant-numeric: tabular-nums;
     }
-    .nusa-dark-subtile .sub { font-size: 0.72rem; color: #83E7DE; margin-top: 0.05rem; }
+    .nusa-dark-subtile .sub {
+        font-size: var(--fs-sm);
+        color: #83E7DE;
+        margin-top: 2px;
+    }
 
-    /* Circular 8/8 KPI Ring */
+    /* Circular KPI Ring */
     .nusa-ring-wrap {
-        display: flex; align-items: center; gap: 0.85rem;
-        background: #F4FBF9; border: 1px solid #C6EFE0; border-radius: 12px;
-        padding: 0.65rem 0.9rem; margin-bottom: 0.65rem;
+        display: flex;
+        align-items: center;
+        gap: var(--sp-3);
+        background: #F6FAFB;
+        border: 1px solid var(--nusa-border);
+        border-radius: var(--rad-md);
+        padding: var(--sp-3) var(--sp-4);
+        margin-bottom: var(--sp-3);
     }
     .nusa-ring-wrap-fail {
-        background: #FEF6F6; border-color: #FECACA;
+        background: #FEF6F6;
+        border-color: #FECACA;
     }
     .nusa-ring {
-        width: 48px; height: 48px; border-radius: 50%;
-        border: 4px solid #10B981;
-        display: flex; align-items: center; justify-content: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        border: 3px solid var(--nusa-turquoise);
+        display: flex;
+        align-items: center;
+        justify-content: center;
         font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-        font-weight: 700; font-size: 1.02rem; color: #047857;
-        flex-shrink: 0; background: #FFFFFF;
-    }
-    .nusa-ring-fail { border-color: #DC2626; color: #B91C1C; }
-
-    /* Highlight Winner Strip */
-    .dss-highlight-bar {
+        font-weight: 700;
+        font-size: var(--fs-md);
+        color: var(--text-primary);
+        flex-shrink: 0;
         background: #FFFFFF;
-        border: 1px solid #DCE7EC;
-        border-left: 4px solid #2FB8B7;
-        border-radius: 12px;
-        padding: 0.85rem 1rem;
-        margin-bottom: 0.85rem;
-        font-size: 0.89rem;
-        color: #0F2C40;
+        font-variant-numeric: tabular-nums;
     }
-    .dss-highlight-bar strong { color: #0F2C40; }
+    .nusa-ring-fail {
+        border-color: var(--status-err);
+        color: var(--status-err);
+    }
 
-    /* Legacy compatibility classes */
-    .dss-context-card {
-        background: #FFFFFF;
-        border: 1px solid #DCE7EC;
-        border-radius: 12px;
-        padding: 0.75rem 0.95rem;
+    /* Neutral card classes (compatibility with zero colored borders) */
+    .dss-highlight-bar,
+    .dss-context-card,
+    .fin-card,
+    .kpi-card {
+        background: var(--nusa-surface);
+        border: 1px solid var(--nusa-border);
+        border-radius: var(--rad-md);
+        padding: var(--sp-3) var(--sp-4);
         height: 100%;
     }
-    .dss-context-label {
-        font-size: 0.71rem; font-weight: 600; text-transform: uppercase;
-        letter-spacing: 0.04em; color: #5C7384; margin-bottom: 0.2rem;
+    .dss-context-label,
+    .fin-label,
+    .kpi-title {
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        color: var(--text-muted);
+        margin-bottom: var(--sp-1);
     }
-    .dss-context-value {
-        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-        font-size: 1.08rem; font-weight: 700; color: #0F2C40; line-height: 1.25;
-    }
-    .dss-context-sub { font-size: 0.75rem; color: #4E6778; margin-top: 0.15rem; }
-
-    .fin-card {
-        background: #FFFFFF; border: 1px solid #DCE7EC; border-radius: 12px;
-        padding: 0.8rem 0.95rem; box-shadow: 0 1px 2px rgba(15, 44, 64, 0.03); height: 100%;
-    }
-    .fin-label { font-size: 0.73rem; font-weight: 600; color: #5C7384; text-transform: uppercase; letter-spacing: 0.03em; }
-    .fin-num {
-        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-        font-size: 1.38rem; font-weight: 700; color: #0F2C40; margin: 0.18rem 0 0.1rem 0;
-    }
-    .fin-delta-pos { font-size: 0.76rem; color: #047857; font-weight: 600; }
-    .fin-delta-neg { font-size: 0.76rem; color: #B91C1C; font-weight: 600; }
-    .fin-delta-neu { font-size: 0.76rem; color: #4E6778; font-weight: 400; }
-
-    .kpi-card {
-        border-radius: 12px; padding: 0.85rem 0.95rem; border: 1px solid #DCE7EC;
-        background: #FFFFFF; box-shadow: 0 1px 2px rgba(15, 44, 64, 0.04);
-        min-height: 112px; margin-bottom: 0.6rem;
-    }
-    .kpi-card-pass { border-top: 3px solid #10B981; }
-    .kpi-card-fail { border-top: 3px solid #DC2626; }
-    .kpi-card-gray { border-top: 3px solid #CBD5E1; }
-    .kpi-title { font-size: 0.75rem; font-weight: 600; color: #5C7384; }
+    .dss-context-value,
+    .fin-num,
     .kpi-value {
         font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-        font-size: 1.45rem; font-weight: 700; color: #0F2C40; margin: 0.2rem 0 0.12rem 0;
+        font-size: var(--fs-lg);
+        font-weight: 700;
+        color: var(--text-primary);
+        line-height: 1.65rem;
+        font-variant-numeric: tabular-nums;
     }
-    .kpi-meta { font-size: 0.75rem; color: #4E6778; }
-    .badge {
-        display: inline-block; padding: 2px 8px; border-radius: 999px;
-        font-size: 0.68rem; font-weight: 600; float: right;
+    .dss-context-sub,
+    .kpi-meta {
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        margin-top: 2px;
     }
-    .badge-pass { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
-    .badge-fail { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
-    .badge-gray { background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; }
+    .fin-delta-pos { font-size: var(--fs-sm); color: var(--status-pos); font-weight: 600; }
+    .fin-delta-neg { font-size: var(--fs-sm); color: var(--status-err); font-weight: 600; }
+    .fin-delta-neu { font-size: var(--fs-sm); color: var(--text-muted); font-weight: 400; }
 
-    /* Unified Zero-Truncation Stat Strip (Solution Detail & Input Data header KPIs) */
+    /* Unified Stat Strip */
     .nusa-stat-strip {
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -720,10 +804,10 @@ CUSTOM_CSS = """
         border: 1px solid var(--nusa-border);
         border-radius: var(--rad-md);
         padding: var(--sp-3) var(--sp-4);
-        box-shadow: 0 1px 2px rgba(15, 44, 64, 0.03);
+        min-height: 88px;
     }
     .nusa-stat-lbl {
-        font-size: 0.75rem;
+        font-size: var(--fs-sm);
         line-height: 1rem;
         font-weight: 600;
         color: var(--text-muted);
@@ -731,8 +815,8 @@ CUSTOM_CSS = """
     }
     .nusa-stat-val {
         font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-        font-size: 1.25rem;
-        line-height: 1.75rem;
+        font-size: var(--fs-lg);
+        line-height: 1.65rem;
         font-weight: 700;
         color: var(--text-primary);
         font-variant-numeric: tabular-nums;
@@ -740,20 +824,13 @@ CUSTOM_CSS = """
     }
     .nusa-stat-sub {
         font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;
-        font-size: 0.75rem;
+        font-size: var(--fs-sm);
         line-height: 1rem;
         color: var(--text-muted);
         margin-top: 2px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-    }
-
-    /* Footer */
-    .nusa-footer {
-        display: flex; justify-content: space-between; align-items: center;
-        border-top: 1px solid var(--nusa-border); margin-top: var(--sp-8); padding-top: var(--sp-3);
-        font-size: 0.75rem; color: var(--text-muted);
     }
 </style>
 """
@@ -763,11 +840,74 @@ def inject_custom_css() -> None:
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
+def render_exception_badge(text: str, level: str = "error") -> str:
+    """Render a pill strictly for exceptions (errors, failed KPIs, warnings, custom overrides)."""
+    cls = "nusa-ex-warn" if level == "warn" else "nusa-ex-err"
+    return f'<span class="nusa-ex-badge {cls}">{text}</span>'
+
+
+def render_card_header(title: str, meta: str = "", exception_html: str = "") -> str:
+    """Standard sentence-case card header with optional quiet right metadata or exception pill."""
+    right = exception_html or (f'<span class="nusa-card-meta">{meta}</span>' if meta else "")
+    return (
+        f'<div class="nusa-card-head">'
+        f'<span class="nusa-card-title">{title}</span>'
+        f'{right}'
+        f'</div>'
+    )
+
+
+def render_kv_list(rows: list[tuple[str, str, str]]) -> str:
+    """Reusable key-value list. Each tuple is (label, value, optional_color_hex)."""
+    items = []
+    for k, v, col in rows:
+        c_style = f"color:{col};" if col else ""
+        items.append(
+            f'<div class="nusa-kv-row">'
+            f'<span class="nusa-kv-k">{k}</span>'
+            f'<span class="nusa-kv-v" style="{c_style}">{v}</span>'
+            f'</div>'
+        )
+    return "".join(items)
+
+
+def render_progress_row(
+    label: str,
+    value_text: str,
+    pct: float,
+    warn: bool = False,
+    sub_label: str = "",
+) -> str:
+    """Reusable horizontal progress bar row."""
+    bar_c = "#D97706" if warn else "#2FB8B7"
+    w_pct = max(2.0, min(100.0, pct))
+    sub_h = f' <span style="color:#4E6778;font-weight:400;">{sub_label}</span>' if sub_label else ""
+    return (
+        f'<div class="nusa-prog-row">'
+        f'<div class="nusa-prog-head">'
+        f'<span><b>{label}</b>{sub_h}</span>'
+        f'<span style="font-weight:700;color:#0F2C40;font-variant-numeric:tabular-nums;">{value_text}</span>'
+        f'</div>'
+        f'<div class="nusa-prog-track">'
+        f'<div class="nusa-prog-fill" style="width:{w_pct:.1f}%;background:{bar_c};"></div>'
+        f'</div>'
+        f'</div>'
+    )
+
+
+def render_nusa_skeleton(lines: int = 3, height_px: int = 128, note: str = "") -> str:
+    """Single reusable shimmer skeleton for pending or empty data panels."""
+    widths = [42, 88, 68, 76, 54]
+    bars = "".join(
+        f'<div class="nusa-skel-bar" style="width:{widths[i % len(widths)]}%;"></div>'
+        for i in range(max(1, lines))
+    )
+    note_h = f'<div class="nusa-skel-note">{note}</div>' if note else ""
+    return f'<div class="nusa-skel-wrap" style="min-height:{height_px}px;">{bars}{note_h}</div>'
+
+
 def render_nusa_stat_strip(items: list[tuple[str, str, str, str]]) -> str:
-    """
-    Render a clean horizontal zero-truncation stat card strip (Apple HIG + Carbon Productive).
-    Each item is (label, main_value, unit_or_subtext, value_color_hex_or_empty).
-    """
+    """Horizontal zero-truncation stat card strip."""
     cols_css = f"grid-template-columns: repeat({len(items)}, minmax(0, 1fr));"
     cards = []
     for lbl, val, sub, color in items:
@@ -782,61 +922,49 @@ def render_nusa_stat_strip(items: list[tuple[str, str, str, str]]) -> str:
     return f'<div class="nusa-stat-strip" style="{cols_css}">{"".join(cards)}</div>'
 
 
-def render_page_banner(title: str, subtitle: str, breadcrumb: str = "") -> None:
-    """NUSA top header with breadcrumb, title, functional quick search, and live dataset badge."""
-    from app.state import get_active_dataset_hash, get_dataset, is_active_dataset_modified
+def render_page_banner(title: str, subtitle: str = "", breadcrumb: str = "") -> None:
+    """Clean top header: page title, quick search, and exception-only dataset status."""
+    from app.state import get_dataset, is_active_dataset_modified
 
     ds = get_dataset()
     ds_name = st.session_state.get("active_dataset_name", "Casebook LNC 2027")
-    ds_hash = get_active_dataset_hash()
     modified = is_active_dataset_modified()
-    crumb = breadcrumb or title
+    key_tag = breadcrumb or title
 
-    c_left, c_search, c_badge = st.columns([2.25, 1.45, 1.2])
+    c_left, c_search, c_badge = st.columns([2.25, 1.45, 1.15])
     with c_left:
+        sub_html = f'<div class="nusa-subtitle">{subtitle}</div>' if subtitle else ""
         st.markdown(
-            f"""
-            <div style="padding-top: 2px;">
-                <div class="nusa-breadcrumb">NUSA · KPNB Network DSS / <b>{crumb}</b></div>
-                <div class="nusa-title">{title}</div>
-                <div class="nusa-subtitle">{subtitle}</div>
-            </div>
-            """,
+            f'<div style="padding-top:4px;"><div class="nusa-title">{title}</div>{sub_html}</div>',
             unsafe_allow_html=True,
         )
     with c_search:
-        st.markdown("<div style='height: 8px'></div>", unsafe_allow_html=True)
         q = st.text_input(
             "Pencarian Cepat",
-            placeholder="Cari rute, pelabuhan, atau KPI...",
+            placeholder="Cari rute, pelabuhan, atau KPI",
             label_visibility="collapsed",
-            key=f"nusa_quick_search_{crumb}",
+            key=f"nusa_quick_search_{key_tag}",
         )
     with c_badge:
-        st.markdown("<div style='height: 12px'></div>", unsafe_allow_html=True)
-        dot_cls = "dot-mod" if modified else "dot-ok"
-        ds_lbl = f"{ds_name} (Custom)" if modified else "Casebook LNC 2027"
-        st.markdown(
-            f"""
-            <div style="text-align: right;">
-                <span class="nusa-dataset-pill">
-                    <span class="{dot_cls}"></span>
-                    <span>Dataset: <b>{ds_lbl}</b> <span style="color:#4E6778;">#{ds_hash[:6]}</span></span>
-                </span>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        if modified:
+            st.markdown(
+                f'<div style="text-align:right;padding-top:8px;">{render_exception_badge(f"Custom: {ds_name}", level="warn")}</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(
+                '<div class="nusa-dataset-meta" style="text-align:right;">Dataset: <b>Casebook LNC 2027</b></div>',
+                unsafe_allow_html=True,
+            )
 
     st.markdown("<div style='border-bottom: 1px solid #DCE7EC; margin: 8px 0 16px 0;'></div>", unsafe_allow_html=True)
 
-    # Functional Quick Search Instant Lookup Panel
     if q and q.strip():
         _render_quick_search_results(ds, q.strip())
 
 
 def _render_quick_search_results(ds, query: str) -> None:
-    """Instant functional lookup for routes, ports, vessels, and KPIs."""
+    """Instant lookup for routes, ports, and KPIs."""
     from app.state import get_active_selected_record, navigate_to
 
     ql = query.lower()
@@ -847,65 +975,64 @@ def _render_quick_search_results(ds, query: str) -> None:
     for rcode, rspec in ds.routes.items():
         if ql in rcode.lower() or ql in rspec.name.lower() or any(ql in p.lower() for p in rspec.outbound_sequence):
             m = next((x for x in ev.active_modes if x.route_code == rcode), None)
+            seq_txt = " - ".join(rspec.outbound_sequence)
             if m:
                 hits.append(
-                    f"**Rute {rcode}** (`{' → '.join(rspec.outbound_sequence)}`): Aktif di {rec.config_id} · "
-                    f"Kapal {m.vessel_type} @ {m.speed_kn:g} kn ({m.frequency_per_week}x/mgg, {m.vessels_required} kapal, transit {m.one_way_transit_days:.1f} hr)"
+                    f"**Rute {rcode}** ({seq_txt}): aktif di {rec.config_id}, "
+                    f"kapal {m.vessel_type} di {m.speed_kn:g} kn ({m.frequency_per_week}x/mgg, {m.vessels_required} kapal, transit {m.one_way_transit_days:.1f} hr)"
                 )
             else:
-                hits.append(f"**Rute {rcode}** (`{' → '.join(rspec.outbound_sequence)}`): Tidak aktif pada rencana {rec.config_id}")
+                hits.append(f"**Rute {rcode}** ({seq_txt}): tidak aktif pada {rec.config_id}")
 
     for pcode in ds.port_order:
         pspec = ds.ports[pcode]
         if ql in pcode.lower() or ql in pspec.name.lower() or (ql in ("3tp", "hub") and (pspec.is_3tp or pspec.transshipment_yard_limit)):
             pp = ev.port_performance[pcode]
-            role = "Hub Transshipment" if pspec.transshipment_yard_limit else ("Prioritas 3TP" if pspec.is_3tp else "Pelabuhan Cabang")
+            role = "Hub transshipment" if pspec.transshipment_yard_limit else ("Prioritas 3TP" if pspec.is_3tp else "Pelabuhan cabang")
             hits.append(
-                f"**Pelabuhan {pcode} ({pspec.name})** [{role}]: Singgah {pp.calls_per_week}x/mgg (min {pp.min_calls_per_week}) · "
-                f"Pemenuhan {pp.fulfillment_pct:.1f}% (min {pp.min_fulfillment_pct:.0f}%)"
+                f"**{pcode} ({pspec.name})**, {role}: singgah {pp.calls_per_week}x/mgg (min {pp.min_calls_per_week}), "
+                f"pemenuhan {pp.fulfillment_pct:.1f}% (min {pp.min_fulfillment_pct:.0f}%)"
             )
 
     if any(w in ql for w in ("kpi", "cost", "biaya", "co2", "emisi", "slot", "transit", "fulfil", "bbm")):
         hits.append(
-            f"**Ringkasan KPI ({rec.config_id}):** Cost/TEU Rp {fmt_id_num(ev.cost_per_teu_idr_m, 2)} jt · "
-            f"Biaya Rp {fmt_id_num(ev.annual_total_cost_idr_m / 1000, 1)} M · "
-            f"CO₂ {fmt_id_num(ev.annual_co2_ton, 0)} t/thn · Lolos **{sum(ev.kpi_pass.values())}/8 KPI**"
+            f"**Ringkasan KPI ({rec.config_id})**: Cost/TEU Rp {fmt_id_num(ev.cost_per_teu_idr_m, 2)} jt, "
+            f"biaya Rp {fmt_id_num(ev.annual_total_cost_idr_m / 1000, 1)} M, "
+            f"CO₂ {fmt_id_num(ev.annual_co2_ton, 0)} t/thn, lolos **{sum(ev.kpi_pass.values())}/8 KPI**"
         )
 
     with st.container(border=True):
         h1, h2 = st.columns([3.5, 1.0])
-        h1.markdown(f"**Hasil Pencarian untuk `{query}`** ({len(hits)} temuan)")
-        if h2.button("Buka Solution Detail →", key=f"btn_qsearch_go_{query}", width="stretch"):
+        h1.markdown(f"**Hasil untuk `{query}`** ({len(hits)} temuan)")
+        if h2.button("Buka Solution Detail", key=f"btn_qsearch_go_{query}", width="stretch"):
             navigate_to("Solution Detail")
         if hits:
             for item in hits[:6]:
                 st.markdown(f"- {item}")
         else:
-            st.caption("Tidak ada rute, pelabuhan, atau KPI yang cocok. Coba ketik `R7`, `SRD`, `TSM`, `3TP`, atau `CO2`.")
+            st.caption("Tidak ditemukan. Coba ketik R7, SRD, TSM, 3TP, atau CO2.")
 
 
 def render_nusa_footer() -> None:
-    """Subtle NUSA footer shown at bottom of every page."""
-    st.markdown(
-        """
-        <div class="nusa-footer">
-            <span>Solver: HiGHS MILP + Dinkelbach (exact) · Rumus Lampiran 2 LNC 2027</span>
-            <span>NUSA v1.0 · KPNB Network DSS</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    """No-op kept for import compatibility (decorative footer removed to reduce clutter)."""
+    return None
 
 
 def render_port_sequence_html(ports: tuple[str, ...], hub_ports: set[str] | tuple[str, ...] = ("TSM", "BNR", "KRT")) -> str:
-    """Render NUSA dark-hub / light-spoke port pill sequence."""
+    """Render dark-hub and light-spoke port chips with crisp SVG chevrons."""
     hubs = set(hub_ports)
+    chev = (
+        '<span class="nusa-sep">'
+        '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="9 18 15 12 9 6"></polyline></svg></span>'
+    )
     parts = []
     for i, p in enumerate(ports):
         cls = "nusa-port-chip nusa-port-hub" if p in hubs else "nusa-port-chip"
         parts.append(f'<span class="{cls}">{p}</span>')
         if i < len(ports) - 1:
-            parts.append('<span class="nusa-arrow">→</span>')
+            parts.append(chev)
     return "".join(parts)
 
 
@@ -921,9 +1048,8 @@ def render_nusa_kpi_track_card(
     baseline_pct: Optional[float] = None,
     passed: bool = True,
 ) -> str:
-    """NUSA KPI card with visual horizontal range bar, target tick, and baseline dot (Screen 01 & 07)."""
+    """Monochrome-first KPI track card. Badges appear strictly when a KPI fails."""
     fill_color = "#2FB8B7" if passed else "#DC2626"
-    pill_cls = "nusa-pill-pass" if delta_positive else "nusa-pill-fail"
     act_w = max(4.0, min(98.0, actual_pct))
     tgt_x = max(5.0, min(95.0, target_pct))
     base_html = (
@@ -931,35 +1057,41 @@ def render_nusa_kpi_track_card(
         if baseline_pct is not None
         else ""
     )
-    return f"""
-    <div class="nusa-card">
-        <div class="nusa-kpi-label">{title}</div>
-        <div class="nusa-kpi-num">{value_str}</div>
-        <div class="nusa-kpi-sub">{unit_str}</div>
-        <div class="nusa-track-wrap">
-            <div class="nusa-track-bg">
-                <div class="nusa-track-fill" style="width:{act_w:.1f}%; background:{fill_color};"></div>
-                <div class="nusa-track-target" style="left:{tgt_x:.1f}%;"></div>
-                {base_html}
-            </div>
-        </div>
-        <div style="margin-top:0.2rem;">
-            <span class="nusa-pill {pill_cls}">{delta_badge}</span>
-            <span style="font-size:0.73rem; color:#4E6778; margin-left:4px;">{target_line}</span>
-        </div>
-    </div>
-    """
+    fail_pill = render_exception_badge("Gagal", level="error") if not passed else ""
+    delta_col = "#047857" if delta_positive else "#B91C1C"
+    # Hide routine "Lolos" label since passing is the quiet baseline state
+    delta_clean = "" if (passed and delta_badge.strip().lower() == "lolos") else delta_badge
+    delta_html = (
+        f'<span style="font-size:var(--fs-sm);font-weight:600;color:{delta_col};margin-right:6px;">{delta_clean}</span>'
+        if delta_clean
+        else ""
+    )
+
+    return (
+        f'<div class="nusa-card">'
+        f'<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">'
+        f'<span class="nusa-kpi-label">{title}</span>{fail_pill}'
+        f'</div>'
+        f'<div class="nusa-kpi-num">{value_str}</div>'
+        f'<div class="nusa-kpi-sub">{unit_str}</div>'
+        f'<div class="nusa-track-wrap"><div class="nusa-track-bg">'
+        f'<div class="nusa-track-fill" style="width:{act_w:.1f}%;background:{fill_color};"></div>'
+        f'<div class="nusa-track-target" style="left:{tgt_x:.1f}%;"></div>'
+        f'{base_html}'
+        f'</div></div>'
+        f'<div style="margin-top:4px;font-size:var(--fs-sm);color:#4E6778;line-height:1.1rem;">'
+        f'{delta_html}<span>{target_line}</span>'
+        f'</div>'
+        f'</div>'
+    )
 
 
 def _vessel_class_svg(vclass: str, status: str) -> str:
-    """
-    Distinct modern-minimalist container ship SVG icon per vessel class (S, M, L),
-    color-coded by ownership status: 'owned', 'charter', or 'layup'.
-    """
+    """Minimalist container ship SVG icon per vessel class (S, M, L) by ownership status."""
     palette = {
         "owned":   {"bg": "#0F2C40", "bdr": "1px solid #0F2C40", "hull": "#FFFFFF", "accent": "#83E7DE", "cabin": "#DCF1F3", "title": "Milik beroperasi"},
         "charter": {"bg": "#E4F4F6", "bdr": "1.5px solid #22738C", "hull": "#0F2C40", "accent": "#2FB8B7", "cabin": "#22738C", "title": "Charter"},
-        "layup":   {"bg": "#F8FAFC", "bdr": "1.2px dashed #94A3B8", "hull": "#94A3B8", "accent": "#CBD5E1", "cabin": "#94A3B8", "title": "Lay-up (tidak beroperasi)"},
+        "layup":   {"bg": "#F8FAFC", "bdr": "1.2px dashed #94A3B8", "hull": "#94A3B8", "accent": "#CBD5E1", "cabin": "#94A3B8", "title": "Lay-up"},
     }[status]
 
     hull = palette["hull"]
@@ -967,7 +1099,6 @@ def _vessel_class_svg(vclass: str, status: str) -> str:
     cab = palette["cabin"]
 
     if vclass == "S":
-        # Compact coastal feeder ship (100 TEU): short hull, 1 container bay, aft wheelhouse
         svg = (
             f'<svg width="20" height="14" viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg">'
             f'<rect x="3.5" y="4.5" width="4" height="5" rx="0.8" fill="{cab}"/>'
@@ -979,7 +1110,6 @@ def _vessel_class_svg(vclass: str, status: str) -> str:
         )
         tile_w = "30px"
     elif vclass == "M":
-        # Regional container vessel (250 TEU): mid-length hull, 2 stacked container bays, mid-aft bridge & funnel
         svg = (
             f'<svg width="26" height="14" viewBox="0 0 32 16" fill="none" xmlns="http://www.w3.org/2000/svg">'
             f'<rect x="4.2" y="3.5" width="4.4" height="6" rx="0.8" fill="{cab}"/>'
@@ -994,7 +1124,6 @@ def _vessel_class_svg(vclass: str, status: str) -> str:
         )
         tile_w = "36px"
     else:
-        # Mainline ocean container ship (500 TEU): long sweeping hull, 3 tall container stacks, tall superstructure tower
         svg = (
             f'<svg width="32" height="15" viewBox="0 0 40 17" fill="none" xmlns="http://www.w3.org/2000/svg">'
             f'<rect x="4.5" y="2.8" width="4.8" height="7.4" rx="0.8" fill="{cab}"/>'
@@ -1013,7 +1142,7 @@ def _vessel_class_svg(vclass: str, status: str) -> str:
         tile_w = "42px"
 
     return (
-        f'<span title="Kelas {vclass} · {palette["title"]}" '
+        f'<span title="Kelas {vclass}, {palette["title"]}" '
         f'style="display:inline-flex;align-items:center;justify-content:center;'
         f'width:{tile_w};height:25px;border-radius:7px;background:{palette["bg"]};'
         f'border:{palette["bdr"]};margin-right:4px;margin-bottom:2px;vertical-align:middle;">'
@@ -1022,11 +1151,11 @@ def _vessel_class_svg(vclass: str, status: str) -> str:
 
 
 def render_nusa_fleet_grid_html(ev: NetworkEvaluation) -> str:
-    """Visual ship-class silhouette grid for Kelas S, M, L matching Screen 01 Komposisi Armada."""
+    """Visual ship-class icon grid for Kelas S, M, L."""
     class_meta = {
-        "S": "Feeder · 100 TEU",
-        "M": "Regional · 250 TEU",
-        "L": "Mainline · 500 TEU",
+        "S": "100 TEU",
+        "M": "250 TEU",
+        "L": "500 TEU",
     }
     rows_html = []
     for k in ("S", "M", "L"):
@@ -1040,30 +1169,30 @@ def render_nusa_fleet_grid_html(ev: NetworkEvaluation) -> str:
         )
         max_cap = fb.owned_available + fb.max_charter
         rows_html.append(
-            f'<div style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;padding:0.42rem 0;border-bottom:1px solid #F1F6F8;">'
-            f'<div style="width:92px;flex-shrink:0;">'
-            f'<div style="font-weight:700;font-size:0.82rem;color:#0F2C40;line-height:1.15;">Kelas {k}</div>'
-            f'<div style="font-size:0.67rem;color:#4E6778;font-family:\'Inter\',sans-serif;">{class_meta[k]}</div>'
+            f'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #F1F6F8;">'
+            f'<div style="width:76px;flex-shrink:0;">'
+            f'<div style="font-weight:700;font-size:var(--fs-md);color:#0F2C40;line-height:1.15;">Kelas {k}</div>'
+            f'<div style="font-size:var(--fs-sm);color:#4E6778;">{class_meta[k]}</div>'
             f'</div>'
-            f'<div style="flex:1;display:flex;flex-wrap:wrap;align-items:center;">{"".join(icons) or "<span style=color:#94A3B8>—</span>"}</div>'
-            f'<span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:0.86rem;color:#0F2C40;font-variant-numeric:tabular-nums;">{fb.required}/{max_cap}</span>'
+            f'<div style="flex:1;display:flex;flex-wrap:wrap;align-items:center;">{"".join(icons) or "<span style=color:#94A3B8>-</span>"}</div>'
+            f'<span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;">{fb.required}/{max_cap}</span>'
             f'</div>'
         )
     own_tot = sum(fb.owned_used for fb in ev.fleet.by_type.values())
     cht_tot = sum(fb.chartered for fb in ev.fleet.by_type.values())
     lay_tot = sum(fb.layup for fb in ev.fleet.by_type.values())
     legend = (
-        f'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;font-size:0.72rem;color:#5C7384;margin-top:0.55rem;font-family:\'Inter\',sans-serif;">'
-        f'<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:11px;height:11px;border-radius:3px;background:#0F2C40;display:inline-block;"></span> Milik ({own_tot})</span>'
-        f'<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:11px;height:11px;border-radius:3px;background:#E4F4F6;border:1.5px solid #22738C;display:inline-block;"></span> Charter ({cht_tot})</span>'
-        f'<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:11px;height:11px;border-radius:3px;background:#F8FAFC;border:1.2px dashed #94A3B8;display:inline-block;"></span> Lay-up ({lay_tot})</span>'
+        f'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:var(--fs-sm);color:#4E6778;margin-top:8px;">'
+        f'<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:3px;background:#0F2C40;display:inline-block;"></span> Milik ({own_tot})</span>'
+        f'<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:3px;background:#E4F4F6;border:1.5px solid #22738C;display:inline-block;"></span> Charter ({cht_tot})</span>'
+        f'<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:3px;background:#F8FAFC;border:1.2px dashed #94A3B8;display:inline-block;"></span> Lay-up ({lay_tot})</span>'
         f'</div>'
     )
     return "".join(rows_html) + legend
 
 
 def render_nusa_freq_matrix_html(ds, ev: NetworkEvaluation) -> str:
-    """Visual port call frequency blocks per week matching Screen 05."""
+    """Weekly port call frequency blocks."""
     rows = []
     for pcode in ds.port_order:
         pp = ev.port_performance[pcode]
@@ -1081,15 +1210,15 @@ def render_nusa_freq_matrix_html(ds, ev: NetworkEvaluation) -> str:
             boxes.append(
                 f'<span style="display:inline-block;width:15px;height:15px;border-radius:4px;background:{bg};border:{bdr};margin-right:3px;"></span>'
             )
-        status_col = "#047857" if pp.calls_compliant else "#B91C1C"
+        status_col = "#0F2C40" if pp.calls_compliant else "#B91C1C"
         rows.append(
-            f'<div style="display:flex;align-items:center;justify-content:space-between;padding:0.22rem 0;">'
-            f'<span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:0.84rem;color:#0F2C40;width:44px;">{pcode}</span>'
+            f'<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;">'
+            f'<span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;width:46px;">{pcode}</span>'
             f'<div style="flex:1;">{"".join(boxes)}</div>'
-            f'<span style="font-size:0.78rem;font-weight:600;color:{status_col};">{pp.calls_per_week} / min {pp.min_calls_per_week}</span>'
+            f'<span style="font-size:var(--fs-sm);font-weight:600;color:{status_col};font-variant-numeric:tabular-nums;">{pp.calls_per_week} / min {pp.min_calls_per_week}</span>'
             f'</div>'
         )
-    return "".join(rows) + '<div style="font-size:0.72rem;color:#4E6778;margin-top:0.4rem;">Kotak bergaris gelap = standar minimum singgah per pelabuhan.</div>'
+    return "".join(rows) + '<div style="font-size:var(--fs-sm);color:#4E6778;margin-top:8px;">Garis tepi gelap menandai jumlah singgah minimum.</div>'
 
 
 def render_context_tile(label: str, value: str, sub: str = "") -> str:
@@ -1110,20 +1239,17 @@ def _kpi_card_html(
     status: Optional[bool],
     delta_str: str = "",
 ) -> str:
-    if status is None:
-        cls, b_cls, b_txt = "kpi-card-gray", "badge-gray", "PENDING"
-    elif status:
-        cls, b_cls, b_txt = "kpi-card-pass", "badge-pass", "Lolos"
-    else:
-        cls, b_cls, b_txt = "kpi-card-fail", "badge-fail", "Gagal"
-    delta_line = f" · {delta_str}" if delta_str else ""
-    return f"""
-    <div class="kpi-card {cls}">
-        <div><span class="kpi-title">{title}</span><span class="badge {b_cls}">{b_txt}</span></div>
-        <div class="kpi-value">{value_str}</div>
-        <div class="kpi-meta">Target: {target_str}{delta_line}</div>
-    </div>
-    """
+    badge = render_exception_badge("Gagal", level="error") if status is False else ""
+    delta_line = f" ({delta_str})" if delta_str else ""
+    return (
+        f'<div class="kpi-card">'
+        f'<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">'
+        f'<span class="kpi-title">{title}</span>{badge}'
+        f'</div>'
+        f'<div class="kpi-value">{value_str}</div>'
+        f'<div class="kpi-meta">Target {target_str}{delta_line}</div>'
+        f'</div>'
+    )
 
 
 def render_eight_kpi_cards(
@@ -1131,49 +1257,45 @@ def render_eight_kpi_cards(
     baseline_ev: Optional[NetworkEvaluation] = None,
     kpi_targets=None,
 ) -> None:
-    """Render all 8 mandatory KPNB KPI cards in NUSA style."""
+    """Render all 8 mandatory KPNB KPI cards without colored top borders or routine green pills."""
     from kpnb.data_loader import KPITargets
 
     if kpi_targets is None:
         active_ds = st.session_state.get("active_dataset")
         kpi_targets = active_ds.kpi_targets if active_ds is not None else KPITargets()
     t = kpi_targets
-    ref_t = KPITargets()
 
-    def _tag(cur: float, ref: float, txt: str) -> str:
-        return f"{txt} *" if abs(cur - ref) > 1e-6 else txt
-
-    t1 = _tag(t.max_cost_per_teu_idr_m, ref_t.max_cost_per_teu_idr_m, f"≤ Rp {fmt_id_num(t.max_cost_per_teu_idr_m, 2)} jt")
-    t2 = _tag(t.max_annual_cost_idr_m, ref_t.max_annual_cost_idr_m, f"≤ Rp {fmt_id_num(t.max_annual_cost_idr_m/1000, 1)} M")
-    t3 = _tag(t.min_total_slot_util, ref_t.min_total_slot_util, f"≥ {fmt_id_num(100.0 * t.min_total_slot_util, 1)}%")
-    t4 = _tag(t.min_return_slot_util, ref_t.min_return_slot_util, f"≥ {fmt_id_num(100.0 * t.min_return_slot_util, 1)}%")
-    t5 = f"≥ {100*t.min_total_demand_fulfillment:.0f}% (3TP≥{100*t.min_3tp_port_fulfillment:.0f}%)"
-    t6 = _tag(t.max_annual_co2_ton, ref_t.max_annual_co2_ton, f"≤ {fmt_id_num(t.max_annual_co2_ton, 0)} t/thn")
-    t7 = _tag(t.max_emission_intensity_kg_per_teu_km, ref_t.max_emission_intensity_kg_per_teu_km, f"≤ {fmt_id_num(t.max_emission_intensity_kg_per_teu_km, 3)} kg")
-    t8 = _tag(t.max_one_way_transit_days, ref_t.max_one_way_transit_days, f"0 pelanggaran (≤{fmt_id_num(t.max_one_way_transit_days, 1)} hr)")
+    t1 = f"≤ Rp {fmt_id_num(t.max_cost_per_teu_idr_m, 2)} jt"
+    t2 = f"≤ Rp {fmt_id_num(t.max_annual_cost_idr_m/1000, 1)} M"
+    t3 = f"≥ {fmt_id_num(100.0 * t.min_total_slot_util, 1)}%"
+    t4 = f"≥ {fmt_id_num(100.0 * t.min_return_slot_util, 1)}%"
+    t5 = f"≥ {100*t.min_total_demand_fulfillment:.0f}% (3TP ≥{100*t.min_3tp_port_fulfillment:.0f}%)"
+    t6 = f"≤ {fmt_id_num(t.max_annual_co2_ton, 0)} t/thn"
+    t7 = f"≤ {fmt_id_num(t.max_emission_intensity_kg_per_teu_km, 3)} kg"
+    t8 = f"0 pelanggaran (≤{fmt_id_num(t.max_one_way_transit_days, 1)} hr)"
 
     if ev is None:
         specs = [
-            ("KPI 1 · Cost per TEU", "—", t1, None, ""),
-            ("KPI 2 · Biaya Operasi", "—", t2, None, ""),
-            ("KPI 3 · Slot Util Total", "—", t3, None, ""),
-            ("KPI 4 · Slot Util Balik", "—", t4, None, ""),
-            ("KPI 5 · Pemenuhan Permintaan", "—", t5, None, ""),
-            ("KPI 6 · Emisi CO₂", "—", t6, None, ""),
-            ("KPI 7 · Intensitas Emisi", "—", t7, None, ""),
-            ("KPI 8 · Frekuensi & Transit", "—", t8, None, ""),
+            ("KPI 1 Cost per TEU", "-", t1, None, ""),
+            ("KPI 2 Biaya operasi", "-", t2, None, ""),
+            ("KPI 3 Slot util total", "-", t3, None, ""),
+            ("KPI 4 Slot util balik", "-", t4, None, ""),
+            ("KPI 5 Pemenuhan", "-", t5, None, ""),
+            ("KPI 6 Emisi CO₂", "-", t6, None, ""),
+            ("KPI 7 Intensitas emisi", "-", t7, None, ""),
+            ("KPI 8 Frekuensi & transit", "-", t8, None, ""),
         ]
     else:
         b = baseline_ev
         specs = [
-            ("KPI 1 · Cost per TEU", f"Rp {fmt_id_num(ev.cost_per_teu_idr_m, 2)} jt", t1, ev.kpi_pass["KPI_1_cost_per_teu"], f"base {fmt_id_num(b.cost_per_teu_idr_m, 2)}" if b else ""),
-            ("KPI 2 · Biaya Operasi", f"Rp {fmt_id_num(ev.annual_total_cost_idr_m/1000, 1)} M", t2, ev.kpi_pass["KPI_2_annual_cost"], f"base {fmt_id_num(b.annual_total_cost_idr_m/1000, 1)}" if b else ""),
-            ("KPI 3 · Slot Util Total", f"{fmt_id_num(ev.total_slot_util_pct, 1)}%", t3, ev.kpi_pass["KPI_3_total_slot_util"], f"base {fmt_id_num(b.total_slot_util_pct, 1)}%" if b else ""),
-            ("KPI 4 · Slot Util Balik", f"{fmt_id_num(ev.return_slot_util_pct, 1)}%", t4, ev.kpi_pass["KPI_4_return_slot_util"], f"base {fmt_id_num(b.return_slot_util_pct, 1)}%" if b else ""),
-            ("KPI 5 · Pemenuhan Permintaan", f"{fmt_id_num(ev.total_demand_fulfillment_pct, 1)}%", t5, ev.kpi_pass["KPI_5_demand_fulfillment"], f"{ev.weekly_shipped_teu:.0f}/{ev.weekly_demand_teu:.0f} TEU/mgg"),
-            ("KPI 6 · Emisi CO₂", f"{fmt_id_num(ev.annual_co2_ton, 0)} t", t6, ev.kpi_pass["KPI_6_co2_emissions"], f"base {fmt_id_num(b.annual_co2_ton, 0)}" if b else ""),
-            ("KPI 7 · Intensitas Emisi", f"{fmt_id_num(ev.emission_intensity_kg_per_teu_km, 3)} kg", t7, ev.kpi_pass["KPI_7_emission_intensity"], f"base {fmt_id_num(b.emission_intensity_kg_per_teu_km, 3)}" if b else ""),
-            ("KPI 8 · Frekuensi & Transit", f"{ev.total_kpi8_violations} pelanggaran", t8, ev.kpi_pass["KPI_8_compliance"], "tepat 0" if ev.total_kpi8_violations == 0 else f"Port: {', '.join(ev.port_call_violations) or '—'}"),
+            ("KPI 1 Cost per TEU", f"Rp {fmt_id_num(ev.cost_per_teu_idr_m, 2)} jt", t1, ev.kpi_pass["KPI_1_cost_per_teu"], f"base {fmt_id_num(b.cost_per_teu_idr_m, 2)}" if b else ""),
+            ("KPI 2 Biaya operasi", f"Rp {fmt_id_num(ev.annual_total_cost_idr_m/1000, 1)} M", t2, ev.kpi_pass["KPI_2_annual_cost"], f"base {fmt_id_num(b.annual_total_cost_idr_m/1000, 1)}" if b else ""),
+            ("KPI 3 Slot util total", f"{fmt_id_num(ev.total_slot_util_pct, 1)}%", t3, ev.kpi_pass["KPI_3_total_slot_util"], f"base {fmt_id_num(b.total_slot_util_pct, 1)}%" if b else ""),
+            ("KPI 4 Slot util balik", f"{fmt_id_num(ev.return_slot_util_pct, 1)}%", t4, ev.kpi_pass["KPI_4_return_slot_util"], f"base {fmt_id_num(b.return_slot_util_pct, 1)}%" if b else ""),
+            ("KPI 5 Pemenuhan", f"{fmt_id_num(ev.total_demand_fulfillment_pct, 1)}%", t5, ev.kpi_pass["KPI_5_demand_fulfillment"], f"{ev.weekly_shipped_teu:.0f}/{ev.weekly_demand_teu:.0f} TEU/mgg"),
+            ("KPI 6 Emisi CO₂", f"{fmt_id_num(ev.annual_co2_ton, 0)} t", t6, ev.kpi_pass["KPI_6_co2_emissions"], f"base {fmt_id_num(b.annual_co2_ton, 0)}" if b else ""),
+            ("KPI 7 Intensitas emisi", f"{fmt_id_num(ev.emission_intensity_kg_per_teu_km, 3)} kg", t7, ev.kpi_pass["KPI_7_emission_intensity"], f"base {fmt_id_num(b.emission_intensity_kg_per_teu_km, 3)}" if b else ""),
+            ("KPI 8 Frekuensi & transit", f"{ev.total_kpi8_violations} pelanggaran", t8, ev.kpi_pass["KPI_8_compliance"], "" if ev.total_kpi8_violations == 0 else f"Port: {', '.join(ev.port_call_violations) or '-'}"),
         ]
 
     row1 = st.columns(4)
@@ -1188,15 +1310,14 @@ def render_executive_metric_strip(
     ev: Optional[NetworkEvaluation],
     baseline_ev: Optional[NetworkEvaluation] = None,
 ) -> None:
-    """Concise 5-metric executive performance strip (NUSA styling)."""
-    cols = st.columns(5)
+    """Concise 5-metric performance strip reusing render_nusa_stat_strip."""
     if ev is None:
         items = [
-            ("Cost per TEU", "—", "Menunggu evaluasi", "fin-delta-neu"),
-            ("Biaya Operasi", "—", "Rp miliar / tahun", "fin-delta-neu"),
-            ("Kontribusi Operasi", "—", "Pendapatan − Biaya", "fin-delta-neu"),
-            ("Emisi CO₂", "—", "ton / tahun", "fin-delta-neu"),
-            ("Kepatuhan KPI", "—", "8 target wajib", "fin-delta-neu"),
+            ("Cost per TEU", "-", "Menunggu evaluasi", ""),
+            ("Biaya operasi", "-", "Rp miliar / tahun", ""),
+            ("Kontribusi operasi", "-", "Pendapatan dikurangi biaya", ""),
+            ("Emisi CO₂", "-", "ton / tahun", ""),
+            ("Kepatuhan KPI", "-", "8 target wajib", ""),
         ]
     else:
         b = baseline_ev
@@ -1219,52 +1340,40 @@ def render_executive_metric_strip(
             else fmt_ei(ev.emission_intensity_kg_per_teu_km)
         )
         items = [
-            ("Cost per TEU", f"Rp {fmt_id_num(ev.cost_per_teu_idr_m, 2)} jt", cost_delta, "fin-delta-pos" if (b is None or ev.cost_per_teu_idr_m <= b.cost_per_teu_idr_m) else "fin-delta-neg"),
-            ("Biaya Operasi", f"Rp {fmt_id_num(ev.annual_total_cost_idr_m/1000, 1)} M", ann_delta, "fin-delta-pos" if (b is None or ev.annual_total_cost_idr_m <= b.annual_total_cost_idr_m) else "fin-delta-neg"),
-            ("Kontribusi Operasi", f"{'+' if contrib_b >= 0 else '-'}Rp {fmt_id_num(abs(contrib_b), 2)} M", f"Margin {fmt_pct(ev.operating_margin_pct, 2, signed=True)}", "fin-delta-pos" if contrib_b >= 0 else "fin-delta-neg"),
-            ("Emisi CO₂", f"{fmt_id_num(ev.annual_co2_ton, 0)} t", co2_delta, "fin-delta-pos" if (b is None or ev.annual_co2_ton <= b.annual_co2_ton) else "fin-delta-neg"),
-            ("Kepatuhan KPI", f"{n_pass}/8 Lolos" if kpi_ok else f"{n_pass}/8 Target", "Semua target terpenuhi" if kpi_ok else ev.feasibility_category, "fin-delta-pos" if kpi_ok else "fin-delta-neg"),
+            ("Cost per TEU", f"Rp {fmt_id_num(ev.cost_per_teu_idr_m, 2)} jt", cost_delta, ""),
+            ("Biaya operasi", f"Rp {fmt_id_num(ev.annual_total_cost_idr_m/1000, 1)} M", ann_delta, ""),
+            ("Kontribusi operasi", f"{'+' if contrib_b >= 0 else '-'}Rp {fmt_id_num(abs(contrib_b), 2)} M", f"Margin {fmt_pct(ev.operating_margin_pct, 2, signed=True)}", "#047857" if contrib_b >= 0 else "#B91C1C"),
+            ("Emisi CO₂", f"{fmt_id_num(ev.annual_co2_ton, 0)} t", co2_delta, ""),
+            ("Kepatuhan KPI", f"{n_pass}/8", "Semua target terpenuhi" if kpi_ok else ev.feasibility_category, "" if kpi_ok else "#B91C1C"),
         ]
-
-    for col, (lbl, val, delta, d_cls) in zip(cols, items):
-        col.markdown(
-            f"""
-            <div class="fin-card">
-                <div class="fin-label">{lbl}</div>
-                <div class="fin-num">{val}</div>
-                <div class="{d_cls}">{delta}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    st.markdown(render_nusa_stat_strip(items), unsafe_allow_html=True)
 
 
 def render_financial_summary_strip(
     ev: Optional[NetworkEvaluation],
     baseline_ev: Optional[NetworkEvaluation] = None,
 ) -> None:
-    """Render concise 5-column financial & emissions summary strip."""
     render_executive_metric_strip(ev, baseline_ev=baseline_ev)
 
 
 def render_feasibility_diagnostics(ev: NetworkEvaluation) -> None:
-    """Display explicit 3-tier status (Operational Feasibility, KPI Compliance, Optimality) + violation table."""
+    """Display 3-tier status (Operational Feasibility, KPI Compliance, Optimality) and violations."""
     diag = ev.diagnostics
     c1, c2, c3 = st.columns(3)
     c1.markdown(
         _kpi_card_html(
-            "1 · Kelayakan Operasional",
-            "Feasible" if diag.operationally_feasible else f"{len(diag.operational_violations)} Pelanggaran",
-            "Kapasitas kapal, armada, singgah, transit & pelabuhan",
+            "Kelayakan operasional",
+            "Feasible" if diag.operationally_feasible else f"{len(diag.operational_violations)} pelanggaran",
+            "kapasitas, armada, singgah, transit",
             diag.operationally_feasible,
         ),
         unsafe_allow_html=True,
     )
     c2.markdown(
         _kpi_card_html(
-            "2 · Kepatuhan 8 KPI",
-            "8 / 8 Lolos" if diag.kpi_compliant else f"{8 - len(diag.kpi_violations)} / 8 Lolos",
-            "Seluruh target Tabel C.1",
+            "Kepatuhan KPI",
+            "8 / 8" if diag.kpi_compliant else f"{8 - len(diag.kpi_violations)} / 8",
+            "semua target Tabel C.1",
             diag.kpi_compliant,
         ),
         unsafe_allow_html=True,
@@ -1278,9 +1387,9 @@ def render_feasibility_diagnostics(ev: NetworkEvaluation) -> None:
     o_txt, o_stat = opt_label_map.get(diag.optimality_status, (diag.optimality_status.replace("_", " ").title(), None))
     c3.markdown(
         _kpi_card_html(
-            "3 · Status Solver",
+            "Status solver",
             o_txt,
-            "Terpisah dari status operasional & KPI",
+            "terpisah dari status operasional",
             o_stat,
         ),
         unsafe_allow_html=True,
@@ -1300,4 +1409,4 @@ def render_feasibility_diagnostics(ev: NetworkEvaluation) -> None:
         ]
         st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
     else:
-        st.success("Seluruh batasan operasional dan 8 target KPI wajib terpenuhi tanpa pelanggaran.")
+        st.caption("Semua batasan operasional dan 8 target KPI terpenuhi.")

@@ -35,11 +35,11 @@ from kpnb.dataset_manager import assert_valid_dataset, recompute_vessel_speed_op
 
 def _show_validation_error(exc: Exception) -> None:
     if isinstance(exc, DatasetValidationError):
-        st.error("Validation failed — changes were NOT applied. Please fix the following issue(s):")
+        st.error("Validasi gagal, perubahan tidak diterapkan:")
         for err in exc.errors:
             st.markdown(f"- {err}")
     else:
-        st.error(f"Could not apply changes: {exc}")
+        st.error(f"Perubahan tidak dapat diterapkan: {exc}")
 
 
 def _render_dataset_governance_bar() -> None:
@@ -49,7 +49,6 @@ def _render_dataset_governance_bar() -> None:
     lib = st.session_state.dataset_library
     ds_name = st.session_state.active_dataset_name
     ds_ver = st.session_state.active_dataset_version
-    ds_hash = get_active_dataset_hash()
     modified = is_active_dataset_modified()
     changes = diff_datasets(ref_ds, ds) if modified else []
 
@@ -57,24 +56,24 @@ def _render_dataset_governance_bar() -> None:
         c1, c2, c3, c4 = st.columns([2.0, 1.0, 1.05, 1.35])
         with c1:
             if modified:
-                st.markdown(f"**Custom Dataset:** {ds_name}")
-                st.caption(f"{len(changes)} parameter diubah dari dataset resmi Casebook LNC 2027.")
+                st.markdown(f"**Custom Dataset: {ds_name}**")
+                st.caption(f"{len(changes)} parameter berbeda dari Casebook LNC 2027.")
             else:
-                st.markdown("**LNC 2027 Default Dataset**")
-                st.caption("Menggunakan data resmi Casebook LNC 2027. Ubah tab mana pun di bawah untuk menguji asumsi baru.")
+                st.markdown("**Casebook LNC 2027**")
+                st.caption("Data acuan resmi aktif. Ubah tab di bawah untuk menguji asumsi baru.")
         with c2:
             st.markdown(
-                f'<div class="nusa-stat-card" style="padding:12px 14px;">'
-                f'<div class="nusa-stat-lbl">Demand Mingguan</div>'
-                f'<div class="nusa-stat-val" style="font-size:1.12rem;">{sum(ds.demand_base.values()):,} TEU/mgg</div>'
+                f'<div class="nusa-stat-card" style="padding:10px 12px;min-height:74px;">'
+                f'<div class="nusa-stat-lbl">Demand mingguan</div>'
+                f'<div class="nusa-stat-val">{sum(ds.demand_base.values()):,} TEU</div>'
                 f'<div class="nusa-stat-sub">Default {sum(ref_ds.demand_base.values()):,} TEU</div></div>',
                 unsafe_allow_html=True,
             )
         with c3:
             st.markdown(
-                f'<div class="nusa-stat-card" style="padding:12px 14px;">'
+                f'<div class="nusa-stat-card" style="padding:10px 12px;min-height:74px;">'
                 f'<div class="nusa-stat-lbl">Harga BBM (HFO)</div>'
-                f'<div class="nusa-stat-val" style="font-size:1.12rem;">Rp {ds.params.fuel_price_idr_m_per_ton:.2f} jt/t</div>'
+                f'<div class="nusa-stat-val">Rp {ds.params.fuel_price_idr_m_per_ton:.2f} jt</div>'
                 f'<div class="nusa-stat-sub">Default Rp {ref_ds.params.fuel_price_idr_m_per_ton:.1f} jt/t</div></div>',
                 unsafe_allow_html=True,
             )
@@ -83,11 +82,11 @@ def _render_dataset_governance_bar() -> None:
                 "Reset ke Baseline",
                 type="secondary",
                 width="stretch",
-                help="Kembalikan seluruh tabel, parameter, dan target KPI ke nilai resmi Casebook LNC 2027.",
+                help="Kembalikan semua tabel, parameter, dan target KPI ke Casebook LNC 2027.",
                 key="btn_reset_casebook_top",
             ):
                 reset_to_casebook_baseline(clear_results=False)
-                st.toast("Seluruh input dikembalikan ke Casebook LNC 2027.")
+                st.toast("Semua input dikembalikan ke Casebook LNC 2027.")
                 st.rerun()
 
             xlsx_bytes = export_dataset_to_excel_bytes(
@@ -103,24 +102,23 @@ def _render_dataset_governance_bar() -> None:
                 file_name=f"{safe_fname}_v{ds_ver}.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 width="stretch",
-                help="Unduh seluruh input dataset & target KPI dalam format Excel multi-sheet.",
+                help="Unduh seluruh input dataset dan target KPI dalam format Excel.",
             )
 
-        # Expandable panels for Save / Manage Library / Import / Diff Audit
         p1, p2, p3 = st.columns(3)
 
-        with p1.expander("Save Current Dataset", expanded=False):
+        with p1.expander("Simpan dataset aktif", expanded=False):
             save_name = st.text_input(
-                "Dataset / Scenario Name",
+                "Nama dataset",
                 value="" if ds_name == CASEBOOK_DATASET_NAME else ds_name,
-                placeholder="e.g., High Fuel 2027 Scenario",
-                help="Save the current active inputs as a named working dataset. The official casebook baseline cannot be overwritten.",
+                placeholder="Mis. Skenario BBM Tinggi 2027",
+                help="Simpan input aktif sebagai dataset kerja. Baseline resmi tidak bisa ditimpa.",
                 key="inp_save_ds_name",
             )
             save_notes = st.text_input(
-                "Notes (optional)",
+                "Catatan (opsional)",
                 value=st.session_state.active_dataset_notes if modified else "",
-                placeholder="Brief summary of assumptions...",
+                placeholder="Ringkasan asumsi...",
                 key="inp_save_ds_notes",
             )
             if st.button("Save Dataset", type="primary", width="stretch", key="btn_save_current_ds"):
@@ -133,30 +131,29 @@ def _render_dataset_governance_bar() -> None:
                         notes=snap.notes,
                         bump_version=False,
                     )
-                    st.success(f"Saved '{snap.name}' (v{snap.version}, hash `{snap.dataset_hash}`).")
+                    st.success(f"Dataset '{snap.name}' (v{snap.version}) disimpan.")
                     st.rerun()
                 except Exception as exc:
                     _show_validation_error(exc)
 
-        with p2.expander(f"Manage Saved Datasets ({len(lib.list_datasets())})", expanded=False):
+        with p2.expander(f"Kelola dataset tersimpan ({len(lib.list_datasets())})", expanded=False):
             all_snaps = lib.list_datasets()
             snap_names = [s.name for s in all_snaps]
             selected_ds_name = st.selectbox(
-                "Select Saved Dataset",
+                "Pilih dataset",
                 options=snap_names,
                 key="sel_manage_saved_ds",
-                help="Official LNC 2027 Casebook Baseline is always available and protected from modification or deletion.",
             )
             sel_snap = lib.get(selected_ds_name)
             st.caption(
-                f"v{sel_snap.version} · hash `{sel_snap.dataset_hash}` · updated `{sel_snap.updated_at_utc}`"
-                + (" · **Protected Casebook Reference**" if sel_snap.is_casebook_baseline else "")
+                f"v{sel_snap.version}, hash {sel_snap.dataset_hash}"
+                + (" (Referensi resmi terkunci)" if sel_snap.is_casebook_baseline else "")
             )
             if sel_snap.notes:
-                st.caption(f"Notes: {sel_snap.notes}")
+                st.caption(f"Catatan: {sel_snap.notes}")
 
             b_load, b_dup = st.columns(2)
-            if b_load.button("Load Dataset", width="stretch", key="btn_load_saved_ds"):
+            if b_load.button("Muat dataset", width="stretch", key="btn_load_saved_ds"):
                 apply_active_dataset(
                     sel_snap.dataset,
                     name=sel_snap.name,
@@ -164,41 +161,41 @@ def _render_dataset_governance_bar() -> None:
                     notes=sel_snap.notes,
                     bump_version=False,
                 )
-                st.toast(f"Loaded '{sel_snap.name}' (v{sel_snap.version}) as active dataset.")
+                st.toast(f"Dataset '{sel_snap.name}' diaktifkan.")
                 st.rerun()
 
             dup_name = st.text_input(
-                "Duplicate / Rename Target Name",
-                placeholder="Enter new dataset name...",
+                "Nama baru (duplikat / ubah nama)",
+                placeholder="Masukkan nama baru...",
                 key="inp_dup_rename_ds_name",
             )
-            if b_dup.button("Duplicate", width="stretch", key="btn_dup_saved_ds"):
+            if b_dup.button("Duplikat", width="stretch", key="btn_dup_saved_ds"):
                 try:
                     new_snap = lib.duplicate_dataset(selected_ds_name, dup_name)
-                    st.success(f"Duplicated as '{new_snap.name}'.")
+                    st.success(f"Diduplikasi menjadi '{new_snap.name}'.")
                     st.rerun()
                 except Exception as exc:
                     _show_validation_error(exc)
 
             if not sel_snap.is_casebook_baseline:
                 b_ren, b_del = st.columns(2)
-                if b_ren.button("Rename", width="stretch", key="btn_rename_saved_ds"):
+                if b_ren.button("Ubah nama", width="stretch", key="btn_rename_saved_ds"):
                     try:
                         renamed = lib.rename_dataset(selected_ds_name, dup_name)
                         if st.session_state.active_dataset_name == selected_ds_name:
                             st.session_state.active_dataset_name = renamed.name
-                        st.success(f"Renamed to '{renamed.name}'.")
+                        st.success(f"Nama diubah menjadi '{renamed.name}'.")
                         st.rerun()
                     except Exception as exc:
                         _show_validation_error(exc)
 
                 confirm_del = st.checkbox(
-                    f"Confirm permanent deletion of '{selected_ds_name}'",
+                    f"Konfirmasi hapus permanen '{selected_ds_name}'",
                     value=False,
                     key=f"chk_confirm_delete_{selected_ds_name}",
                 )
                 if b_del.button(
-                    "Delete Dataset",
+                    "Hapus dataset",
                     width="stretch",
                     disabled=not confirm_del,
                     key="btn_delete_saved_ds",
@@ -207,26 +204,24 @@ def _render_dataset_governance_bar() -> None:
                         lib.delete_dataset(selected_ds_name)
                         if st.session_state.active_dataset_name == selected_ds_name:
                             st.session_state.active_dataset_name = "Working Dataset (Unsaved)"
-                        st.success(f"Deleted '{selected_ds_name}'.")
+                        st.success(f"'{selected_ds_name}' dihapus.")
                         st.rerun()
                     except Exception as exc:
                         _show_validation_error(exc)
-            else:
-                st.caption("Casebook Baseline is protected and cannot be renamed or deleted.")
 
-        with p3.expander("Import Dataset from Excel (.xlsx)", expanded=False):
+        with p3.expander("Impor dari Excel (.xlsx)", expanded=False):
             uploaded = st.file_uploader(
-                "Upload previously exported KPNB Excel dataset",
+                "Unggah file Excel dataset KPNB",
                 type=["xlsx"],
                 key="upload_dataset_xlsx",
-                help="Workbook must match the 10-sheet schema produced by 'Export Dataset to Excel (.xlsx)'.",
+                help="Gunakan template hasil Export Excel (.xlsx).",
             )
             import_save_chk = st.checkbox(
-                "Also save imported dataset to Saved Datasets library",
+                "Simpan juga ke daftar dataset tersimpan",
                 value=True,
                 key="chk_import_save_lib",
             )
-            if uploaded is not None and st.button("Validate & Import Dataset", type="primary", width="stretch", key="btn_import_xlsx"):
+            if uploaded is not None and st.button("Validasi & Impor", type="primary", width="stretch", key="btn_import_xlsx"):
                 try:
                     imp_ds, meta = import_dataset_from_excel_bytes(uploaded.getvalue(), ref_ds)
                     imp_name = meta["name"]
@@ -244,21 +239,21 @@ def _render_dataset_governance_bar() -> None:
                         notes=meta.get("notes", ""),
                         bump_version=False,
                     )
-                    st.success(f"Imported and activated '{imp_name}' (v{ver}).")
+                    st.success(f"'{imp_name}' (v{ver}) berhasil diimpor dan diaktifkan.")
                     st.rerun()
                 except Exception as exc:
                     _show_validation_error(exc)
 
         if changes:
-            with st.expander(f"View All {len(changes)} Differences vs Official LNC 2027 Casebook", expanded=False):
+            with st.expander(f"Lihat {len(changes)} perubahan dibanding Casebook LNC 2027", expanded=False):
                 ch_df = pd.DataFrame(
                     [
                         {
-                            "Category": c.category,
+                            "Kategori": c.category,
                             "Parameter": c.parameter,
-                            "Casebook Default": c.casebook_value,
-                            "Active Value": c.active_value,
-                            "Unit": c.unit,
+                            "Default Casebook": c.casebook_value,
+                            "Nilai Aktif": c.active_value,
+                            "Satuan": c.unit,
                         }
                         for c in changes
                     ]
@@ -267,73 +262,57 @@ def _render_dataset_governance_bar() -> None:
 
 
 def _render_tab_a_demand(rev: int) -> None:
+    from app.components.kpi_cards import render_nusa_stat_strip
+
     ds = get_dataset()
     ref_ds = get_reference_dataset()
 
-    st.subheader("A. Demand Data — Weekly OD Matrix & Scenario Multipliers")
-    st.caption(
-        "Edit weekly Origin–Destination laden demand (TEU/week) and demand scenario multipliers. "
-        "Scenario totals use exact Decimal ROUND_HALF_UP per LNC 2027 Bagian D.3."
-    )
+    st.subheader("Permintaan mingguan & pengali skenario")
 
-    # 1. Demand Scenario Multipliers
-    st.markdown("#### Demand Scenario Multipliers")
     m1, m2, m3, m4 = st.columns(4)
     mult_low = m1.number_input(
-        "Low Demand Multiplier (x)",
+        f"Low demand (default {ref_ds.scenario_multipliers.low:.2f}x)",
         min_value=0.05,
         max_value=5.0,
         value=float(ds.scenario_multipliers.low),
         step=0.05,
         format="%.2f",
-        help=f"Scales all OD demand in the Low scenario. Casebook default: {ref_ds.scenario_multipliers.low:.2f}x.",
         key=f"inp_mult_low_{rev}",
     )
-    m1.caption(f"Default: `{ref_ds.scenario_multipliers.low:.2f}x`")
-
     mult_base = m2.number_input(
-        "Base Demand Multiplier (x)",
+        f"Base demand (default {ref_ds.scenario_multipliers.base:.2f}x)",
         min_value=0.05,
         max_value=5.0,
         value=float(ds.scenario_multipliers.base),
         step=0.05,
         format="%.2f",
-        help=f"Global multiplier applied to base OD demand. Casebook default: {ref_ds.scenario_multipliers.base:.2f}x.",
         key=f"inp_mult_base_{rev}",
     )
-    m2.caption(f"Default: `{ref_ds.scenario_multipliers.base:.2f}x`")
-
     mult_peak = m3.number_input(
-        "Peak Demand Multiplier (x)",
+        f"Peak demand (default {ref_ds.scenario_multipliers.peak:.2f}x)",
         min_value=0.05,
         max_value=5.0,
         value=float(ds.scenario_multipliers.peak),
         step=0.05,
         format="%.2f",
-        help=f"Scales all OD demand in the Peak scenario. Casebook default: {ref_ds.scenario_multipliers.peak:.2f}x.",
         key=f"inp_mult_peak_{rev}",
     )
-    m3.caption(f"Default: `{ref_ds.scenario_multipliers.peak:.2f}x`")
-
     mult_ret = m4.number_input(
-        "Return Cargo Multiplier (x)",
+        f"Muatan balik (default {ref_ds.scenario_multipliers.return_plus_50:.2f}x)",
         min_value=0.05,
         max_value=5.0,
         value=float(ds.scenario_multipliers.return_plus_50),
         step=0.05,
         format="%.2f",
-        help=f"Scales westbound return OD demand (spokes->BNR/TKU/TSM & BNR->TKU/TSM). Casebook default: {ref_ds.scenario_multipliers.return_plus_50:.2f}x.",
         key=f"inp_mult_ret_{rev}",
     )
-    m4.caption(f"Default: `{ref_ds.scenario_multipliers.return_plus_50:.2f}x`")
 
-    # 2. Editable OD Demand Matrix (9x9 default matching NUSA Screen 10) + Live Dataset Validation
-    st.markdown("#### Matriks Permintaan OD (TEU/minggu)")
+    st.markdown("#### Matriks permintaan OD (TEU/minggu)")
     v_left, v_right = st.columns([1.8, 1.2])
     with v_left:
         edit_mode = st.radio(
-            "Tampilan Editor",
-            options=["Full 9×9 Origin–Destination Matrix", "Structured OD Pair Table"],
+            "Tampilan editor",
+            options=["Matriks 9x9 Origin-Destination", "Tabel pasangan OD"],
             horizontal=True,
             key=f"rad_demand_view_{rev}",
         )
@@ -341,13 +320,12 @@ def _render_tab_a_demand(rev: int) -> None:
         tot_dem = sum(ds.demand_base.values())
         ref_tot = sum(ref_ds.demand_base.values())
         st.markdown(
-            f'<div style="background:#F2FAF7;border:1px solid #C6EFE0;border-radius:10px;padding:0.45rem 0.75rem;font-size:0.78rem;color:#0F2C40;">'
-            f'<span class="nusa-pill nusa-pill-pass">Valid</span> &nbsp;<b>Total demand: {tot_dem:,} TEU/mgg</b> '
-            f'<span style="color:#5C7384;">(casebook {ref_tot:,}) · {len(ds.od_pairs)} pasangan OD aktif</span></div>',
+            f'<div style="text-align:right;padding-top:26px;font-size:var(--fs-sm);color:#4E6778;">'
+            f'Total <b style="color:#0F2C40;">{tot_dem:,} TEU/mgg</b> (casebook {ref_tot:,}), {len(ds.od_pairs)} pasangan OD</div>',
             unsafe_allow_html=True,
         )
 
-    if edit_mode.startswith("Structured"):
+    if edit_mode.startswith("Tabel"):
         od_rows = []
         for o, d in ds.od_pairs:
             def_q = ref_ds.demand_base.get((o, d), 0)
@@ -374,7 +352,6 @@ def _render_tab_a_demand(rev: int) -> None:
                     max_value=10000,
                     step=1,
                     format="%d",
-                    help="Laden container demand per week in TEU (integer >= 0).",
                 ),
             },
             key=f"ed_od_table_{rev}",
@@ -389,10 +366,6 @@ def _render_tab_a_demand(rev: int) -> None:
             for d in ds.port_order
         }
         mat_df = pd.DataFrame(mat_data, index=list(ds.port_order))
-        st.caption(
-            "Only OD pairs with a configured freight tariff can carry positive demand. "
-            "Diagonal cells (same origin & destination) must remain 0."
-        )
         edited_mat = st.data_editor(
             mat_df,
             width="stretch",
@@ -407,7 +380,6 @@ def _render_tab_a_demand(rev: int) -> None:
                 elif val > 0:
                     new_demand_map[(o, d)] = val
 
-    # Live scenario preview
     preview_sm = DemandScenarioMultipliers(
         low=float(mult_low),
         base=float(mult_base),
@@ -415,16 +387,22 @@ def _render_tab_a_demand(rev: int) -> None:
         return_plus_50=float(mult_ret),
     )
     preview_ds = replace(ds, demand_base=new_demand_map, scenario_multipliers=preview_sm)
-    p1, p2, p3, p4 = st.columns(4)
-    p1.metric("Preview: Low", f"{int(sum(preview_ds.get_scenario_demand('low').values())):,} TEU/wk")
-    p2.metric("Preview: Base", f"{int(sum(preview_ds.get_scenario_demand('base').values())):,} TEU/wk")
-    p3.metric("Preview: Peak", f"{int(sum(preview_ds.get_scenario_demand('peak').values())):,} TEU/wk")
-    p4.metric("Preview: Return", f"{int(sum(preview_ds.get_scenario_demand('return_plus_50').values())):,} TEU/wk")
+    st.markdown(
+        render_nusa_stat_strip(
+            [
+                ("Preview Low", f"{int(sum(preview_ds.get_scenario_demand('low').values())):,} TEU", "per minggu", ""),
+                ("Preview Base", f"{int(sum(preview_ds.get_scenario_demand('base').values())):,} TEU", "per minggu", ""),
+                ("Preview Peak", f"{int(sum(preview_ds.get_scenario_demand('peak').values())):,} TEU", "per minggu", ""),
+                ("Preview Return", f"{int(sum(preview_ds.get_scenario_demand('return_plus_50').values())):,} TEU", "per minggu", ""),
+            ]
+        ),
+        unsafe_allow_html=True,
+    )
 
     if st.button("Apply Demand Data Changes", type="primary", key=f"btn_apply_demand_{rev}"):
         try:
             apply_active_dataset(preview_ds)
-            st.success("Demand matrix and scenario multipliers updated on active dataset.")
+            st.success("Matriks permintaan dan pengali skenario diperbarui.")
             st.rerun()
         except Exception as exc:
             _show_validation_error(exc)
@@ -434,11 +412,7 @@ def _render_tab_b_ports(rev: int) -> None:
     ds = get_dataset()
     ref_ds = get_reference_dataset()
 
-    st.subheader("B. Port Data — Characteristics, Handling Costs, Berth Times & Transshipment")
-    st.caption(
-        "Edit port-level operational parameters, handling costs (Rp M/move), call cost multipliers, "
-        "minimum weekly calls, transshipment eligibility/capacity, and berth turnaround times (hours)."
-    )
+    st.subheader("Data pelabuhan")
 
     p_rows = []
     for code in ds.port_order:
@@ -485,11 +459,8 @@ def _render_tab_b_ports(rev: int) -> None:
         key=f"ed_ports_table_{rev}",
     )
 
-    st.markdown("#### Standard Berth Handling Time per Call (Hours · Tabel D.6)")
-    st.caption(
-        "Leave a cell blank (`None` / empty) only when that vessel type is prohibited from calling at that port "
-        "(e.g., Type L at TRB in the official casebook)."
-    )
+    st.markdown("#### Waktu sandar per singgah (jam, Tabel D.6)")
+    st.caption("Kosongkan sel jika kelas kapal dilarang bersandar di pelabuhan tersebut (contoh: kelas L di TRB).")
     h_rows = []
     for k in ("S", "M", "L"):
         row = {"Vessel Type": k}
@@ -567,11 +538,7 @@ def _render_tab_c_fleet(rev: int) -> None:
     ds = get_dataset()
     ref_ds = get_reference_dataset()
 
-    st.subheader("C. Fleet Data — Availability, Lay-Up & Daily Vessel Costs")
-    st.caption(
-        "Edit KPNB owned fleet inventory, charter market limits, daily owned fixed costs, charter rates, "
-        "and lay-up cost percentage for idle owned vessels (Appendix 2 Formula #7)."
-    )
+    st.subheader("Data armada & biaya harian")
 
     f_rows = []
     for k in ("S", "M", "L"):
@@ -608,19 +575,19 @@ def _render_tab_c_fleet(rev: int) -> None:
 
     c1, c2 = st.columns([1.2, 2.0])
     layup_pct = c1.number_input(
-        "Lay-Up Cost Percentage (% of Owned Fixed Daily Cost)",
+        f"Biaya lay-up (% biaya tetap milik, default {100.0*ref_ds.params.layup_cost_fraction:.0f}%)",
         min_value=0.0,
         max_value=100.0,
         value=round(100.0 * ds.params.layup_cost_fraction, 2),
         step=1.0,
         format="%.1f",
-        help=f"Percentage of owned vessel daily fixed cost still incurred when an owned ship is laid up. Casebook default: {100.0*ref_ds.params.layup_cost_fraction:.1f}%.",
         key=f"inp_layup_pct_{rev}",
     )
-    c1.caption(f"Casebook default: `{100.0 * ref_ds.params.layup_cost_fraction:.1f}%`")
-    c2.info(
-        f"Active Fleet Pool: Owned = `{sum(int(r['Owned Count (vessels)']) for _, r in edited_fleet.iterrows())}` vessels · "
-        f"Max Charter = `{sum(int(r['Max Charter (vessels)']) for _, r in edited_fleet.iterrows())}` vessels."
+    c2.markdown(
+        f'<div style="padding-top:28px;font-size:var(--fs-sm);color:#4E6778;">'
+        f'Total tersedia: <b style="color:#0F2C40;">{sum(int(r["Owned Count (vessels)"]) for _, r in edited_fleet.iterrows())} kapal milik</b>, '
+        f'maks <b style="color:#0F2C40;">{sum(int(r["Max Charter (vessels)"]) for _, r in edited_fleet.iterrows())} charter</b>.</div>',
+        unsafe_allow_html=True,
     )
 
     if st.button("Apply Fleet Data Changes", type="primary", key=f"btn_apply_fleet_{rev}"):
@@ -637,7 +604,7 @@ def _render_tab_c_fleet(rev: int) -> None:
                 )
             new_params = replace(ds.params, layup_cost_fraction=float(layup_pct) / 100.0)
             apply_active_dataset(replace(ds, vessels=new_vessels, params=new_params))
-            st.success("Fleet availability, daily costs, and lay-up cost percentage updated.")
+            st.success("Data armada diperbarui.")
             st.rerun()
         except Exception as exc:
             _show_validation_error(exc)
@@ -647,11 +614,7 @@ def _render_tab_d_vessels(rev: int) -> None:
     ds = get_dataset()
     ref_ds = get_reference_dataset()
 
-    st.subheader("D. Vessel Specifications — Capacity, Speed Options, Fuel Burn & Port Call Costs")
-    st.caption(
-        "Edit vessel capacities (TEU), maximum speeds (kn), permitted speed options, sea & port fuel consumption "
-        "(ton/day), and base vessel port call costs (Rp M/call)."
-    )
+    st.subheader("Spesifikasi kapal")
 
     v_rows = []
     for k in ("S", "M", "L"):
@@ -688,11 +651,7 @@ def _render_tab_d_vessels(rev: int) -> None:
         key=f"ed_vessel_specs_{rev}",
     )
 
-    st.markdown("#### Permitted Sailing Speed Options & Fuel Consumption at Sea (ton/day)")
-    st.caption(
-        "Add, edit, or remove permitted speed rows per vessel type (must satisfy `0 < Speed <= Max Speed`). "
-        "Directly editing a row's Sea Fuel value applies immediately under both Power-Law and Table conventions."
-    )
+    st.markdown("#### Pilihan kecepatan & konsumsi BBM di laut (ton/hari)")
     spd_rows = []
     for k in ("S", "M", "L"):
         for opt in ds.vessels[k].speed_options:
@@ -769,59 +728,45 @@ def _render_tab_e_financial(rev: int) -> None:
     ds = get_dataset()
     ref_ds = get_reference_dataset()
 
-    st.subheader("E. Financial Parameters — Fuel Price, Surcharges, Calendar & Freight Tariffs")
-    st.caption(
-        "Edit bunker fuel price, transshipment surcharge, annual operating calendar, and Origin–Destination freight tariffs."
-    )
+    st.subheader("Parameter finansial & tarif freight")
 
     f1, f2, f3, f4 = st.columns(4)
     fuel_price = f1.number_input(
-        "Fuel Price (Rp M/ton)",
+        f"Harga BBM (Rp jt/t, default {ref_ds.params.fuel_price_idr_m_per_ton:.1f})",
         min_value=0.0,
         max_value=100.0,
         value=float(ds.params.fuel_price_idr_m_per_ton),
         step=0.5,
         format="%.2f",
-        help=f"Marine fuel (HFO/MFO) price in Rp million per metric ton. Casebook default: Rp {ref_ds.params.fuel_price_idr_m_per_ton:.2f} M/ton.",
         key=f"inp_fin_fuel_{rev}",
     )
-    f1.caption(f"Default: `Rp {ref_ds.params.fuel_price_idr_m_per_ton:.2f} M/ton`")
-
     ts_surcharge = f2.number_input(
-        "Transshipment Surcharge (Rp M/TEU)",
+        f"Surcharge TS (Rp jt/TEU, default {ref_ds.params.transshipment_surcharge_idr_m:.2f})",
         min_value=0.0,
         max_value=20.0,
         value=float(ds.params.transshipment_surcharge_idr_m),
         step=0.05,
         format="%.2f",
-        help=f"Administrative/coordination surcharge added on top of 2x hub handling moves per transshipped TEU. Default: Rp {ref_ds.params.transshipment_surcharge_idr_m:.2f} M/TEU.",
         key=f"inp_fin_ts_{rev}",
     )
-    f2.caption(f"Default: `Rp {ref_ds.params.transshipment_surcharge_idr_m:.2f} M/TEU`")
-
     op_weeks = f3.number_input(
-        "Operating Weeks / Year (weeks)",
+        f"Minggu operasi/thn (default {ref_ds.params.operating_weeks_per_year})",
         min_value=1,
         max_value=53,
         value=int(ds.params.operating_weeks_per_year),
         step=1,
-        help=f"Annualization multiplier for weekly voyages, cargo, handling, and revenue. Casebook default: {ref_ds.params.operating_weeks_per_year} weeks/yr.",
         key=f"inp_fin_weeks_{rev}",
     )
-    f3.caption(f"Default: `{ref_ds.params.operating_weeks_per_year} weeks/yr`")
-
     op_days = f4.number_input(
-        "Operating Days / Year (days)",
+        f"Hari operasi/thn (default {ref_ds.params.operating_days_per_year})",
         min_value=1,
         max_value=366,
         value=int(ds.params.operating_days_per_year),
         step=1,
-        help=f"Annualization multiplier for owned, chartered, and lay-up daily fleet costs. Casebook default: {ref_ds.params.operating_days_per_year} days/yr.",
         key=f"inp_fin_days_{rev}",
     )
-    f4.caption(f"Default: `{ref_ds.params.operating_days_per_year} days/yr`")
 
-    st.markdown("#### Freight Tariff Matrix (Rp million / TEU · Tabel D.4)")
+    st.markdown("#### Matriks tarif freight (Rp jt/TEU, Tabel D.4)")
     tar_rows = []
     for o, d in ds.od_pairs:
         def_t = ref_ds.tariff_idr_m.get((o, d), ds.tariff_idr_m[(o, d)])
@@ -866,7 +811,7 @@ def _render_tab_e_financial(rev: int) -> None:
                 operating_days_per_year=int(op_days),
             )
             apply_active_dataset(replace(ds, params=new_params, tariff_idr_m=new_tar))
-            st.success("Financial parameters and freight tariff matrix updated.")
+            st.success("Parameter finansial dan tarif diperbarui.")
             st.rerun()
         except Exception as exc:
             _show_validation_error(exc)
@@ -876,59 +821,46 @@ def _render_tab_f_environmental(rev: int) -> None:
     ds = get_dataset()
     ref_ds = get_reference_dataset()
 
-    st.subheader("F. Environmental Parameters — Emissions & Fuel-Speed Physics")
-    st.caption(
-        "Configure carbon emission intensity factors, cubic/power-law speed-fuel scaling, "
-        "nautical-mile conversion, and sea fuel rate lookup convention."
-    )
+    st.subheader("Parameter lingkungan & konsumsi BBM")
 
     e1, e2, e3 = st.columns(3)
     co2_factor = e1.number_input(
-        "CO₂ Emission Factor (ton CO₂ / ton fuel)",
+        f"Faktor emisi CO₂ (t/t BBM, default {ref_ds.params.co2_emission_factor_ton_per_ton:.3f})",
         min_value=0.0,
         max_value=10.0,
         value=float(ds.params.co2_emission_factor_ton_per_ton),
         step=0.01,
         format="%.3f",
-        help=f"IMO HFO combustion emission factor used in Appendix 2 #6 & #15. Casebook default: {ref_ds.params.co2_emission_factor_ton_per_ton:.3f} t CO₂/t fuel.",
         key=f"inp_env_co2_{rev}",
     )
-    e1.caption(f"Default: `{ref_ds.params.co2_emission_factor_ton_per_ton:.3f} t CO₂/t HFO`")
-
     speed_exp = e2.number_input(
-        "Speed–Fuel Exponent (α)",
+        f"Eksponen kecepatan-BBM α (default {ref_ds.params.speed_fuel_exponent:.2f})",
         min_value=0.5,
         max_value=5.0,
         value=float(ds.params.speed_fuel_exponent),
         step=0.1,
         format="%.2f",
-        help=f"Power-law exponent in f(v) = f_ref * (v / v_ref)^α. Casebook default: {ref_ds.params.speed_fuel_exponent:.2f}.",
         key=f"inp_env_exp_{rev}",
     )
-    e2.caption(f"Default: `{ref_ds.params.speed_fuel_exponent:.2f}`")
-
     nm_km = e3.number_input(
-        "Nautical Mile to km Factor (km/nm)",
+        f"Konversi km/nm (default {ref_ds.params.nm_to_km_conversion:.3f})",
         min_value=0.5,
         max_value=5.0,
         value=float(ds.params.nm_to_km_conversion),
         step=0.001,
         format="%.3f",
-        help=f"Used in KPI 7 Emission Intensity denominator (TEU-km). Standard international value: {ref_ds.params.nm_to_km_conversion:.3f} km/nm.",
         key=f"inp_env_nm_{rev}",
     )
-    e3.caption(f"Default: `{ref_ds.params.nm_to_km_conversion:.3f} km/nm`")
 
     fuel_conv = st.selectbox(
-        "Sea Fuel Consumption Calculation Convention",
+        "Metode perhitungan BBM laut",
         options=[FuelRateMode.POWER_LAW.value, FuelRateMode.TABLE_D5A.value],
         index=0 if st.session_state.fuel_rate_mode == FuelRateMode.POWER_LAW.value else 1,
-        format_func=lambda x: "Exact Power Law f_ref*(v/v_ref)^α (0.000% Official Baseline Parity)" if x == "power_law" else "Tabel D.5a Rounded Table Values (2 decimals)",
-        help="Default is Exact Power Law, which reproduces Tabel D.10a baseline fuel (18,068 t) and CO₂ (56,264 t) exactly.",
+        format_func=lambda x: "Exact Power Law f_ref*(v/v_ref)^α (sesuai baseline 18.068 t)" if x == "power_law" else "Nilai pembulatan Tabel D.5a (2 desimal)",
         key=f"sel_env_fuel_mode_{rev}",
     )
     propagate_exp = st.checkbox(
-        "Recompute vessel speed-option sea fuel rates when Speed–Fuel Exponent changes",
+        "Hitung ulang konsumsi BBM laut saat eksponen α diubah",
         value=True,
         key=f"chk_env_prop_exp_{rev}",
     )
@@ -956,7 +888,7 @@ def _render_tab_f_environmental(rev: int) -> None:
                 nm_to_km_conversion=float(nm_km),
             )
             apply_active_dataset(replace(ds, params=new_params, vessels=new_vessels))
-            st.success("Environmental parameters updated.")
+            st.success("Parameter lingkungan diperbarui.")
             st.rerun()
         except Exception as exc:
             _show_validation_error(exc)
@@ -966,46 +898,34 @@ def _render_tab_g_constraints(rev: int) -> None:
     ds = get_dataset()
     ref_ds = get_reference_dataset()
 
-    st.subheader("G. Operational Constraints — Transit, Capacity, Route–Vessel Rules & Service Floors")
-    st.caption(
-        "Edit network-wide operational limits, permitted route–vessel pairings, port draft restrictions, "
-        "transshipment hub restrictions, fleet limits, and port service requirements."
-    )
+    st.subheader("Batasan operasional jaringan")
 
     c1, c2, c3 = st.columns(3)
     max_transit = c1.number_input(
-        "Max One-Way Transit Time (days)",
+        f"Batas transit sekali jalan (hari, default {ref_ds.kpi_targets.max_one_way_transit_days:.1f})",
         min_value=1.0,
         max_value=60.0,
         value=float(ds.kpi_targets.max_one_way_transit_days),
         step=0.5,
         format="%.1f",
-        help=f"Maximum allowable one-way route transit time (Appendix 2 #4 & KPI 8). Casebook default: {ref_ds.kpi_targets.max_one_way_transit_days:.1f} days.",
         key=f"inp_con_transit_{rev}",
     )
-    c1.caption(f"Default: `{ref_ds.kpi_targets.max_one_way_transit_days:.1f} days`")
-
     max_slot_pct = c2.number_input(
-        "Max Leg Slot Utilization Cap (%)",
+        f"Batas isi slot per leg (%, default {100.0*ref_ds.params.max_slot_utilization_fraction:.0f}%)",
         min_value=10.0,
         max_value=100.0,
         value=round(100.0 * ds.params.max_slot_utilization_fraction, 1),
         step=1.0,
         format="%.1f",
-        help=f"Effective usable vessel slot cap per leg (Appendix 2 #10). Casebook default: {100.0*ref_ds.params.max_slot_utilization_fraction:.1f}%.",
         key=f"inp_con_slot_{rev}",
     )
-    c2.caption(f"Default: `{100.0 * ref_ds.params.max_slot_utilization_fraction:.1f}%`")
-
     freq_options = [1, 2, 3]
     allowed_freqs = c3.multiselect(
-        "Allowed Weekly Frequencies (trips/wk)",
+        f"Frekuensi mingguan diizinkan (default {list(ref_ds.allowed_frequencies)})",
         options=freq_options,
         default=[f for f in ds.allowed_frequencies if f in freq_options] or [1, 2],
-        help=f"Permitted weekly departure frequencies per active route. Casebook default: {list(ref_ds.allowed_frequencies)}.",
         key=f"ms_con_freqs_{rev}",
     )
-    c3.caption(f"Default: `{list(ref_ds.allowed_frequencies)}`")
 
     st.markdown("#### Allowed Route–Vessel Combinations (R1–R8)")
     rv_rows = []
@@ -1138,150 +1058,118 @@ def _render_tab_h_kpi_targets(rev: int) -> None:
     kt = ds.kpi_targets
     rkt = ref_ds.kpi_targets
 
-    st.subheader("H. KPI Targets — Official Casebook vs User-Modified Thresholds")
-    st.caption(
-        "Edit any of the eight mandatory KPI targets. The table below explicitly distinguishes "
-        "Official LNC 2027 Casebook targets from User-Modified targets."
-    )
+    st.subheader("Target 8 KPI wajib (Tabel C.1)")
 
     kpi_diff_rows = diff_kpi_targets(rkt, kt)
     n_mod_kpi = sum(1 for r in kpi_diff_rows if r["is_modified"])
-    if n_mod_kpi == 0:
-        st.success("All 8 KPI targets currently match the Official LNC 2027 Casebook (Tabel C.1).")
+    if n_mod_kpi > 0:
+        st.warning(f"{n_mod_kpi} target KPI sedang diubah dari nilai Casebook LNC 2027.")
     else:
-        st.warning(f"{n_mod_kpi} KPI threshold(s) have been customized by the user (highlighted as 'User Modified').")
+        st.caption("Semua 8 target KPI sesuai dengan Casebook LNC 2027 (Tabel C.1).")
 
     disp_df = pd.DataFrame(
         [{k: v for k, v in row.items() if k != "is_modified"} for row in kpi_diff_rows]
     )
     st.dataframe(disp_df, width="stretch", hide_index=True)
 
-    st.markdown("#### Edit KPI Targets")
+    st.markdown("#### Ubah target KPI")
     col_l, col_r = st.columns(2)
     with col_l:
         k1 = st.number_input(
-            "KPI 1 · Max Cost per Transported TEU (Rp M/TEU)",
+            f"KPI 1 Maks Cost per TEU (Rp jt, default ≤ {rkt.max_cost_per_teu_idr_m:.2f})",
             min_value=1.0,
             max_value=100.0,
             value=float(kt.max_cost_per_teu_idr_m),
             step=0.1,
             format="%.2f",
-            help=f"Upper bound on annual cost / annual shipped TEU. Official Casebook: <= {rkt.max_cost_per_teu_idr_m:.2f} Rp M/TEU.",
             key=f"inp_kpi1_{rev}",
         )
-        st.caption(f"Official Casebook Default: `<= {rkt.max_cost_per_teu_idr_m:.2f} Rp M/TEU`")
-
         k2_b = st.number_input(
-            "KPI 2 · Max Total Annual Operating Cost (Rp Billion/yr)",
+            f"KPI 2 Maks Biaya Operasi (Rp M/thn, default ≤ {rkt.max_annual_cost_idr_m/1000.0:.1f})",
             min_value=10.0,
             max_value=5000.0,
             value=round(kt.max_annual_cost_idr_m / 1000.0, 2),
             step=5.0,
             format="%.2f",
-            help=f"Upper bound on total annual operating cost. Official Casebook: <= Rp {rkt.max_annual_cost_idr_m/1000.0:.1f} B/yr.",
             key=f"inp_kpi2_{rev}",
         )
-        st.caption(f"Official Casebook Default: `<= Rp {rkt.max_annual_cost_idr_m/1000.0:.1f} B/yr`")
-
         k3_pct = st.number_input(
-            "KPI 3 · Min Total Laden Slot Utilization (%)",
+            f"KPI 3 Min Slot Util Total (%, default ≥ {100.0*rkt.min_total_slot_util:.1f}%)",
             min_value=0.0,
             max_value=100.0,
             value=round(100.0 * kt.min_total_slot_util, 2),
             step=1.0,
             format="%.1f",
-            help=f"Minimum total network laden slot utilization (TEU-nm basis). Official Casebook: >= {100.0*rkt.min_total_slot_util:.1f}%.",
             key=f"inp_kpi3_{rev}",
         )
-        st.caption(f"Official Casebook Default: `>= {100.0 * rkt.min_total_slot_util:.1f}%`")
-
         k4_pct = st.number_input(
-            "KPI 4 · Min Return-Leg Laden Slot Utilization (%)",
+            f"KPI 4 Min Slot Util Arah Balik (%, default ≥ {100.0*rkt.min_return_slot_util:.1f}%)",
             min_value=0.0,
             max_value=100.0,
             value=round(100.0 * kt.min_return_slot_util, 2),
             step=1.0,
             format="%.1f",
-            help=f"Minimum return-leg slot utilization (TEU-nm basis). Official Casebook: >= {100.0*rkt.min_return_slot_util:.1f}%.",
             key=f"inp_kpi4_{rev}",
         )
-        st.caption(f"Official Casebook Default: `>= {100.0 * rkt.min_return_slot_util:.1f}%`")
-
         k5_tot = st.number_input(
-            "KPI 5a · Min Total Network Demand Fulfillment (%)",
+            f"KPI 5a Min Pemenuhan Total (%, default ≥ {100.0*rkt.min_total_demand_fulfillment:.0f}%)",
             min_value=0.0,
             max_value=100.0,
             value=round(100.0 * kt.min_total_demand_fulfillment, 2),
             step=1.0,
             format="%.1f",
-            help=f"Minimum overall network demand fulfillment. Official Casebook: >= {100.0*rkt.min_total_demand_fulfillment:.1f}%.",
             key=f"inp_kpi5a_{rev}",
         )
-        st.caption(f"Official Casebook Default: `>= {100.0 * rkt.min_total_demand_fulfillment:.1f}%`")
 
     with col_r:
         k5_3tp = st.number_input(
-            "KPI 5b · Min 3TP Priority Port Fulfillment (%)",
+            f"KPI 5b Min Pemenuhan 3TP (%, default ≥ {100.0*rkt.min_3tp_port_fulfillment:.0f}%)",
             min_value=0.0,
             max_value=100.0,
             value=round(100.0 * kt.min_3tp_port_fulfillment, 2),
             step=1.0,
             format="%.1f",
-            help=f"Minimum fulfillment for 3TP ports ({', '.join(ref_ds.priority_3tp_ports)}). Official Casebook: >= {100.0*rkt.min_3tp_port_fulfillment:.1f}%.",
             key=f"inp_kpi5b_{rev}",
         )
-        st.caption(f"Official Casebook Default: `>= {100.0 * rkt.min_3tp_port_fulfillment:.1f}%`")
-
         k5_oth = st.number_input(
-            "KPI 5c · Min Other Port Fulfillment (%)",
+            f"KPI 5c Min Pemenuhan Pelabuhan Lain (%, default ≥ {100.0*rkt.min_other_port_fulfillment:.0f}%)",
             min_value=0.0,
             max_value=100.0,
             value=round(100.0 * kt.min_other_port_fulfillment, 2),
             step=1.0,
             format="%.1f",
-            help=f"Minimum fulfillment for non-3TP ports. Official Casebook: >= {100.0*rkt.min_other_port_fulfillment:.1f}%.",
             key=f"inp_kpi5c_{rev}",
         )
-        st.caption(f"Official Casebook Default: `>= {100.0 * rkt.min_other_port_fulfillment:.1f}%`")
-
         k6 = st.number_input(
-            "KPI 6 · Max Annual Operational CO₂ Emissions (ton/yr)",
+            f"KPI 6 Maks Emisi CO₂ (t/thn, default ≤ {rkt.max_annual_co2_ton:,.0f})",
             min_value=1000.0,
             max_value=500_000.0,
             value=float(kt.max_annual_co2_ton),
             step=500.0,
             format="%.0f",
-            help=f"Upper bound on annual CO₂ emissions. Official Casebook: <= {rkt.max_annual_co2_ton:,.0f} ton/yr.",
             key=f"inp_kpi6_{rev}",
         )
-        st.caption(f"Official Casebook Default: `<= {rkt.max_annual_co2_ton:,.0f} ton/yr`")
-
         k7 = st.number_input(
-            "KPI 7 · Max Emission Intensity (kg CO₂ / TEU-km)",
+            f"KPI 7 Maks Intensitas Emisi (kg/TEU-km, default ≤ {rkt.max_emission_intensity_kg_per_teu_km:.2f})",
             min_value=0.05,
             max_value=5.0,
             value=float(kt.max_emission_intensity_kg_per_teu_km),
             step=0.01,
             format="%.3f",
-            help=f"Upper bound on carbon intensity per direct TEU-km. Official Casebook: <= {rkt.max_emission_intensity_kg_per_teu_km:.2f} kg CO₂/TEU-km.",
             key=f"inp_kpi7_{rev}",
         )
-        st.caption(f"Official Casebook Default: `<= {rkt.max_emission_intensity_kg_per_teu_km:.2f} kg CO₂/TEU-km`")
-
         k8 = st.number_input(
-            "KPI 8 · Max One-Way Transit Time (days)",
+            f"KPI 8 Maks Waktu Transit (hari, default ≤ {rkt.max_one_way_transit_days:.1f})",
             min_value=1.0,
             max_value=60.0,
             value=float(kt.max_one_way_transit_days),
             step=0.5,
             format="%.1f",
-            help=f"Maximum one-way transit time across active routes (zero port call & transit violations required). Official Casebook: <= {rkt.max_one_way_transit_days:.1f} days.",
             key=f"inp_kpi8_{rev}",
         )
-        st.caption(f"Official Casebook Default: `<= {rkt.max_one_way_transit_days:.1f} days`")
 
     sync_ports = st.checkbox(
-        "Synchronize per-port minimum fulfillment floors whenever KPI 5b (3TP) or KPI 5c (Other) changes",
+        "Sinkronkan batas minimum per pelabuhan saat KPI 5b atau 5c diubah",
         value=True,
         key=f"chk_sync_kpi5_ports_{rev}",
     )
@@ -1303,7 +1191,7 @@ def _render_tab_h_kpi_targets(rev: int) -> None:
             )
             updated = apply_kpi_target_updates(ds, new_kt, sync_port_floors=sync_ports)
             apply_active_dataset(updated)
-            st.success("KPI targets updated on active dataset.")
+            st.success("Target KPI diperbarui.")
             st.rerun()
         except Exception as exc:
             _show_validation_error(exc)
@@ -1311,7 +1199,7 @@ def _render_tab_h_kpi_targets(rev: int) -> None:
     if b2.button("Restore Official Casebook KPI Targets Only", width="stretch", key=f"btn_restore_kpis_{rev}"):
         updated = apply_kpi_target_updates(ds, rkt, sync_port_floors=True)
         apply_active_dataset(updated)
-        st.toast("Restored all 8 KPI targets to Official LNC 2027 Casebook values.")
+        st.toast("Target 8 KPI dikembalikan ke nilai Casebook LNC 2027.")
         st.rerun()
 
 
@@ -1321,11 +1209,8 @@ def _render_tab_i_reference() -> None:
     ref_base = get_reference_baseline_evaluation(st.session_state.fuel_rate_mode)
     act_base, ok_on_active, note = get_baseline_evaluation_status(st.session_state.fuel_rate_mode)
 
-    st.subheader("I. Official Casebook Baseline Reference, Distances & Appendix 2 Audit")
-    st.caption(
-        "The official LNC 2027 baseline configuration (R1: Type L @ 14 kn, 1x/wk; R7: Type M @ 12 kn, 1x/wk) "
-        "is preserved verbatim for validation and never overwritten by user edits."
-    )
+    st.subheader("Referensi baseline & matriks jarak")
+    st.caption("Konfigurasi baseline resmi (R1 kapal L di 14 kn 1x/mgg, R7 kapal M di 12 kn 1x/mgg) dijaga tetap sebagai pembanding.")
 
     b_rows = [
         {
@@ -1373,14 +1258,14 @@ def _render_tab_i_reference() -> None:
         st.info(note)
     st.dataframe(pd.DataFrame(b_rows), width="stretch", hide_index=True)
 
-    st.markdown("#### Symmetric Sea-Lane Distance Matrix (nm · Tabel D.2)")
+    st.markdown("#### Matriks jarak laut (nm, Tabel D.2)")
     dist_df = pd.DataFrame(
         {d: [ds.distance_nm[(o, d)] for o in ds.port_order] for d in ds.port_order},
         index=list(ds.port_order),
     )
     st.dataframe(dist_df, width="stretch")
 
-    with st.expander("Official Appendix 2 Formulas & Casebook Data Audit Log (D-01 to D-06)", expanded=False):
+    with st.expander("Rumus Lampiran 2 & catatan audit (D-01 sampai D-06)", expanded=False):
         st.markdown(
             """
 1. **Distance:** $L(r) = \\sum_{(u,w) \\in E_r^{\\text{out}}} d_{uw}$, $L_{\\text{RT}}(r) = 2 L(r)$.
@@ -1390,7 +1275,7 @@ def _render_tab_i_reference() -> None:
 5. **Fuel & CO₂:** $F_{\\text{RT}} = (2L/v/24)\\phi_{\\text{sea}}(k,v) + (\\sum n_r(p)h(k,p)/24)\\phi_{\\text{port}}(k)$; Annual $= F_{\\text{RT}} \\cdot f \\cdot W$.
 6. **Fleet Cost:** $D_{\\text{yr}} \\sum_k [n^{\\text{own}}_k c^{\\text{own}}_k + n^{\\text{cht}}_k c^{\\text{cht}}_k + \\lambda_{\\text{lay}} n^{\\text{lay}}_k c^{\\text{own}}_k]$.
 7. **Port Calls, Handling & Transshipment:** Base call cost $\\times \\alpha_p$; OD moves + transshipment $2 c_h(\\text{hub}) + s_{\\text{ts}}$.
-8. **KPI 1–8:** Computed dynamically from the active dataset's parameters and active KPI targets.
+8. **KPI 1-8:** Computed dynamically from the active dataset's parameters and active KPI targets.
             """
         )
         issues_df = pd.DataFrame(
@@ -1405,17 +1290,12 @@ def _render_tab_i_reference() -> None:
         )
         st.dataframe(issues_df, width="stretch", hide_index=True)
 
-    # Keep reference to ref_ds so linter stays happy
     _ = ref_ds
 
 
 def render_input_data() -> None:
-    """Render the dedicated NUSA Input Data & Asumsi page (Screens 10–11)."""
-    render_page_banner(
-        "Input Data & Asumsi",
-        "Kelola matriks permintaan OD, pelabuhan, armada, spesifikasi kapal, biaya, lingkungan, batasan, dan target KPI.",
-        breadcrumb="Input Data",
-    )
+    """Render Input Data & Asumsi page."""
+    render_page_banner("Input Data & Asumsi", "", breadcrumb="Input Data")
 
     _render_dataset_governance_bar()
 
