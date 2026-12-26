@@ -954,7 +954,7 @@ def build_nusa_port_fulfillment_chart(
     return fig
 
 
-def build_topn_tradeoff_scatter(records: list, height: int = 264) -> go.Figure:
+def build_topn_tradeoff_scatter(records: list, height: int = 256) -> go.Figure:
     """Trade-off Top-N scatter (Cost/TEU vs CO2) colored by route family."""
     family_colors = {
         "Hybrid": "#0F2C40",
@@ -980,6 +980,9 @@ def build_topn_tradeoff_scatter(records: list, height: int = 264) -> go.Figure:
         )
         return f"{r_txt} ({f_txt})"
 
+    def _fmt_id(val: float, decimals: int) -> str:
+        return f"{val:.{decimals}f}".replace(".", ",")
+
     all_x = [r.evaluation.cost_per_teu_idr_m for r in records]
     all_y = [r.evaluation.annual_co2_ton / 1000.0 for r in records]
     x_min, x_max = (min(all_x), max(all_x)) if all_x else (10.5, 11.5)
@@ -998,7 +1001,11 @@ def build_topn_tradeoff_scatter(records: list, height: int = 264) -> go.Figure:
                 x=[r1.cost_per_teu_idr_m],
                 y=[r1.annual_co2_ton / 1000.0],
                 mode="markers",
-                marker=dict(size=22, color="rgba(47, 184, 183, 0.22)", line=dict(color="#2FB8B7", width=1.6)),
+                marker=dict(
+                    size=22,
+                    color="rgba(47, 184, 183, 0.22)",
+                    line=dict(color="#2FB8B7", width=1.6),
+                ),
                 hoverinfo="skip",
                 showlegend=False,
             )
@@ -1016,38 +1023,49 @@ def build_topn_tradeoff_scatter(records: list, height: int = 264) -> go.Figure:
                 name=fam,
                 text=[f"<b>#{rank}</b>" if rank == 1 else (f"#{rank}" if rank <= 3 else "") for rank, _ in pts],
                 textposition="top center",
-                textfont=dict(size=12, color="#0F2C40"),
+                textfont=dict(size=11, color="#0F2C40"),
                 marker=dict(
                     size=[13 if rank == 1 else (10 if rank <= 3 else 8.5) for rank, _ in pts],
                     color=col,
-                    line=dict(color="#FFFFFF", width=1.5),
+                    line=dict(color="#FFFFFF", width=1.6),
                 ),
                 hovertemplate=(
                     "<b>#%{customdata[0]} · %{customdata[1]}</b><br>"
                     "%{customdata[2]}<br>"
-                    "Biaya: <b>Rp %{x:.2f} jt</b> · CO₂: <b>%{y:.1f} rb t</b>"
+                    "<b>Rp %{customdata[3]} jt/TEU</b><br>"
+                    "<b>%{customdata[4]} rb t CO₂</b>"
                     "<extra></extra>"
                 ),
-                customdata=[[rank, fam, _short_routes_and_fleet(r)] for rank, r in pts],
+                customdata=[
+                    [
+                        rank,
+                        fam,
+                        _short_routes_and_fleet(r),
+                        _fmt_id(r.evaluation.cost_per_teu_idr_m, 2),
+                        _fmt_id(r.evaluation.annual_co2_ton / 1000.0, 1),
+                    ]
+                    for rank, r in pts
+                ],
             )
         )
 
     fig.update_layout(
         height=height,
-        margin=dict(l=46, r=12, t=30, b=40),
+        margin=dict(l=44, r=12, t=34, b=38),
         plot_bgcolor="#FAFDFE",
         paper_bgcolor="#FFFFFF",
-        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12, color="#0F2C40"),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=11, color="#0F2C40"),
         hovermode="closest",
         hoverdistance=14,
         hoverlabel=dict(
-            bgcolor="rgba(15, 44, 64, 0.94)",
+            bgcolor="rgba(15, 44, 64, 0.95)",
             bordercolor="#2FB8B7",
             align="left",
-            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12, color="#FFFFFF"),
+            namelength=0,
+            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=11, color="#FFFFFF"),
         ),
         xaxis=dict(
-            title=dict(text="Cost/TEU (Rp jt)", font=dict(size=12, color="#4E6778"), standoff=6),
+            title=dict(text="Cost/TEU (Rp jt)", font=dict(size=11, color="#4E6778"), standoff=6),
             range=x_range,
             nticks=5,
             showgrid=True,
@@ -1057,16 +1075,11 @@ def build_topn_tradeoff_scatter(records: list, height: int = 264) -> go.Figure:
             linecolor="#BDD4DF",
             mirror=True,
             zeroline=False,
-            showspikes=True,
-            spikemode="across",
-            spikesnap="data",
-            spikethickness=1,
-            spikecolor="#94A3B8",
-            spikedash="dot",
-            tickfont=dict(size=12, color="#4E6778"),
+            showspikes=False,
+            tickfont=dict(size=11, color="#4E6778"),
         ),
         yaxis=dict(
-            title=dict(text="CO₂ (rb t/thn)", font=dict(size=12, color="#4E6778"), standoff=6),
+            title=dict(text="CO₂ (rb t/thn)", font=dict(size=11, color="#4E6778"), standoff=6),
             range=y_range,
             nticks=5,
             showgrid=True,
@@ -1076,23 +1089,21 @@ def build_topn_tradeoff_scatter(records: list, height: int = 264) -> go.Figure:
             linecolor="#BDD4DF",
             mirror=True,
             zeroline=False,
-            showspikes=True,
-            spikemode="across",
-            spikesnap="data",
-            spikethickness=1,
-            spikecolor="#94A3B8",
-            spikedash="dot",
-            tickfont=dict(size=12, color="#4E6778"),
+            showspikes=False,
+            tickfont=dict(size=11, color="#4E6778"),
         ),
         legend=dict(
             orientation="h",
             yanchor="bottom",
             y=1.03,
-            xanchor="left",
-            x=0.0,
-            font=dict(size=12, color="#244559"),
+            xanchor="center",
+            x=0.5,
+            font=dict(size=11, color="#244559"),
             bgcolor="rgba(255,255,255,0)",
+            borderwidth=0,
             itemsizing="constant",
+            itemwidth=30,
+            tracegroupgap=6,
         ),
     )
     return fig

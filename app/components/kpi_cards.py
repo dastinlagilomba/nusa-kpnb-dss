@@ -1202,6 +1202,392 @@ CUSTOM_CSS = """
         border-radius: 2px;
         z-index: 2;
     }
+
+    /* =====================================================================
+       CONFIGURATION EXPLORER: RANKING LEADERBOARD & COMPARISON MATRIX
+       ===================================================================== */
+    .nusa-rchip-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+    }
+    .nusa-rchip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: #F6FAFB;
+        border: 1px solid #DCE7EC;
+        font-size: var(--fs-sm);
+        line-height: 1.15rem;
+        color: var(--text-primary);
+        white-space: nowrap;
+    }
+    .nusa-rchip-code {
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+    .nusa-rchip-meta {
+        font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;
+        font-weight: 500;
+        color: var(--text-muted);
+    }
+    .nusa-rdot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        display: inline-block;
+        flex-shrink: 0;
+    }
+
+    /* Ranking Leaderboard Table */
+    .nusa-rank-scroll {
+        max-height: 440px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        border: 1px solid #E4EEF2;
+        border-radius: 10px;
+        background: #FFFFFF;
+        margin: 4px 0 12px 0;
+    }
+    .stMarkdown table.nusa-rank-tbl,
+    table.nusa-rank-tbl {
+        width: 100% !important;
+        margin: 0 !important;
+        border-collapse: collapse !important;
+        border: none !important;
+        table-layout: fixed;
+    }
+    .stMarkdown table.nusa-rank-tbl thead th,
+    table.nusa-rank-tbl thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #F6FAFB !important;
+        border: none !important;
+        border-bottom: 1.5px solid #DCE7EC !important;
+        padding: 10px 8px !important;
+        font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        color: var(--text-muted);
+        text-align: left;
+        white-space: nowrap;
+    }
+    .stMarkdown table.nusa-rank-tbl thead th.r-num,
+    .stMarkdown table.nusa-rank-tbl tbody td.r-num,
+    table.nusa-rank-tbl thead th.r-num,
+    table.nusa-rank-tbl tbody td.r-num {
+        text-align: right;
+    }
+    .stMarkdown table.nusa-rank-tbl thead th.r-ctr,
+    .stMarkdown table.nusa-rank-tbl tbody td.r-ctr,
+    table.nusa-rank-tbl thead th.r-ctr,
+    table.nusa-rank-tbl tbody td.r-ctr {
+        text-align: center;
+        padding-left: 6px !important;
+        padding-right: 6px !important;
+    }
+    .stMarkdown table.nusa-rank-tbl tbody td,
+    table.nusa-rank-tbl tbody td {
+        padding: 10px 8px !important;
+        border: none !important;
+        border-bottom: 1px solid #EEF5F7 !important;
+        vertical-align: middle;
+        font-size: var(--fs-sm);
+        color: var(--text-primary);
+        background: #FFFFFF;
+        overflow: hidden;
+    }
+    .stMarkdown table.nusa-rank-tbl tbody tr:last-child td,
+    table.nusa-rank-tbl tbody tr:last-child td {
+        border-bottom: none !important;
+    }
+    .stMarkdown table.nusa-rank-tbl tbody tr:hover td,
+    table.nusa-rank-tbl tbody tr:hover td {
+        background: #F8FCFD;
+    }
+    .stMarkdown table.nusa-rank-tbl tbody tr.nusa-rank-top1 td,
+    table.nusa-rank-tbl tbody tr.nusa-rank-top1 td {
+        background: #F4FAFA;
+    }
+    .stMarkdown table.nusa-rank-tbl tbody tr.nusa-rank-top1:hover td,
+    table.nusa-rank-tbl tbody tr.nusa-rank-top1:hover td {
+        background: #ECF7F8;
+    }
+    .nusa-rank-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 30px;
+        padding: 2px 7px;
+        border-radius: var(--rad-pill);
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        font-size: var(--fs-sm);
+        font-weight: 700;
+        line-height: 1.15rem;
+        font-variant-numeric: tabular-nums;
+    }
+    .nusa-rank-pill-1 {
+        background: var(--nusa-night);
+        color: #FFFFFF;
+    }
+    .nusa-rank-pill-top {
+        background: #E6F5F6;
+        color: var(--nusa-night);
+        border: 1px solid #C6E6E8;
+    }
+    .nusa-rank-pill-muted {
+        background: #EEF5F7;
+        color: var(--text-secondary);
+        border: 1px solid #DCE7EC;
+    }
+    .nusa-rank-num {
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+    }
+    .nusa-rank-sub {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 4px;
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .nusa-rank-id {
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        font-weight: 600;
+        color: var(--text-secondary);
+        font-variant-numeric: tabular-nums;
+    }
+    .nusa-rank-val {
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        font-size: var(--fs-md);
+        font-weight: 700;
+        color: var(--text-primary);
+        line-height: 1.2rem;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .nusa-rank-val-sm {
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        font-size: var(--fs-sm);
+        font-weight: 700;
+        color: var(--text-primary);
+        line-height: 1.15rem;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .nusa-rank-delta {
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        line-height: 1.05rem;
+        margin-top: 2px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .nusa-fleet-cell {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .nusa-fleet-ico {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 20px;
+        border-radius: 6px;
+        background: var(--nusa-night);
+        flex-shrink: 0;
+    }
+    .nusa-micro-track {
+        height: 5px;
+        background: #E6F0F3;
+        border-radius: var(--rad-pill);
+        overflow: hidden;
+        margin-top: 4px;
+    }
+    .nusa-micro-fill {
+        height: 5px;
+        border-radius: var(--rad-pill);
+    }
+    .nusa-kpi-ok {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        font-size: var(--fs-sm);
+        font-weight: 700;
+        color: var(--text-primary);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    /* Side-by-Side Comparison Matrix */
+    .nusa-cmp-wrap {
+        border: 1px solid #E4EEF2;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #FFFFFF;
+        margin: 8px 0 12px 0;
+    }
+    .stMarkdown table.nusa-cmp-tbl,
+    table.nusa-cmp-tbl {
+        width: 100% !important;
+        margin: 0 !important;
+        border-collapse: collapse !important;
+        border: none !important;
+        table-layout: fixed;
+    }
+    .stMarkdown table.nusa-cmp-tbl thead th,
+    table.nusa-cmp-tbl thead th {
+        background: #F6FAFB !important;
+        border: none !important;
+        border-bottom: 1.5px solid #DCE7EC !important;
+        border-left: 1px solid #E8F0F3 !important;
+        padding: 12px !important;
+        vertical-align: top;
+        text-align: left;
+    }
+    .stMarkdown table.nusa-cmp-tbl thead th:first-child,
+    table.nusa-cmp-tbl thead th:first-child {
+        border-left: none !important;
+        vertical-align: bottom;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+    .stMarkdown table.nusa-cmp-tbl thead th.nusa-cmp-lead,
+    table.nusa-cmp-tbl thead th.nusa-cmp-lead {
+        background: #ECF7F8 !important;
+    }
+    .nusa-cmp-plan-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+    .nusa-cmp-plan-id {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        font-size: var(--fs-md);
+        font-weight: 700;
+        color: var(--text-primary);
+        white-space: nowrap;
+    }
+    .nusa-cmp-wins {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        color: var(--text-muted);
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+    .nusa-cmp-wins-lead {
+        color: var(--status-pos);
+        font-weight: 700;
+    }
+    .nusa-cmp-plan-meta {
+        margin-top: 6px;
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .stMarkdown table.nusa-cmp-tbl tbody td,
+    table.nusa-cmp-tbl tbody td {
+        padding: 10px 12px !important;
+        border: none !important;
+        border-bottom: 1px solid #EEF5F7 !important;
+        border-left: 1px solid #EEF5F7 !important;
+        vertical-align: middle;
+        background: #FFFFFF;
+    }
+    .stMarkdown table.nusa-cmp-tbl tbody td:first-child,
+    table.nusa-cmp-tbl tbody td:first-child {
+        border-left: none !important;
+        background: #FFFFFF;
+    }
+    .stMarkdown table.nusa-cmp-tbl tbody tr:last-child td,
+    table.nusa-cmp-tbl tbody tr:last-child td {
+        border-bottom: none !important;
+    }
+    .stMarkdown table.nusa-cmp-tbl tbody td.nusa-cmp-win,
+    table.nusa-cmp-tbl tbody td.nusa-cmp-win {
+        background: #ECFDF5 !important;
+    }
+    .nusa-cmp-metric-lbl {
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        font-size: var(--fs-md);
+        font-weight: 600;
+        color: var(--text-primary);
+        line-height: 1.2rem;
+    }
+    .nusa-cmp-metric-unit {
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        line-height: 1.05rem;
+        margin-top: 2px;
+    }
+    .nusa-cmp-val-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px;
+    }
+    .nusa-cmp-val {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        font-size: var(--fs-md);
+        font-weight: 600;
+        color: var(--text-primary);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .nusa-cmp-win .nusa-cmp-val {
+        font-weight: 700;
+        color: var(--nusa-night);
+    }
+    .nusa-cmp-delta {
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .nusa-cmp-bar-bg {
+        height: 5px;
+        background: #E6F0F3;
+        border-radius: var(--rad-pill);
+        overflow: hidden;
+        margin-top: 6px;
+    }
+    .nusa-cmp-win .nusa-cmp-bar-bg {
+        background: #D1EFE3;
+    }
+    .nusa-cmp-bar-fill {
+        height: 5px;
+        border-radius: var(--rad-pill);
+    }
 </style>
 """
 
@@ -1527,6 +1913,69 @@ def render_vessel_class_badge(vclass: str, status: str = "owned") -> str:
         f'<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">'
         f'{icon}<b style="font-family:\'Plus Jakarta Sans\',sans-serif;color:#0F2C40;">{vclass}</b></span>'
     )
+
+
+NUSA_ROUTE_DOT_COLORS: dict[str, str] = {
+    "R1": "#0F2C40",
+    "R2": "#0F2C40",
+    "R3": "#22738C",
+    "R4": "#2FB8B7",
+    "R5": "#1B5E75",
+    "R6": "#52B7B8",
+    "R7": "#22738C",
+    "R8": "#3BC3C2",
+}
+
+
+def render_route_mode_chips_html(active_modes, include_speed: bool = True) -> str:
+    """Render compact map-color-coded route chips (e.g. ● R2 M 10,5) in a single-line HTML string."""
+    chips: list[str] = []
+    for m in sorted(active_modes, key=lambda x: x.route_code):
+        rcol = NUSA_ROUTE_DOT_COLORS.get(m.route_code, "#22738C")
+        spd_s = fmt_id_num(m.speed_kn, 1).replace(",0", "")
+        freq_s = f"·{m.frequency_per_week}x" if m.frequency_per_week > 1 else ""
+        meta_txt = f"{m.vessel_type} {spd_s}{freq_s}" if include_speed else f"{m.vessel_type}"
+        tip = f"{m.route_code}: Kelas {m.vessel_type} @ {spd_s} kn ({m.frequency_per_week}x/mgg)"
+        chips.append(
+            f'<span class="nusa-rchip" title="{tip}">'
+            f'<span class="nusa-rdot" style="background:{rcol};"></span>'
+            f'<span class="nusa-rchip-code">{m.route_code}</span>'
+            f'<span class="nusa-rchip-meta">{meta_txt}</span>'
+            f'</span>'
+        )
+    return f'<div class="nusa-rchip-group">{"".join(chips)}</div>'
+
+
+def render_compact_fleet_badge_html(ev: NetworkEvaluation) -> str:
+    """Compact ship icon + class mix (e.g. 6M + 5S) and total vessel count matching Overview vessel iconography."""
+    mix_parts = [
+        f"{ev.fleet.by_type[k].required}{k}"
+        for k in ("L", "M", "S")
+        if k in ev.fleet.by_type and ev.fleet.by_type[k].required > 0
+    ]
+    mix_txt = " + ".join(mix_parts) if mix_parts else "-"
+    total_ships = sum(fb.required for fb in ev.fleet.by_type.values())
+    cht_ships = sum(fb.chartered for fb in ev.fleet.by_type.values())
+    sub_txt = f"{total_ships} kapal ({cht_ships} sewa)" if cht_ships > 0 else f"{total_ships} kapal"
+    ship_svg = (
+        '<svg width="17" height="12" viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg">'
+        '<rect x="3.5" y="4.5" width="4" height="5" rx="0.8" fill="#DCF1F3"/>'
+        '<rect x="4.5" y="2.5" width="2" height="2" rx="0.4" fill="#DCF1F3"/>'
+        '<rect x="8.8" y="6.2" width="5.2" height="3.3" rx="0.7" fill="#83E7DE"/>'
+        '<rect x="14.7" y="6.8" width="3.5" height="2.7" rx="0.6" fill="#83E7DE" opacity="0.85"/>'
+        '<path d="M2 10.2H21.6L19.4 13.8C19 14.3 18.4 14.6 17.8 14.6H5.2C4.5 14.6 3.9 14.2 3.5 13.6L2 10.2Z" fill="#FFFFFF"/>'
+        '</svg>'
+    )
+    return (
+        f'<div class="nusa-fleet-cell">'
+        f'<span class="nusa-fleet-ico" title="Komposisi armada: {mix_txt}">{ship_svg}</span>'
+        f'<div style="min-width:0;">'
+        f'<div class="nusa-rank-val-sm">{mix_txt}</div>'
+        f'<div class="nusa-rank-delta">{sub_txt}</div>'
+        f'</div>'
+        f'</div>'
+    )
+
 
 
 def render_nusa_fleet_grid_html(ev: NetworkEvaluation) -> str:
