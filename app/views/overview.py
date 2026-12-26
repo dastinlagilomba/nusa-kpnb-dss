@@ -18,6 +18,7 @@ from app.components.kpi_cards import (
     render_nusa_stat_strip,
     render_page_banner,
     render_port_sequence_html,
+    render_vessel_class_badge,
 )
 from app.components.nusa_map import render_nusa_network_map
 from app.state import (
@@ -458,27 +459,34 @@ def render_overview() -> None:
 
     with mid_l:
         with st.container(border=True):
-            st.markdown(
-                render_card_header(
-                    "Rute aktif",
-                    meta=f"{len(active_sorted)} dari {len(ds.routes)} rute, transit ≤ {fmt_id_num(t.max_one_way_transit_days, 1)} hr",
-                ),
-                unsafe_allow_html=True,
+            header_html = render_card_header(
+                "Rute aktif",
+                meta=f"{len(active_sorted)} dari {len(ds.routes)} rute, transit ≤ {fmt_id_num(t.max_one_way_transit_days, 1)} hr",
+            )
+            col_head_html = (
+                '<div class="nusa-route-grid nusa-route-head">'
+                '<div>Rute</div>'
+                '<div>Urutan singgah</div>'
+                '<div>Kapal</div>'
+                '<div>Kecepatan</div>'
+                '<div>Frek</div>'
+                '<div>Armada</div>'
+                '<div>Transit</div>'
+                '</div>'
             )
             rows_html = []
             for m in active_sorted:
                 rcol = ROUTE_DOT_COLORS.get(m.route_code, "#22738C")
-                cap = ds.vessels[m.vessel_type].capacity_teu
                 pills = render_port_sequence_html(ds.routes[m.route_code].outbound_sequence, ds.transshipment_ports)
+                ship_badge = render_vessel_class_badge(m.vessel_type, "owned")
                 tr_pct = min(100.0, 100.0 * m.one_way_transit_days / max(t.max_one_way_transit_days, 1e-6))
                 tr_col = "#D97706" if tr_pct >= 90.0 else "#2FB8B7"
                 spd_s = fmt_id_num(m.speed_kn, 1).replace(",0", "")
                 rows_html.append(
-                    f'<div style="display:grid;grid-template-columns:0.45fr 2.35fr 0.95fr 0.55fr 0.55fr 0.65fr 0.9fr;align-items:center;gap:6px;'
-                    f'padding:8px 0;border-bottom:1px solid #EEF5F7;font-size:var(--fs-sm);">'
+                    f'<div class="nusa-route-grid nusa-route-row">'
                     f'<div><span style="display:inline-block;width:7px;height:7px;background:{rcol};border-radius:50%;vertical-align:middle;margin-right:6px;"></span><b>{m.route_code}</b></div>'
                     f'<div>{pills}</div>'
-                    f'<div style="font-weight:600;color:#0F2C40;white-space:nowrap;">{m.vessel_type} ({cap} TEU)</div>'
+                    f'<div>{ship_badge}</div>'
                     f'<div style="font-weight:600;font-variant-numeric:tabular-nums;">{spd_s} kn</div>'
                     f'<div style="color:#4E6778;">{m.frequency_per_week}x/mgg</div>'
                     f'<div style="font-weight:600;font-variant-numeric:tabular-nums;">{m.vessels_required} kapal</div>'
@@ -487,12 +495,44 @@ def render_overview() -> None:
                     f'<div style="height:4px;width:{tr_pct:.1f}%;background:{tr_col};border-radius:999px;"></div></div></div>'
                     f'</div>'
                 )
-            st.markdown("".join(rows_html), unsafe_allow_html=True)
+
+            layup_types = ", ".join(
+                f"{ev.fleet.by_type[vt].layup} kelas {vt}" for vt in ("L", "M", "S") if ev.fleet.by_type[vt].layup > 0
+            )
+            layup_sub = layup_types if layup_types else "Tidak ada"
+            hub_codes = ", ".join(ds.transshipment_ports)
+
+            summary_html = (
+                f'<div>'
+                f'<div class="nusa-route-summary">'
+                f'<div class="nusa-route-sum-tile">'
+                f'<div style="font-size:var(--fs-sm);color:#4E6778;">Armada aktif</div>'
+                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;margin-top:2px;">{total_ships} kapal</div>'
+                f'<div style="font-size:var(--fs-sm);color:#4E6778;">{own_ships} milik · {cht_ships} charter</div>'
+                f'</div>'
+                f'<div class="nusa-route-sum-tile">'
+                f'<div style="font-size:var(--fs-sm);color:#4E6778;">Kapal lay-up</div>'
+                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;margin-top:2px;">{lay_ships} kapal</div>'
+                f'<div style="font-size:var(--fs-sm);color:#4E6778;">{layup_sub}</div>'
+                f'</div>'
+                f'<div class="nusa-route-sum-tile">'
+                f'<div style="font-size:var(--fs-sm);color:#4E6778;">Transit terlama</div>'
+                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;margin-top:2px;">{fmt_id_num(max_transit, 1)} hari</div>'
+                f'<div style="font-size:var(--fs-sm);color:#4E6778;">Batas ≤ {fmt_id_num(t.max_one_way_transit_days, 1)} hari</div>'
+                f'</div>'
+                f'</div>'
+                f'<div class="nusa-route-legend">'
+                f'<span><span class="nusa-port-chip nusa-port-hub" style="margin-right:6px;">HUB</span>Hub transshipment ({hub_codes})</span>'
+                f'<span><span class="nusa-port-chip" style="margin-right:6px;">PORT</span>Pelabuhan cabang</span>'
+                f'</div>'
+                f'</div>'
+            )
+
             st.markdown(
-                f'<div style="display:flex;flex-wrap:wrap;gap:16px;font-size:var(--fs-sm);color:#4E6778;padding-top:10px;">'
-                f'<span><b>{total_ships} beroperasi</b> ({own_ships} milik, {cht_ships} charter)</span>'
-                f'<span><b>{lay_ships} lay-up</b></span>'
-                f'<span><b>Transit terlama:</b> {fmt_id_num(max_transit, 1)} hari</span></div>',
+                f'<div class="nusa-route-wrap">'
+                f'<div>{header_html}{col_head_html}{"".join(rows_html)}</div>'
+                f'{summary_html}'
+                f'</div>',
                 unsafe_allow_html=True,
             )
 
@@ -502,38 +542,56 @@ def render_overview() -> None:
             ring_c = "" if kpi_ok else "nusa-ring-fail"
             base_pass = sum(base_ev.kpi_pass.values())
             sc_ex = "" if kpi_ok else render_exception_badge(f"{8 - n_pass} gagal", level="error")
-            st.markdown(
+
+            cost_sc = max(ev.cost_per_teu_idr_m, t.max_cost_per_teu_idr_m, base_ev.cost_per_teu_idr_m, 1.0) * 1.06
+            ann_sc = max(ev.annual_total_cost_idr_m, t.max_annual_cost_idr_m, base_ev.annual_total_cost_idr_m, 1.0) * 1.06
+            tot_u_sc = max(65.0, ev.total_slot_util_pct * 1.15, 100.0 * t.min_total_slot_util * 1.25)
+            ret_u_sc = max(35.0, ev.return_slot_util_pct * 1.15, 100.0 * t.min_return_slot_util * 1.25)
+            co2_sc = max(ev.annual_co2_ton, t.max_annual_co2_ton, base_ev.annual_co2_ton, 1.0) * 1.06
+            ei_sc = max(ev.emission_intensity_kg_per_teu_km, t.max_emission_intensity_kg_per_teu_km, base_ev.emission_intensity_kg_per_teu_km, 0.1) * 1.06
+
+            # (label, target_str, actual_str, actual_bar_pct, target_tick_pct, passed)
+            kpi_bars = [
+                ("Cost per TEU", f"≤ {fmt_id_num(t.max_cost_per_teu_idr_m, 2)}", fmt_id_num(ev.cost_per_teu_idr_m, 2), 100.0 * ev.cost_per_teu_idr_m / cost_sc, 100.0 * t.max_cost_per_teu_idr_m / cost_sc, ev.kpi_pass["KPI_1_cost_per_teu"]),
+                ("Biaya operasi tahunan", f"≤ {fmt_id_num(t.max_annual_cost_idr_m/1000, 1)}", fmt_id_num(ev.annual_total_cost_idr_m/1000, 1), 100.0 * ev.annual_total_cost_idr_m / ann_sc, 100.0 * t.max_annual_cost_idr_m / ann_sc, ev.kpi_pass["KPI_2_annual_cost"]),
+                ("Slot util total", f"≥ {fmt_id_num(100*t.min_total_slot_util, 1)}%", f"{fmt_id_num(ev.total_slot_util_pct, 1)}%", 100.0 * ev.total_slot_util_pct / tot_u_sc, 100.0 * (100.0 * t.min_total_slot_util) / tot_u_sc, ev.kpi_pass["KPI_3_total_slot_util"]),
+                ("Slot util arah balik", f"≥ {fmt_id_num(100*t.min_return_slot_util, 1)}%", f"{fmt_id_num(ev.return_slot_util_pct, 1)}%", 100.0 * ev.return_slot_util_pct / ret_u_sc, 100.0 * (100.0 * t.min_return_slot_util) / ret_u_sc, ev.kpi_pass["KPI_4_return_slot_util"]),
+                ("Pemenuhan permintaan", f"≥ {100*t.min_total_demand_fulfillment:.0f}%", f"{fmt_id_num(ev.total_demand_fulfillment_pct, 1)}%", ev.total_demand_fulfillment_pct, 100.0 * t.min_total_demand_fulfillment, ev.kpi_pass["KPI_5_demand_fulfillment"]),
+                ("Emisi CO₂", f"≤ {fmt_id_num(t.max_annual_co2_ton, 0)}", fmt_id_num(ev.annual_co2_ton, 0), 100.0 * ev.annual_co2_ton / co2_sc, 100.0 * t.max_annual_co2_ton / co2_sc, ev.kpi_pass["KPI_6_co2_emissions"]),
+                ("Intensitas emisi", f"≤ {fmt_id_num(t.max_emission_intensity_kg_per_teu_km, 3)}", fmt_id_num(ev.emission_intensity_kg_per_teu_km, 3), 100.0 * ev.emission_intensity_kg_per_teu_km / ei_sc, 100.0 * t.max_emission_intensity_kg_per_teu_km / ei_sc, ev.kpi_pass["KPI_7_emission_intensity"]),
+                ("Frekuensi & transit", f"0 (≤{fmt_id_num(t.max_one_way_transit_days, 1)} hr)", f"{ev.total_kpi8_violations}", 100.0 if ev.total_kpi8_violations == 0 else min(100.0, 25.0 * ev.total_kpi8_violations), 99.0 if ev.total_kpi8_violations == 0 else 4.0, ev.kpi_pass["KPI_8_compliance"]),
+            ]
+
+            bar_rows_html = []
+            for lbl, tgt_s, act_s, act_w, tgt_x, ok in kpi_bars:
+                bar_c = "#2FB8B7" if ok else "#DC2626"
+                val_c = "#0F2C40" if ok else "#B91C1C"
+                aw = max(3.0, min(100.0, act_w))
+                tx = max(2.0, min(98.5, tgt_x))
+                bar_rows_html.append(
+                    f'<div class="nusa-sc-row">'
+                    f'<div class="nusa-sc-head">'
+                    f'<span style="color:#0F2C40;font-weight:500;">{lbl}</span>'
+                    f'<span><span style="color:#4E6778;margin-right:6px;">{tgt_s}</span>'
+                    f'<b style="font-family:\'Plus Jakarta Sans\',sans-serif;color:{val_c};font-variant-numeric:tabular-nums;">{act_s}</b></span>'
+                    f'</div>'
+                    f'<div class="nusa-sc-track">'
+                    f'<div class="nusa-sc-fill" style="width:{aw:.1f}%;background:{bar_c};"></div>'
+                    f'<div class="nusa-sc-tgt" style="left:{tx:.1f}%;"></div>'
+                    f'</div></div>'
+                )
+
+            sc_html = (
                 f'{render_card_header("KPI scorecard", meta=f"Baseline {base_pass}/8" if kpi_ok else "", exception_html=sc_ex)}'
-                f'<div class="nusa-ring-wrap {ring_cls}">'
-                f'<div class="nusa-ring {ring_c}">{n_pass}/8</div>'
+                f'<div class="nusa-ring-wrap {ring_cls}" style="padding:10px 12px;margin-bottom:8px;">'
+                f'<div class="nusa-ring {ring_c}" style="width:42px;height:42px;">{n_pass}/8</div>'
                 f'<div><div style="font-weight:700;font-size:var(--fs-md);color:#0F2C40;">'
                 f'{"Semua target Tabel C.1 terpenuhi" if kpi_ok else f"{8 - n_pass} target KPI belum terpenuhi"}</div>'
-                f'<div style="font-size:var(--fs-sm);color:#4E6778;">Kondisi baseline memenuhi {base_pass} dari 8 target</div></div></div>',
-                unsafe_allow_html=True,
+                f'<div style="font-size:var(--fs-sm);color:#4E6778;">Baseline memenuhi {base_pass} dari 8 target</div></div></div>'
+                f'{"".join(bar_rows_html)}'
+                f'<div style="font-size:var(--fs-sm);color:#4E6778;margin-top:8px;">Garis vertikal menandai batas target Tabel C.1.</div>'
             )
-
-            kpi_lines = [
-                ("Cost per TEU", f"≤ {fmt_id_num(t.max_cost_per_teu_idr_m, 2)}", fmt_id_num(ev.cost_per_teu_idr_m, 2), ev.kpi_pass["KPI_1_cost_per_teu"]),
-                ("Biaya operasi tahunan", f"≤ {fmt_id_num(t.max_annual_cost_idr_m/1000, 1)}", fmt_id_num(ev.annual_total_cost_idr_m/1000, 1), ev.kpi_pass["KPI_2_annual_cost"]),
-                ("Slot util total", f"≥ {fmt_id_num(100*t.min_total_slot_util, 1)}%", f"{fmt_id_num(ev.total_slot_util_pct, 1)}%", ev.kpi_pass["KPI_3_total_slot_util"]),
-                ("Slot util arah balik", f"≥ {fmt_id_num(100*t.min_return_slot_util, 1)}%", f"{fmt_id_num(ev.return_slot_util_pct, 1)}%", ev.kpi_pass["KPI_4_return_slot_util"]),
-                ("Pemenuhan permintaan", f"≥ {100*t.min_total_demand_fulfillment:.0f}%", f"{fmt_id_num(ev.total_demand_fulfillment_pct, 1)}%", ev.kpi_pass["KPI_5_demand_fulfillment"]),
-                ("Emisi CO₂", f"≤ {fmt_id_num(t.max_annual_co2_ton, 0)}", fmt_id_num(ev.annual_co2_ton, 0), ev.kpi_pass["KPI_6_co2_emissions"]),
-                ("Intensitas emisi", f"≤ {fmt_id_num(t.max_emission_intensity_kg_per_teu_km, 3)}", fmt_id_num(ev.emission_intensity_kg_per_teu_km, 3), ev.kpi_pass["KPI_7_emission_intensity"]),
-                ("Frekuensi & transit", f"0 (≤{fmt_id_num(t.max_one_way_transit_days, 1)} hr)", f"{ev.total_kpi8_violations}", ev.kpi_pass["KPI_8_compliance"]),
-            ]
-            line_html = []
-            for lbl, tgt_s, act_s, ok in kpi_lines:
-                dot_c = "#2FB8B7" if ok else "#DC2626"
-                val_c = "#0F2C40" if ok else "#B91C1C"
-                line_html.append(
-                    f'<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;'
-                    f'border-bottom:1px solid #F1F6F8;font-size:var(--fs-sm);">'
-                    f'<span><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:{dot_c};vertical-align:middle;margin-right:8px;"></span>{lbl}</span>'
-                    f'<span><span style="color:#4E6778;margin-right:8px;">{tgt_s}</span>'
-                    f'<b style="font-family:\'Plus Jakarta Sans\',sans-serif;color:{val_c};font-variant-numeric:tabular-nums;">{act_s}</b></span></div>'
-                )
-            st.markdown("".join(line_html), unsafe_allow_html=True)
+            st.markdown(sc_html, unsafe_allow_html=True)
 
     # =========================================================================
     # 5. 3-COLUMN ANALYTICS ROW
