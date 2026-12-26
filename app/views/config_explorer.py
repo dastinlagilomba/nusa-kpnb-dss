@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-import pandas as pd
 import streamlit as st
 
 from app.components.charts import build_topn_tradeoff_scatter
 from app.components.formatting import fmt_id_num
 from app.components.kpi_cards import (
     render_card_header,
+    render_compact_fleet_badge_html,
     render_exception_badge,
     render_nusa_skeleton,
     render_page_banner,
+    render_route_mode_chips_html,
 )
 from app.components.nusa_map import render_nusa_network_map
 from app.state import (
@@ -41,6 +42,29 @@ SCENARIO_LABELS = {
     "return_plus_50": "Muatan Balik (+50%)",
 }
 
+_FAMILY_DOT_COLORS = {
+    "Hybrid": "#0F2C40",
+    "Mainline-Feeder": "#2FB8B7",
+    "Alternatif": "#D97706",
+}
+
+_KPI_CHECK_SVG = (
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#047857" '
+    'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">'
+    '<polyline points="20 6 9 17 4 12"/></svg>'
+)
+
+_WIN_CHECK_SVG = (
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#047857" '
+    'stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">'
+    '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
+)
+
+_WIN_STAR_SVG = (
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0;">'
+    '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
+)
+
 
 def _format_objective_option(obj: ObjectiveMode) -> str:
     meta = OBJECTIVE_METADATA[obj]
@@ -54,6 +78,269 @@ def _classify_family(rec: ConfigurationRecord) -> str:
     if rcodes == ("R1", "R2", "R3", "R4"):
         return "Mainline-Feeder"
     return "Alternatif"
+
+
+def _render_rank_badge(rank_num: int, muted_pill: bool = False) -> str:
+    """Rank badge: #1 solid Night Teal pill, #2-#3 soft teal pill, #4+ clean tabular num (or muted pill in compare header)."""
+    if rank_num == 1:
+        return '<span class="nusa-rank-pill nusa-rank-pill-1">#1</span>'
+    if rank_num in (2, 3):
+        return f'<span class="nusa-rank-pill nusa-rank-pill-top">#{rank_num}</span>'
+    if muted_pill:
+        return f'<span class="nusa-rank-pill nusa-rank-pill-muted">#{rank_num}</span>'
+    return f'<span class="nusa-rank-num">#{rank_num}</span>'
+
+
+def _build_ranking_leaderboard_html(
+    filtered_recs: list[ConfigurationRecord],
+    ranked_records: list[ConfigurationRecord],
+    co2_target_ton: float,
+) -> str:
+    """Build single-line HTML/CSS leaderboard table with zero horizontal scroll at 1440px."""
+    rank_lookup = {r.config_id: i + 1 for i, r in enumerate(ranked_records)}
+    base_cost_1 = ranked_records[0].evaluation.cost_per_teu_idr_m
+    min_cost_in_view = min(r.evaluation.cost_per_teu_idr_m for r in filtered_recs)
+    co2_tgt = max(float(co2_target_ton), 1.0)
+
+    colgroup = (
+        '<colgroup>'
+        '<col style="width:4.5%;">'
+        '<col style="width:31.0%;">'
+        '<col style="width:13.5%;">'
+        '<col style="width:10.2%;">'
+        '<col style="width:9.2%;">'
+        '<col style="width:9.6%;">'
+        '<col style="width:9.0%;">'
+        '<col style="width:7.5%;">'
+        '<col style="width:5.5%;">'
+        '</colgroup>'
+    )
+    thead = (
+        '<thead><tr>'
+        '<th class="r-ctr">#</th>'
+        '<th>Rencana</th>'
+        '<th>Armada</th>'
+        '<th class="r-num">Cost/TEU</th>'
+        '<th class="r-num">Biaya / thn</th>'
+        '<th class="r-num">Kontribusi</th>'
+        '<th class="r-num">Emisi CO₂</th>'
+        '<th class="r-num">Pemenuhan</th>'
+        '<th class="r-ctr">KPI</th>'
+        '</tr></thead>'
+    )
+
+    rows_html: list[str] = []
+    for r in filtered_recs:
+        rank_num = rank_lookup.get(r.config_id, 1)
+        evr = r.evaluation
+        fam = _classify_family(r)
+        fam_col = _FAMILY_DOT_COLORS.get(fam, "#4E6778")
+
+        chips_html = render_route_mode_chips_html(evr.active_modes, include_speed=True)
+        plan_cell = (
+            f'{chips_html}'
+            f'<div class="nusa-rank-sub">'
+            f'<span class="nusa-rank-id">{r.config_id}</span>'
+            f'<span>·</span>'
+            f'<span style="display:inline-flex;align-items:center;gap:4px;">'
+            f'<span class="nusa-rdot" style="background:{fam_col};"></span>{fam}</span>'
+            f'</div>'
+        )
+
+        fleet_cell = render_compact_fleet_badge_html(evr)
+
+        cost_val = evr.cost_per_teu_idr_m
+        d_vs_1 = cost_val - base_cost_1
+        if rank_num == 1:
+            if abs(cost_val - min_cost_in_view) < 1e-6:
+                delta_html = '<div class="nusa-rank-delta" style="color:#047857;font-weight:600;">terbaik</div>'
+            else:
+                delta_html = '<div class="nusa-rank-delta">basis #1</div>'
+        elif abs(d_vs_1) < 5e-4:
+            delta_html = '<div class="nusa-rank-delta">sama</div>'
+        else:
+            d_col = "#047857" if d_vs_1 < 0 else "#4E6778"
+            delta_html = f'<div class="nusa-rank-delta" style="color:{d_col};">{fmt_id_num(d_vs_1, 3, signed=True)}</div>'
+        cost_cell = f'<div class="nusa-rank-val">Rp {fmt_id_num(cost_val, 3)} jt</div>{delta_html}'
+
+        ann_cost_b = evr.annual_total_cost_idr_m / 1000.0
+        biaya_cell = f'<div class="nusa-rank-val">Rp {fmt_id_num(ann_cost_b, 1)} M</div>'
+
+        con_b = evr.annual_contribution_idr_m / 1000.0
+        con_col = "#047857" if con_b >= 0 else "#B91C1C"
+        con_sign = "+" if con_b >= 0 else "-"
+        contrib_cell = f'<div class="nusa-rank-val" style="color:{con_col};">{con_sign}Rp {fmt_id_num(abs(con_b), 2)} M</div>'
+
+        co2_ton = evr.annual_co2_ton
+        co2_pct = max(4.0, min(100.0, 100.0 * co2_ton / co2_tgt))
+        co2_ok = evr.kpi_pass.get("KPI_6_co2_emissions", co2_ton <= co2_tgt)
+        co2_bar_col = "#DC2626" if not co2_ok else ("#D97706" if co2_pct >= 95.0 else "#2FB8B7")
+        co2_txt_col = "#0F2C40" if co2_ok else "#B91C1C"
+        co2_cell = (
+            f'<div class="nusa-rank-val" style="color:{co2_txt_col};">{fmt_id_num(co2_ton, 0)} t</div>'
+            f'<div class="nusa-micro-track" title="{fmt_id_num(100.0 * co2_ton / co2_tgt, 1)}% dari target {fmt_id_num(co2_tgt, 0)} t">'
+            f'<div class="nusa-micro-fill" style="width:{co2_pct:.1f}%;background:{co2_bar_col};"></div></div>'
+        )
+
+        ful_pct = evr.total_demand_fulfillment_pct
+        ful_w = max(4.0, min(100.0, ful_pct))
+        ful_ok = evr.kpi_pass.get("KPI_5_demand_fulfillment", True)
+        ful_bar_col = "#2FB8B7" if ful_ok else "#DC2626"
+        ful_txt_col = "#0F2C40" if ful_ok else "#B91C1C"
+        ful_cell = (
+            f'<div class="nusa-rank-val" style="color:{ful_txt_col};">{fmt_id_num(ful_pct, 1)}%</div>'
+            f'<div class="nusa-micro-track">'
+            f'<div class="nusa-micro-fill" style="width:{ful_w:.1f}%;background:{ful_bar_col};"></div></div>'
+        )
+
+        n_pass = sum(evr.kpi_pass.values())
+        kpi_ok = (n_pass == 8) and evr.all_operational_constraints_pass
+        kpi_cell = (
+            f'<span class="nusa-kpi-ok">{_KPI_CHECK_SVG}8/8</span>'
+            if kpi_ok
+            else render_exception_badge(f"{n_pass}/8", level="error")
+        )
+
+        tr_cls = ' class="nusa-rank-top1"' if rank_num == 1 else ""
+        rows_html.append(
+            f'<tr{tr_cls}>'
+            f'<td class="r-ctr">{_render_rank_badge(rank_num)}</td>'
+            f'<td>{plan_cell}</td>'
+            f'<td>{fleet_cell}</td>'
+            f'<td class="r-num">{cost_cell}</td>'
+            f'<td class="r-num">{biaya_cell}</td>'
+            f'<td class="r-num">{contrib_cell}</td>'
+            f'<td class="r-num">{co2_cell}</td>'
+            f'<td class="r-num">{ful_cell}</td>'
+            f'<td class="r-ctr">{kpi_cell}</td>'
+            f'</tr>'
+        )
+
+    return f'<div class="nusa-rank-scroll"><table class="nusa-rank-tbl">{colgroup}{thead}<tbody>{"".join(rows_html)}</tbody></table></div>'
+
+
+def _build_comparison_matrix_html(
+    chosen_recs: list[ConfigurationRecord],
+    ranked_records: list[ConfigurationRecord],
+) -> str:
+    """Build single-line HTML/CSS visual side-by-side comparison matrix with winner highlights, SVG icons, and micro-bars."""
+    rank_lookup = {r.config_id: i + 1 for i, r in enumerate(ranked_records)}
+
+    # (label, unit_sub, getter, best_dir, decimals, prefix, suffix, delta_decimals, delta_unit, is_signed_val)
+    metrics_spec = [
+        ("Cost per TEU", "Rp jt / TEU", lambda e: e.cost_per_teu_idr_m, "min", 3, "Rp ", " jt", 3, "jt", False),
+        ("Biaya operasi", "Rp miliar / thn", lambda e: e.annual_total_cost_idr_m / 1000.0, "min", 2, "Rp ", " M", 2, "M", False),
+        ("Kontribusi", "Rp miliar / thn", lambda e: e.annual_contribution_idr_m / 1000.0, "max", 2, "Rp ", " M", 2, "M", True),
+        ("Slot util total", "% kapasitas", lambda e: e.total_slot_util_pct, "max", 2, "", "%", 2, "pp", False),
+        ("Slot util balik", "% arah balik", lambda e: e.return_slot_util_pct, "max", 2, "", "%", 2, "pp", False),
+        ("Pemenuhan", "% permintaan", lambda e: e.total_demand_fulfillment_pct, "max", 2, "", "%", 2, "pp", False),
+        ("Emisi CO₂", "ton / tahun", lambda e: e.annual_co2_ton, "min", 0, "", " t", 0, "t", False),
+        ("Intensitas emisi", "kg CO₂/TEU-km", lambda e: e.emission_intensity_kg_per_teu_km, "min", 3, "", " kg", 3, "kg", False),
+    ]
+
+    # Precompute row values and win counts per selected plan
+    n_plans = len(chosen_recs)
+    win_counts = [0] * n_plans
+    computed_rows = []
+    for spec in metrics_spec:
+        _, _, getter, best_dir, *_ = spec
+        raw_vals = [float(getter(r.evaluation)) for r in chosen_recs]
+        best_v = min(raw_vals) if best_dir == "min" else max(raw_vals)
+        is_best_flags = [abs(v - best_v) < 1e-6 for v in raw_vals]
+        for idx_p, won in enumerate(is_best_flags):
+            if won:
+                win_counts[idx_p] += 1
+        computed_rows.append((spec, raw_vals, best_v, is_best_flags))
+
+    max_wins = max(win_counts) if win_counts else 0
+    total_metrics = len(metrics_spec)
+
+    metric_w = 24.0 if n_plans == 2 else (22.0 if n_plans == 3 else 20.0)
+    plan_w = (100.0 - metric_w) / max(n_plans, 1)
+    colgroup = (
+        f'<colgroup><col style="width:{metric_w:.2f}%;">'
+        + "".join(f'<col style="width:{plan_w:.2f}%;">' for _ in chosen_recs)
+        + '</colgroup>'
+    )
+
+    th_cells = ['<th>Metrik</th>']
+    for idx_p, r in enumerate(chosen_recs):
+        evr = r.evaluation
+        rank_num = rank_lookup.get(r.config_id, idx_p + 1)
+        wins = win_counts[idx_p]
+        is_leader = (wins == max_wins) and (max_wins > 0)
+        th_cls = ' class="nusa-cmp-lead"' if is_leader else ""
+        wins_cls = "nusa-cmp-wins nusa-cmp-wins-lead" if is_leader else "nusa-cmp-wins"
+        fam = _classify_family(r)
+        flt = " + ".join(
+            f"{evr.fleet.by_type[k].required}{k}"
+            for k in ("L", "M", "S")
+            if k in evr.fleet.by_type and evr.fleet.by_type[k].required > 0
+        )
+        chips_html = render_route_mode_chips_html(evr.active_modes, include_speed=True)
+        th_cells.append(
+            f'<th{th_cls}>'
+            f'<div class="nusa-cmp-plan-top">'
+            f'<span class="nusa-cmp-plan-id">{_render_rank_badge(rank_num, muted_pill=True)}<span>{r.config_id}</span></span>'
+            f'<span class="{wins_cls}">{_WIN_STAR_SVG}{wins}/{total_metrics} unggul</span>'
+            f'</div>'
+            f'{chips_html}'
+            f'<div class="nusa-cmp-plan-meta">{fam} · {flt}</div>'
+            f'</th>'
+        )
+    thead = f'<thead><tr>{"".join(th_cells)}</tr></thead>'
+
+    body_rows: list[str] = []
+    for spec, raw_vals, best_v, is_best_flags in computed_rows:
+        mlbl, munit, _, best_dir, dec, pref, suff, d_dec, d_unit, is_signed_val = spec
+        v_min = min(raw_vals)
+        v_max = max(raw_vals)
+        span = v_max - v_min
+
+        tds = [
+            f'<td><div class="nusa-cmp-metric-lbl">{mlbl}</div>'
+            f'<div class="nusa-cmp-metric-unit">{munit}</div></td>'
+        ]
+        for v, is_best in zip(raw_vals, is_best_flags):
+            if is_signed_val:
+                sign_s = "+" if v >= 0 else "-"
+                val_txt = f"{sign_s}{pref}{fmt_id_num(abs(v), dec)}{suff}"
+                val_col = "#047857" if v >= 0 else "#B91C1C"
+            else:
+                val_txt = f"{pref}{fmt_id_num(v, dec)}{suff}"
+                val_col = "#0F2C40"
+
+            if span > 1e-9:
+                if best_dir == "min":
+                    bar_w = 32.0 + 68.0 * (v - v_min) / span
+                else:
+                    bar_w = 24.0 + 76.0 * (v - v_min) / span
+            else:
+                bar_w = max(24.0, min(100.0, v)) if suff == "%" else 64.0
+
+            if is_best:
+                bar_col = "#2FB8B7" if (not is_signed_val or v >= 0) else "#D97706"
+                val_html = f'<span class="nusa-cmp-val" style="color:{val_col};">{val_txt}{_WIN_CHECK_SVG}</span>'
+                delta_html = ""
+                td_cls = ' class="nusa-cmp-win"'
+            else:
+                bar_col = "#E5A9A9" if (is_signed_val and v < 0) else "#B9CED7"
+                diff = v - best_v
+                delta_s = f"{fmt_id_num(diff, d_dec, signed=True)} {d_unit}"
+                val_html = f'<span class="nusa-cmp-val" style="color:{val_col};">{val_txt}</span>'
+                delta_html = f'<span class="nusa-cmp-delta">{delta_s}</span>'
+                td_cls = ""
+
+            tds.append(
+                f'<td{td_cls}>'
+                f'<div class="nusa-cmp-val-row">{val_html}{delta_html}</div>'
+                f'<div class="nusa-cmp-bar-bg"><div class="nusa-cmp-bar-fill" style="width:{bar_w:.1f}%;background:{bar_col};"></div></div>'
+                f'</td>'
+            )
+        body_rows.append(f'<tr>{"".join(tds)}</tr>')
+
+    return f'<div class="nusa-cmp-wrap"><table class="nusa-cmp-tbl">{colgroup}{thead}<tbody>{"".join(body_rows)}</tbody></table></div>'
+
 
 
 def render_config_explorer() -> None:
@@ -336,6 +623,7 @@ def render_config_explorer() -> None:
                         )
 
                 # Ranking Table Card
+                picked_rec: ConfigurationRecord = top1
                 with st.container(border=True):
                     t_top1, t_top2 = st.columns([2.0, 1.0])
                     t_top1.markdown(render_card_header("Ranking rencana", meta=s_meta["label"]), unsafe_allow_html=True)
@@ -349,32 +637,18 @@ def render_config_explorer() -> None:
                     if not filtered_recs:
                         st.warning("Tidak ada rencana yang cocok dengan filter.")
                     else:
-                        base_val_1 = filtered_recs[0].evaluation.cost_per_teu_idr_m
-                        tbl_rows = []
-                        for idx_r, r in enumerate(filtered_recs, start=1):
-                            evr = r.evaluation
-                            d_vs_1 = evr.cost_per_teu_idr_m - base_val_1
-                            flt = " + ".join(f"{fb.required}{k}" for k, fb in sorted(evr.fleet.by_type.items()) if fb.required > 0)
-                            tbl_rows.append(
-                                {
-                                    "#": f"#{idx_r}",
-                                    "ID": r.config_id,
-                                    "Rute & Mode": r.route_summary,
-                                    "Family": _classify_family(r),
-                                    "Kapal": flt,
-                                    "Cost/TEU (Rp jt)": round(evr.cost_per_teu_idr_m, 3),
-                                    "Selisih vs #1": "-" if idx_r == 1 else f"{d_vs_1:+.3f}",
-                                    "Biaya (Rp M)": round(evr.annual_total_cost_idr_m / 1000.0, 1),
-                                    "Kontribusi (Rp M)": round(evr.annual_contribution_idr_m / 1000.0, 2),
-                                    "CO₂ (t)": round(evr.annual_co2_ton, 0),
-                                    "Fulfil (%)": round(evr.total_demand_fulfillment_pct, 1),
-                                    "KPI": f"{sum(evr.kpi_pass.values())}/8",
-                                }
-                            )
-                        st.dataframe(pd.DataFrame(tbl_rows), width="stretch", hide_index=True)
+                        st.markdown(
+                            _build_ranking_leaderboard_html(
+                                filtered_recs=filtered_recs,
+                                ranked_records=ranked_records,
+                                co2_target_ton=ds.kpi_targets.max_annual_co2_ton,
+                            ),
+                            unsafe_allow_html=True,
+                        )
 
                         rec_by_id = {r.config_id: r for r in filtered_recs}
                         ranked_ids = [r.config_id for r in filtered_recs]
+                        rank_lookup = {r.config_id: i + 1 for i, r in enumerate(ranked_records)}
                         sel_rec: ConfigurationRecord | None = st.session_state.get("selected_config_record")
                         default_idx = ranked_ids.index(sel_rec.config_id) if (sel_rec is not None and sel_rec.config_id in ranked_ids) else 0
 
@@ -383,7 +657,7 @@ def render_config_explorer() -> None:
                             "Pilih rencana",
                             options=ranked_ids,
                             index=default_idx,
-                            format_func=lambda cid: f"#{ranked_ids.index(cid) + 1} {cid} (Rp {fmt_id_num(rec_by_id[cid].evaluation.cost_per_teu_idr_m, 3)} jt) | {rec_by_id[cid].route_summary}",
+                            format_func=lambda cid: f"#{rank_lookup.get(cid, ranked_ids.index(cid) + 1)} {cid} (Rp {fmt_id_num(rec_by_id[cid].evaluation.cost_per_teu_idr_m, 3)} jt) | {rec_by_id[cid].route_summary}",
                             key="sel_explorer_action_cfg",
                         )
                         picked_rec = rec_by_id[pick_id]
@@ -417,46 +691,34 @@ def render_config_explorer() -> None:
                 # Side-by-Side Comparison
                 if len(ranked_records) >= 2:
                     with st.container(border=True):
-                        st.markdown(render_card_header("Perbandingan berdampingan", meta="Nilai terbaik ditandai (terbaik)"), unsafe_allow_html=True)
+                        cmp_legend = (
+                            f'<span class="nusa-card-meta" style="display:inline-flex;align-items:center;gap:5px;">'
+                            f'{_WIN_CHECK_SVG}<span>Terbaik di baris</span></span>'
+                        )
+                        st.markdown(
+                            render_card_header("Perbandingan berdampingan", exception_html=cmp_legend),
+                            unsafe_allow_html=True,
+                        )
                         cmp_ids = st.multiselect(
                             "Pilih 2 sampai 4 rencana",
                             options=[r.config_id for r in ranked_records],
                             default=[r.config_id for r in ranked_records[: min(3, len(ranked_records))]],
                             key="ms_explorer_compare_ids",
                         )
-                        if len(cmp_ids) >= 2:
+                        if len(cmp_ids) < 2:
+                            st.markdown(
+                                '<div style="font-size:var(--fs-sm);color:#4E6778;margin:4px 0;">Pilih minimal 2 rencana untuk membandingkan secara berdampingan.</div>',
+                                unsafe_allow_html=True,
+                            )
+                        else:
                             cmap = {r.config_id: r for r in ranked_records}
-                            chosen_recs = [cmap[cid] for cid in cmp_ids]
-                            metrics_spec = [
-                                ("Rute & mode", lambda e: ", ".join(f"{m.route_code} {m.vessel_type} {m.speed_kn:g}" for m in sorted(e.active_modes, key=lambda x: x.route_code)), None),
-                                ("Cost per TEU (Rp jt)", lambda e: e.cost_per_teu_idr_m, "min"),
-                                ("Biaya operasi (Rp M)", lambda e: e.annual_total_cost_idr_m / 1000.0, "min"),
-                                ("Kontribusi (Rp M)", lambda e: e.annual_contribution_idr_m / 1000.0, "max"),
-                                ("Slot util total (%)", lambda e: e.total_slot_util_pct, "max"),
-                                ("Slot util balik (%)", lambda e: e.return_slot_util_pct, "max"),
-                                ("Pemenuhan (%)", lambda e: e.total_demand_fulfillment_pct, "max"),
-                                ("Emisi CO₂ (t)", lambda e: e.annual_co2_ton, "min"),
-                                ("Intensitas (kg/TEU-km)", lambda e: e.emission_intensity_kg_per_teu_km, "min"),
-                            ]
-                            c_rows = []
-                            for mlbl, fn, best_dir in metrics_spec:
-                                row = {"Metrik": mlbl}
-                                raw_vals = [fn(r.evaluation) for r in chosen_recs]
-                                best_v = None
-                                if best_dir == "min":
-                                    best_v = min(raw_vals)
-                                elif best_dir == "max":
-                                    best_v = max(raw_vals)
-                                for r, v in zip(chosen_recs, raw_vals):
-                                    col_k = f"#{[x.config_id for x in ranked_records].index(r.config_id) + 1} {r.config_id}"
-                                    if isinstance(v, str):
-                                        row[col_k] = v
-                                    else:
-                                        s_v = fmt_id_num(v, 3 if "Intensitas" in mlbl or "Cost" in mlbl else (0 if "CO₂" in mlbl else 2))
-                                        is_best = best_v is not None and abs(v - best_v) < 1e-6
-                                        row[col_k] = f"{s_v} (terbaik)" if is_best else s_v
-                                c_rows.append(row)
-                            st.dataframe(pd.DataFrame(c_rows), width="stretch", hide_index=True)
+                            chosen_recs = [cmap[cid] for cid in cmp_ids[:4]]
+                            if len(cmp_ids) > 4:
+                                st.caption("Menampilkan 4 rencana pertama dari pilihan Anda.")
+                            st.markdown(
+                                _build_comparison_matrix_html(chosen_recs, ranked_records),
+                                unsafe_allow_html=True,
+                            )
                             if st.button("Simpan ke bookmark", key="btn_explorer_save_cfg"):
                                 save_configuration_record(picked_rec)
                                 st.toast(f"{picked_rec.config_id} disimpan ke bookmark.")
