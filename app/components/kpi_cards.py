@@ -214,6 +214,14 @@ CUSTOM_CSS = """
         flex: 1 1 auto !important;
         height: 100% !important;
     }
+    div[data-testid="stLayoutWrapper"]:only-child > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:only-child:has(.nusa-route-wrap),
+    div[data-testid="stLayoutWrapper"]:only-child > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:only-child:has(.nusa-route-wrap) > div[data-testid="stMarkdown"],
+    div[data-testid="stLayoutWrapper"]:only-child > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:only-child:has(.nusa-route-wrap) div[data-testid="stMarkdownContainer"] {
+        flex: 1 1 auto !important;
+        height: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
     /* Legacy Streamlit <=1.44 wrapper compatibility */
     div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stVerticalBlockBorderWrapper"]:only-child {
         flex: 1 1 auto !important;
@@ -1106,6 +1114,94 @@ CUSTOM_CSS = """
         padding: 6px 10px;
         font-size: var(--fs-sm);
     }
+
+    /* Rute Aktif Table & Summary Strip */
+    .nusa-route-wrap {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        height: 100%;
+    }
+    .nusa-route-grid {
+        display: grid;
+        grid-template-columns: 0.44fr 3.2fr 0.66fr 0.58fr 0.50fr 0.58fr 0.78fr;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--fs-sm);
+    }
+    .nusa-route-head {
+        color: var(--text-muted);
+        font-weight: 600;
+        padding: 2px 0 8px 0;
+        border-bottom: 1.5px solid var(--nusa-border);
+    }
+    .nusa-route-row {
+        padding: 13px 0;
+        border-bottom: 1px solid #EEF5F7;
+    }
+    .nusa-route-row:last-child {
+        border-bottom: none;
+    }
+    .nusa-route-summary {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--sp-2);
+        margin-top: var(--sp-3);
+    }
+    .nusa-route-sum-tile {
+        background: #F6FAFB;
+        border: 1px solid #EAF2F5;
+        border-radius: var(--rad-sm);
+        padding: 8px 10px;
+    }
+    .nusa-route-legend {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        margin-top: var(--sp-2);
+        padding-top: var(--sp-2);
+        border-top: 1px solid #EEF5F7;
+    }
+
+    /* KPI Scorecard Visual Attainment Bars */
+    .nusa-sc-row {
+        padding: 6px 0;
+        border-bottom: 1px solid #F1F6F8;
+    }
+    .nusa-sc-row:last-child {
+        border-bottom: none;
+    }
+    .nusa-sc-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: var(--sp-2);
+        font-size: var(--fs-sm);
+        margin-bottom: 4px;
+    }
+    .nusa-sc-track {
+        position: relative;
+        height: 6px;
+        background: #E6F0F3;
+        border-radius: var(--rad-pill);
+        overflow: visible;
+    }
+    .nusa-sc-fill {
+        height: 6px;
+        border-radius: var(--rad-pill);
+    }
+    .nusa-sc-tgt {
+        position: absolute;
+        top: -3px;
+        bottom: -3px;
+        width: 2px;
+        background: var(--nusa-night);
+        border-radius: 2px;
+        z-index: 2;
+    }
 </style>
 """
 
@@ -1421,6 +1517,15 @@ def _vessel_class_svg(vclass: str, status: str) -> str:
         f'width:{tile_w};height:25px;border-radius:7px;background:{palette["bg"]};'
         f'border:{palette["bdr"]};margin-right:4px;margin-bottom:2px;vertical-align:middle;">'
         f'{svg}</span>'
+    )
+
+
+def render_vessel_class_badge(vclass: str, status: str = "owned") -> str:
+    """Reusable ship-class icon + letter (S, M, or L) badge sharing icons with Komposisi Armada."""
+    icon = _vessel_class_svg(vclass, status)
+    return (
+        f'<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">'
+        f'{icon}<b style="font-family:\'Plus Jakarta Sans\',sans-serif;color:#0F2C40;">{vclass}</b></span>'
     )
 
 
