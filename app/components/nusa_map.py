@@ -605,12 +605,8 @@ def build_nusa_cartographic_map_html(
         """
 
     cand_init_display = "inline" if show_inactive_default else "none"
-    mini_footer_html = (
-        f'<div class="mini-legend">{"".join(mini_legend_chips)}</div>'
-        if is_mini
-        else ""
-    )
-    svg_h = height_px - (50 if is_mini else 2)
+    mini_footer_html = ""
+    svg_h = height_px - 2
 
     # Exact edge-to-edge archipelago viewBox (TKU -> SRD 100% visible with zero blank outer void)
     init_vb = "0 28 1000 500" if is_mini else "0 0 1000 560"
@@ -632,10 +628,10 @@ def build_nusa_cartographic_map_html(
   .map-shell {{
     position: relative;
     width: 100%;
-    height: {f'{svg_h}px' if is_mini else '100%'};
+    height: 100%;
     border-radius: {'11px' if is_mini else '13px'};
     overflow: hidden;
-    border: 1px solid #D7E8EE;
+    border: 1.5px solid #B7D2DC;
     background: linear-gradient(150deg, #E8F5F8 0%, #DAEFF3 48%, #CBE6EC 100%);
     user-select: none;
   }}

@@ -954,21 +954,31 @@ def build_nusa_port_fulfillment_chart(
     return fig
 
 
-def build_topn_tradeoff_scatter(records: list, height: int = 286) -> go.Figure:
+def build_topn_tradeoff_scatter(records: list, height: int = 264) -> go.Figure:
     """Trade-off Top-N scatter (Cost/TEU vs CO2) colored by route family."""
     family_colors = {
-        "Hybrid (R2, R4, R7, R8)": "#0F2C40",
-        "Mainline-Feeder (R1-R4)": "#2FB8B7",
-        "Kombinasi lain": "#D97706",
+        "Hybrid": "#0F2C40",
+        "Mainline-Feeder": "#2FB8B7",
+        "Lainnya": "#D97706",
     }
 
     def _classify_family(rec) -> str:
         rcodes = tuple(sorted(m.route_code for m in rec.evaluation.active_modes))
         if rcodes == ("R2", "R4", "R7", "R8"):
-            return "Hybrid (R2, R4, R7, R8)"
+            return "Hybrid"
         if rcodes == ("R1", "R2", "R3", "R4"):
-            return "Mainline-Feeder (R1-R4)"
-        return "Kombinasi lain"
+            return "Mainline-Feeder"
+        return "Lainnya"
+
+    def _short_routes_and_fleet(rec) -> str:
+        ev = rec.evaluation
+        r_txt = ", ".join(sorted(m.route_code for m in ev.active_modes))
+        f_txt = "+".join(
+            f"{ev.fleet.by_type[k].required}{k}"
+            for k in ("L", "M", "S")
+            if k in ev.fleet.by_type and ev.fleet.by_type[k].required > 0
+        )
+        return f"{r_txt} ({f_txt})"
 
     all_x = [r.evaluation.cost_per_teu_idr_m for r in records]
     all_y = [r.evaluation.annual_co2_ton / 1000.0 for r in records]
@@ -976,8 +986,8 @@ def build_topn_tradeoff_scatter(records: list, height: int = 286) -> go.Figure:
     y_min, y_max = (min(all_y), max(all_y)) if all_y else (32.0, 42.0)
     x_span = max(x_max - x_min, 0.12)
     y_span = max(y_max - y_min, 2.5)
-    x_range = [x_min - x_span * 0.14, x_max + x_span * 0.14]
-    y_range = [y_min - y_span * 0.16, y_max + y_span * 0.28]
+    x_range = [x_min - x_span * 0.16, x_max + x_span * 0.16]
+    y_range = [y_min - y_span * 0.18, y_max + y_span * 0.24]
 
     fig = go.Figure()
 
@@ -1012,24 +1022,47 @@ def build_topn_tradeoff_scatter(records: list, height: int = 286) -> go.Figure:
                     color=col,
                     line=dict(color="#FFFFFF", width=1.5),
                 ),
-                hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]}<br>Cost/TEU: <b>Rp %{x:.3f} jt</b><br>CO₂: <b>%{y:.2f} rb t/thn</b><extra></extra>",
-                customdata=[[f"#{rank} ({r.config_id})", r.route_summary] for rank, r in pts],
+                hovertemplate=(
+                    "<b>#%{customdata[0]} · %{customdata[1]}</b><br>"
+                    "%{customdata[2]}<br>"
+                    "Biaya: <b>Rp %{x:.2f} jt</b> · CO₂: <b>%{y:.1f} rb t</b>"
+                    "<extra></extra>"
+                ),
+                customdata=[[rank, fam, _short_routes_and_fleet(r)] for rank, r in pts],
             )
         )
 
     fig.update_layout(
         height=height,
-        margin=dict(l=48, r=14, t=34, b=42),
+        margin=dict(l=46, r=12, t=30, b=40),
         plot_bgcolor="#FAFDFE",
         paper_bgcolor="#FFFFFF",
         font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12, color="#0F2C40"),
+        hovermode="closest",
+        hoverdistance=14,
+        hoverlabel=dict(
+            bgcolor="rgba(15, 44, 64, 0.94)",
+            bordercolor="#2FB8B7",
+            align="left",
+            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=12, color="#FFFFFF"),
+        ),
         xaxis=dict(
-            title=dict(text="Cost/TEU (Rp jt)", font=dict(size=12, color="#4E6778"), standoff=8),
+            title=dict(text="Cost/TEU (Rp jt)", font=dict(size=12, color="#4E6778"), standoff=6),
             range=x_range,
             nticks=5,
             showgrid=True,
-            gridcolor="#EAF2F5",
+            gridcolor="#E6F0F4",
+            showline=True,
+            linewidth=1.2,
+            linecolor="#BDD4DF",
+            mirror=True,
             zeroline=False,
+            showspikes=True,
+            spikemode="across",
+            spikesnap="data",
+            spikethickness=1,
+            spikecolor="#94A3B8",
+            spikedash="dot",
             tickfont=dict(size=12, color="#4E6778"),
         ),
         yaxis=dict(
@@ -1037,14 +1070,24 @@ def build_topn_tradeoff_scatter(records: list, height: int = 286) -> go.Figure:
             range=y_range,
             nticks=5,
             showgrid=True,
-            gridcolor="#EAF2F5",
+            gridcolor="#E6F0F4",
+            showline=True,
+            linewidth=1.2,
+            linecolor="#BDD4DF",
+            mirror=True,
             zeroline=False,
+            showspikes=True,
+            spikemode="across",
+            spikesnap="data",
+            spikethickness=1,
+            spikecolor="#94A3B8",
+            spikedash="dot",
             tickfont=dict(size=12, color="#4E6778"),
         ),
         legend=dict(
             orientation="h",
             yanchor="bottom",
-            y=1.02,
+            y=1.03,
             xanchor="left",
             x=0.0,
             font=dict(size=12, color="#244559"),
