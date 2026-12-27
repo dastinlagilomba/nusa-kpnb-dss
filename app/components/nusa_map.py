@@ -245,6 +245,7 @@ def build_nusa_cartographic_map_html(
     direction_filter: str = "Both Directions",
     highlight_route: str = "All Active Routes",
     height_px: int = 470,
+    anim_token: int = 0,
 ) -> str:
     """
     Build a complete self-contained HTML+SVG interactive cartographic archipelago map.
@@ -317,7 +318,7 @@ def build_nusa_cartographic_map_html(
                 f'</span>'
             )
 
-        for u, w in rspec.outbound_legs:
+        for leg_idx, (u, w) in enumerate(rspec.outbound_legs):
             x0, y0 = svg_coords[u]
             x1, y1 = svg_coords[w]
             lu_out = leg_lookup.get((rcode, "out", u, w))
@@ -338,17 +339,20 @@ def build_nusa_cartographic_map_html(
 
             # White coastal halo underneath for crisp separation over islands & crossing lanes
             active_paths_svg.append(
-                f'<path d="{d_str}" fill="none" stroke="#FFFFFF" stroke-width="{base_w + 2.6:.1f}" '
+                f'<path class="route-halo" data-route="{rcode}" data-leg-idx="{leg_idx}" '
+                f'd="{d_str}" fill="none" stroke="#FFFFFF" stroke-width="{base_w + 2.6:.1f}" '
                 f'stroke-linecap="round" opacity="{0.72 if not is_dim else 0.20}" pointer-events="none"/>'
             )
             # Invisible wide hit area for effortless hovering
             active_paths_svg.append(
-                f'<path class="route-hit" d="{d_str}" fill="none" stroke="transparent" stroke-width="14" '
+                f'<path class="route-hit" data-route="{rcode}" data-leg-idx="{leg_idx}" '
+                f'd="{d_str}" fill="none" stroke="transparent" stroke-width="14" '
                 f'data-tip="{tip}"/>'
             )
             # Main crisp colored shipping lane
             active_paths_svg.append(
-                f'<path class="route-active" d="{d_str}" fill="none" stroke="{color}" '
+                f'<path class="route-active" data-route="{rcode}" data-leg-idx="{leg_idx}" '
+                f'data-dash="{dash}" d="{d_str}" fill="none" stroke="{color}" '
                 f'stroke-width="{base_w:.1f}" stroke-linecap="round"{dash_attr} '
                 f'opacity="{opacity}" data-tip="{tip}"/>'
             )
@@ -363,7 +367,8 @@ def build_nusa_cartographic_map_html(
                 else:
                     lbl = f"{out_ld:.0f} / {ret_ld:.0f}"
                 leg_badges_svg.append(
-                    f'<g transform="translate({pmx},{pmy})" pointer-events="none">'
+                    f'<g class="leg-badge" data-route="{rcode}" data-leg-idx="{leg_idx}" '
+                    f'transform="translate({pmx},{pmy})" pointer-events="none">'
                     f'<polygon points="-4,-3.5 5,0 -4,3.5" fill="{color}" stroke="#FFFFFF" stroke-width="1" '
                     f'transform="rotate({arrow_ang:.1f})"/>'
                     f'<rect x="-26" y="-21" width="52" height="15" rx="7.5" fill="#FFFFFF" fill-opacity="0.95" '
@@ -431,14 +436,14 @@ def build_nusa_cartographic_map_html(
         if is_mini:
             if is_hub:
                 ports_svg.append(
-                    f'<g class="port-node" data-port="{pcode}" data-tip="{tip}" style="cursor:pointer;">'
+                    f'<g class="port-node" data-port="{pcode}" data-x="{sx}" data-tip="{tip}" style="cursor:pointer;">'
                     f'<circle cx="{sx}" cy="{sy}" r="8.0" fill="#FFFFFF" stroke="#0F2C40" stroke-width="3.0"/>'
                     f'<circle cx="{sx}" cy="{sy}" r="2.8" fill="#0F2C40"/>'
                     f'</g>'
                 )
             else:
                 ports_svg.append(
-                    f'<g class="port-node" data-port="{pcode}" data-tip="{tip}" style="cursor:pointer;">'
+                    f'<g class="port-node" data-port="{pcode}" data-x="{sx}" data-tip="{tip}" style="cursor:pointer;">'
                     f'<circle cx="{sx}" cy="{sy}" r="6.0" fill="#FFFFFF" stroke="#22738C" stroke-width="2.6"/>'
                     f'</g>'
                 )
@@ -450,14 +455,14 @@ def build_nusa_cartographic_map_html(
         else:
             if is_hub:
                 ports_svg.append(
-                    f'<g class="port-node" data-port="{pcode}" data-tip="{tip}" style="cursor:pointer;">'
+                    f'<g class="port-node" data-port="{pcode}" data-x="{sx}" data-tip="{tip}" style="cursor:pointer;">'
                     f'<circle cx="{sx}" cy="{sy}" r="8.2" fill="#FFFFFF" stroke="#0F2C40" stroke-width="2.8"/>'
                     f'<circle cx="{sx}" cy="{sy}" r="2.8" fill="#0F2C40"/>'
                     f'</g>'
                 )
             else:
                 ports_svg.append(
-                    f'<g class="port-node" data-port="{pcode}" data-tip="{tip}" style="cursor:pointer;">'
+                    f'<g class="port-node" data-port="{pcode}" data-x="{sx}" data-tip="{tip}" style="cursor:pointer;">'
                     f'<circle cx="{sx}" cy="{sy}" r="5.6" fill="#FFFFFF" stroke="#22738C" stroke-width="2.3"/>'
                     f'</g>'
                 )
@@ -511,7 +516,7 @@ def build_nusa_cartographic_map_html(
                 f'<div class="ts-row">'
                 f'  <div class="ts-head">'
                 f'    <span><b>{tp}</b> <span class="ts-sub">{html.escape(dataset.ports[tp].name)}</span></span>'
-                f'    <span class="ts-val">{vol:.0f}/{lim:.0f} TEU</span>'
+                f'    <span class="ts-val" data-vol="{vol:.0f}" data-lim="{lim:.0f}">{vol:.0f}/{lim:.0f} TEU</span>'
                 f'  </div>'
                 f'  <div class="ts-track"><div class="ts-fill" style="width:{pct:.1f}%;background:{bar_col};"></div></div>'
                 f'</div>'
@@ -662,8 +667,10 @@ def build_nusa_cartographic_map_html(
   svg#nusa-svg:active {{ cursor: grabbing; }}
   .route-cand {{ display: {cand_init_display}; }}
   .route-active, .route-hit {{ cursor: pointer; transition: opacity 0.15s ease; }}
+  .port-node {{ transform-box: fill-box; transform-origin: center; }}
   .port-node circle {{ transition: transform 0.14s ease; transform-box: fill-box; transform-origin: center; }}
   .port-node:hover circle {{ transform: scale(1.22); }}
+  .leg-badge {{ transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1); }}
 
   /* Floating Glassmorphic Cards */
   .ov-card {{
@@ -822,7 +829,7 @@ def build_nusa_cartographic_map_html(
     background: #E2EEF2;
     overflow: hidden;
   }}
-  .ts-fill {{ height: 100%; border-radius: 999px; }}
+  .ts-fill {{ height: 100%; border-radius: 999px; transform-origin: left center; }}
 
   /* Scale bar (Solution Detail) */
   .ov-scale {{
@@ -944,10 +951,16 @@ def build_nusa_cartographic_map_html(
     padding: 2px 8px;
     white-space: nowrap;
   }}
+  @media (prefers-reduced-motion: reduce) {{
+    .port-node, .port-node circle, .route-active, .route-hit, .leg-badge, .ts-fill {{
+      transition: none !important;
+      animation: none !important;
+    }}
+  }}
 </style>
 </head>
 <body>
-  <div class="map-shell" id="map-shell">
+  <div class="map-shell" id="map-shell" data-anim-token="{int(anim_token)}">
     <svg id="nusa-svg" viewBox="{init_vb}" preserveAspectRatio="xMidYMid meet">
       <defs>
         <filter id="softBlur" x="-10%" y="-10%" width="120%" height="120%">
@@ -979,6 +992,7 @@ def build_nusa_cartographic_map_html(
   const svg = document.getElementById('nusa-svg');
   const shell = document.getElementById('map-shell');
   const tip = document.getElementById('map-tip');
+  const animToken = {int(anim_token)};
   const initParts = "{init_vb}".split(' ').map(Number);
   let vb = {{ x: initParts[0], y: initParts[1], w: initParts[2], h: initParts[3] }};
 
@@ -1015,6 +1029,11 @@ def build_nusa_cartographic_map_html(
     document.querySelectorAll('.' + cls).forEach(el => {{
       el.style.display = show ? 'inline' : 'none';
     }});
+    if (cls === 'route-active') {{
+      document.querySelectorAll('.route-halo, .route-hit').forEach(el => {{
+        el.style.display = show ? 'inline' : 'none';
+      }});
+    }}
   }};
 
   window.toggleHubLayer = function(show) {{
@@ -1251,6 +1270,229 @@ def build_nusa_cartographic_map_html(
       hideTip();
     }});
   }});
+
+  // Initial-load map choreography (runs once per iframe mount; never replays on zoom/pan or layer toggles)
+  (function runInitialMapAnimation() {{
+    const reducedMotion = Boolean(
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+    if (reducedMotion) return;
+
+    function easeOutCurve(t) {{
+      if (t <= 0) return 0;
+      if (t >= 1) return 1;
+      // Exact cubic-bezier(0.22, 1, 0.36, 1)
+      const p1x = 0.22, p1y = 1.0, p2x = 0.36, p2y = 1.0;
+      const cx = 3 * p1x, bx = 3 * (p2x - p1x) - cx, ax = 1 - cx - bx;
+      const cy = 3 * p1y, by = 3 * (p2y - p1y) - cy, ay = 1 - cy - by;
+      let u = t;
+      for (let i = 0; i < 6; i++) {{
+        const xu = ((ax * u + bx) * u + cx) * u - t;
+        const dxu = (3 * ax * u + 2 * bx) * u + cx;
+        if (Math.abs(xu) < 1e-5 || Math.abs(dxu) < 1e-6) break;
+        u = Math.max(0, Math.min(1, u - xu / dxu));
+      }}
+      return ((ay * u + by) * u + cy) * u;
+    }}
+
+    // Step 1: Ports & Hubs pop-in west -> east (TKU first -> SRD last, ~18ms stagger)
+    const portNodes = Array.from(svg.querySelectorAll('.port-node')).sort((a, b) => {{
+      return (parseFloat(a.getAttribute('data-x') || '0') || 0) -
+             (parseFloat(b.getAttribute('data-x') || '0') || 0);
+    }});
+    portNodes.forEach((node, idx) => {{
+      if (typeof node.animate === 'function') {{
+        node.animate(
+          [
+            {{ opacity: 0, transform: 'scale(0.55)' }},
+            {{ opacity: 1, transform: 'scale(1)' }}
+          ],
+          {{
+            duration: 180,
+            delay: idx * 18,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'backwards'
+          }}
+        );
+      }}
+    }});
+    svg.querySelectorAll('.layer-hub-halo, .layer-3tp').forEach(el => {{
+      if (typeof el.animate === 'function') {{
+        el.animate(
+          [{{ opacity: 0 }}, {{ opacity: 1 }}],
+          {{
+            duration: 240,
+            delay: 90,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'backwards'
+          }}
+        );
+      }}
+    }});
+
+    // Step 2: Active routes + white halos draw-in west -> east sequentially per route
+    const routeMap = new Map();
+    svg.querySelectorAll('path.route-active[data-route]').forEach(el => {{
+      const rcode = el.getAttribute('data-route') || '';
+      if (!routeMap.has(rcode)) routeMap.set(rcode, []);
+      routeMap.get(rcode).push(el);
+    }});
+
+    const routeGroups = [];
+    const sortedRoutes = Array.from(routeMap.keys()).sort();
+    const nRoutes = sortedRoutes.length;
+    const routeStagger = nRoutes <= 1 ? 0 : Math.min(65, Math.floor(240 / (nRoutes - 1)));
+    const routeDur = nRoutes <= 4 ? 460 : 420;
+
+    sortedRoutes.forEach((rcode, rIdx) => {{
+      const els = routeMap.get(rcode).sort((a, b) => {{
+        return (parseInt(a.getAttribute('data-leg-idx') || '0', 10) || 0) -
+               (parseInt(b.getAttribute('data-leg-idx') || '0', 10) || 0);
+      }});
+      const legs = [];
+      let cum = 0;
+      els.forEach(el => {{
+        const legIdx = el.getAttribute('data-leg-idx') || '0';
+        const halo = svg.querySelector(`path.route-halo[data-route="${{rcode}}"][data-leg-idx="${{legIdx}}"]`);
+        const badge = svg.querySelector(`.leg-badge[data-route="${{rcode}}"][data-leg-idx="${{legIdx}}"]`);
+        const origDash = el.getAttribute('data-dash') || '';
+        let len = 1;
+        try {{
+          len = Math.max(1, el.getTotalLength());
+        }} catch (_err) {{
+          len = 1;
+        }}
+        const dashFull = `${{len.toFixed(2)}} ${{len.toFixed(2)}}`;
+        el.style.strokeDasharray = dashFull;
+        el.style.strokeDashoffset = len.toFixed(2);
+        if (halo) {{
+          halo.style.strokeDasharray = dashFull;
+          halo.style.strokeDashoffset = len.toFixed(2);
+        }}
+        if (badge) {{
+          badge.style.opacity = '0';
+        }}
+        legs.push({{
+          el,
+          halo,
+          badge,
+          origDash,
+          len,
+          cumStart: cum,
+          cumEnd: cum + len,
+          done: false
+        }});
+        cum += len;
+      }});
+      routeGroups.push({{
+        rcode,
+        startMs: 120 + rIdx * routeStagger,
+        durMs: routeDur,
+        totalLen: Math.max(1, cum),
+        legs
+      }});
+    }});
+
+    // Step 3: Transshipment hub capacity bars & count-up (Overview mode)
+    const tsBars = Array.from(document.querySelectorAll('#card-ts .ts-fill'));
+    const tsVals = Array.from(document.querySelectorAll('#card-ts .ts-val')).map(el => ({{
+      el,
+      origText: el.textContent || '',
+      vol: parseFloat(el.getAttribute('data-vol') || '0') || 0,
+      lim: parseFloat(el.getAttribute('data-lim') || '0') || 0
+    }}));
+    const tsStartMs = 80;
+    const tsDurMs = 650;
+    tsBars.forEach(bar => {{
+      bar.style.transform = 'scaleX(0)';
+    }});
+    tsVals.forEach(item => {{
+      item.el.textContent = `0/${{Math.round(item.lim)}} TEU`;
+    }});
+
+    const maxRouteEnd = routeGroups.reduce((mx, g) => Math.max(mx, g.startMs + g.durMs), 0);
+    const maxTsEnd = (tsBars.length || tsVals.length) ? (tsStartMs + tsDurMs) : 0;
+    const totalAnimMs = Math.max(maxRouteEnd, maxTsEnd, 260);
+    let finalized = false;
+
+    function finishLeg(leg) {{
+      if (leg.done) return;
+      leg.done = true;
+      leg.el.style.strokeDashoffset = '0';
+      if (leg.origDash) {{
+        leg.el.style.strokeDasharray = leg.origDash;
+      }} else {{
+        leg.el.style.removeProperty('stroke-dasharray');
+      }}
+      if (leg.halo) {{
+        leg.halo.style.strokeDashoffset = '0';
+        leg.halo.style.removeProperty('stroke-dasharray');
+      }}
+      if (leg.badge) {{
+        leg.badge.style.opacity = '1';
+      }}
+    }}
+
+    function finalizeAll() {{
+      if (finalized) return;
+      finalized = true;
+      routeGroups.forEach(grp => {{
+        grp.legs.forEach(finishLeg);
+      }});
+      tsBars.forEach(bar => {{
+        bar.style.transform = '';
+      }});
+      tsVals.forEach(item => {{
+        item.el.textContent = item.origText;
+      }});
+      shell.setAttribute('data-anim-done', String(animToken));
+    }}
+
+    const t0 = performance.now();
+    function tick(now) {{
+      if (finalized) return;
+      const elapsed = now - t0;
+
+      for (const grp of routeGroups) {{
+        if (elapsed <= grp.startMs) continue;
+        const p = Math.min(1, (elapsed - grp.startMs) / grp.durMs);
+        const drawn = easeOutCurve(p) * grp.totalLen;
+        for (const leg of grp.legs) {{
+          if (leg.done) continue;
+          if (p >= 1 || drawn >= leg.cumEnd) {{
+            finishLeg(leg);
+          }} else if (drawn > leg.cumStart) {{
+            const rem = Math.max(0, leg.len - (drawn - leg.cumStart));
+            const remStr = rem.toFixed(2);
+            leg.el.style.strokeDashoffset = remStr;
+            if (leg.halo) leg.halo.style.strokeDashoffset = remStr;
+          }}
+        }}
+      }}
+
+      if (tsBars.length || tsVals.length) {{
+        const tp = Math.max(0, Math.min(1, (elapsed - tsStartMs) / tsDurMs));
+        const te = easeOutCurve(tp);
+        tsBars.forEach(bar => {{
+          bar.style.transform = tp >= 1 ? '' : `scaleX(${{te.toFixed(4)}})`;
+        }});
+        tsVals.forEach(item => {{
+          item.el.textContent = tp >= 1
+            ? item.origText
+            : `${{Math.round(item.vol * te)}}/${{Math.round(item.lim)}} TEU`;
+        }});
+      }}
+
+      if (elapsed < totalAnimMs) {{
+        requestAnimationFrame(tick);
+      }} else {{
+        finalizeAll();
+      }}
+    }}
+
+    requestAnimationFrame(tick);
+    setTimeout(finalizeAll, totalAnimMs + 140);
+  }})();
 }})();
 </script>
 </body>
@@ -1267,6 +1509,7 @@ def render_nusa_network_map(
     direction_filter: str = "Both Directions",
     highlight_route: str = "All Active Routes",
     height_px: int = 470,
+    anim_token: int = 0,
 ) -> None:
     """Render the interactive cartographic archipelago map inside Streamlit."""
     map_html = build_nusa_cartographic_map_html(
@@ -1277,6 +1520,7 @@ def render_nusa_network_map(
         direction_filter=direction_filter,
         highlight_route=highlight_route,
         height_px=height_px,
+        anim_token=anim_token,
     )
     components.html(map_html, height=height_px, scrolling=False)
 
@@ -1359,6 +1603,7 @@ def build_manual_simulator_map_figure(
     manual_routes: dict[str, dict],
     *,
     height_px: int = 290,
+    newly_enabled_routes: Optional[set[str] | list[str]] = None,
 ) -> go.Figure:
     """
     Build a crisp Ocean-styled Plotly archipelago map for the Manual Simulator.
@@ -1369,6 +1614,11 @@ def build_manual_simulator_map_figure(
     port_coords_nm, _ = compute_distance_mds_coords(dataset)
     svg_coords = {p: _nm_to_svg(x, y) for p, (x, y) in port_coords_nm.items()}
     ts_set = set(dataset.transshipment_ports)
+    newly_enabled_sorted = sorted(
+        rc
+        for rc in (newly_enabled_routes or ())
+        if rc in dataset.routes and bool(manual_routes.get(rc, {}).get("active", False))
+    )
 
     fig = go.Figure()
 
@@ -1466,6 +1716,7 @@ def build_manual_simulator_map_figure(
         if xs_all:
             fig.add_trace(
                 go.Scatter(
+                    name=f"nusa_inact_lane_{rcode}",
                     x=xs_all,
                     y=ys_all,
                     mode="lines",
@@ -1513,6 +1764,7 @@ def build_manual_simulator_map_figure(
             # Crisp white halo
             fig.add_trace(
                 go.Scatter(
+                    name=f"nusa_active_halo_{rcode}",
                     x=xs_all,
                     y=ys_all,
                     mode="lines",
@@ -1524,6 +1776,7 @@ def build_manual_simulator_map_figure(
             # Active shipping lane
             fig.add_trace(
                 go.Scatter(
+                    name=f"nusa_active_lane_{rcode}",
                     x=xs_all,
                     y=ys_all,
                     mode="lines",
@@ -1642,6 +1895,7 @@ def build_manual_simulator_map_figure(
     if br_x:
         fig.add_trace(
             go.Scatter(
+                name="nusa_ports_branch",
                 x=br_x,
                 y=br_y,
                 mode="markers",
@@ -1657,6 +1911,7 @@ def build_manual_simulator_map_figure(
     if hub_x:
         fig.add_trace(
             go.Scatter(
+                name="nusa_ports_hub",
                 x=hub_x,
                 y=hub_y,
                 mode="markers",
@@ -1671,6 +1926,7 @@ def build_manual_simulator_map_figure(
         )
         fig.add_trace(
             go.Scatter(
+                name="nusa_ports_hub_dot",
                 x=hub_x,
                 y=hub_y,
                 mode="markers",
@@ -1684,6 +1940,7 @@ def build_manual_simulator_map_figure(
     if t3p_x:
         fig.add_trace(
             go.Scatter(
+                name="nusa_ports_3tp",
                 x=t3p_x,
                 y=t3p_y,
                 mode="markers",
@@ -1745,6 +2002,7 @@ def build_manual_simulator_map_figure(
     if inact_bx:
         fig.add_trace(
             go.Scatter(
+                name="nusa_inact_badges",
                 x=inact_bx,
                 y=inact_by,
                 mode="markers+text",
@@ -1769,6 +2027,7 @@ def build_manual_simulator_map_figure(
     if act_bx:
         fig.add_trace(
             go.Scatter(
+                name="nusa_act_badges",
                 x=act_bx,
                 y=act_by,
                 mode="markers+text",
@@ -1808,8 +2067,245 @@ def build_manual_simulator_map_figure(
             font=dict(family="Inter, Plus Jakarta Sans, sans-serif", size=12, color="#FFFFFF"),
         ),
         showlegend=False,
+        meta={"nusa_manual_map": True, "newly_enabled": newly_enabled_sorted},
     )
     return fig
+
+
+def _build_manual_route_anim_script(newly_enabled: list[str], anim_seq: int) -> str:
+    """Build a zero-height iframe script that animates ONLY newly enabled route paths & badges on the Manual Simulator Plotly map."""
+    routes_json = json.dumps(newly_enabled)
+    return f"""<!DOCTYPE html>
+<html><head><meta charset="utf-8"></head><body>
+<script>
+(function() {{
+  try {{
+    const parentWin = window.parent;
+    const doc = parentWin && parentWin.document;
+    if (!doc) return;
+
+    const rmq = (parentWin.matchMedia && parentWin.matchMedia('(prefers-reduced-motion: reduce)')) ||
+                (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)'));
+    const reducedMotion = Boolean(rmq && rmq.matches);
+    const newlyEnabled = {routes_json};
+    const animSeq = {int(anim_seq)};
+
+    function easeOutCurve(t) {{
+      if (t <= 0) return 0;
+      if (t >= 1) return 1;
+      const p1x = 0.22, p1y = 1.0, p2x = 0.36, p2y = 1.0;
+      const cx = 3 * p1x, bx = 3 * (p2x - p1x) - cx, ax = 1 - cx - bx;
+      const cy = 3 * p1y, by = 3 * (p2y - p1y) - cy, ay = 1 - cy - by;
+      let u = t;
+      for (let i = 0; i < 6; i++) {{
+        const xu = ((ax * u + bx) * u + cx) * u - t;
+        const dxu = (3 * ax * u + 2 * bx) * u + cx;
+        if (Math.abs(xu) < 1e-5 || Math.abs(dxu) < 1e-6) break;
+        u = Math.max(0, Math.min(1, u - xu / dxu));
+      }}
+      return ((ay * u + by) * u + cy) * u;
+    }}
+
+    function findManualPlot() {{
+      const plots = doc.querySelectorAll('.js-plotly-plot');
+      for (const p of plots) {{
+        const meta = (p._fullLayout && p._fullLayout.meta) || (p.layout && p.layout.meta);
+        if (meta && meta.nusa_manual_map) {{
+          p.setAttribute('data-nusa-manual-map', '1');
+          return p;
+        }}
+      }}
+      return null;
+    }}
+
+    function mapScatterGroups(gd) {{
+      const fullData = Array.isArray(gd._fullData) ? gd._fullData : [];
+      const groups = Array.from(gd.querySelectorAll('.scatterlayer > g.trace.scatter'));
+      const byName = new Map();
+      let visIdx = 0;
+      for (const tr of fullData) {{
+        if (!tr || tr.type !== 'scatter' || tr.visible === false || tr.visible === 'legendonly') continue;
+        let grp = null;
+        if (tr.uid) {{
+          grp = gd.querySelector('.scatterlayer > g.trace.scatter.trace' + tr.uid);
+        }}
+        if (!grp && visIdx < groups.length) {{
+          grp = groups[visIdx];
+        }}
+        visIdx += 1;
+        if (grp && tr.name) {{
+          byName.set(tr.name, {{ trace: tr, group: grp }});
+        }}
+      }}
+      return byName;
+    }}
+
+    function tryRunAnimation(attemptsLeft) {{
+      const gd = findManualPlot();
+      if (!gd || !Array.isArray(gd._fullData) || gd._fullData.length === 0) {{
+        if (attemptsLeft > 0) parentWin.requestAnimationFrame(() => tryRunAnimation(attemptsLeft - 1));
+        return;
+      }}
+      if (reducedMotion || !newlyEnabled.length) return;
+      if (gd.dataset.nusaManualAnimSeq === String(animSeq)) return;
+
+      const byName = mapScatterGroups(gd);
+      const targets = [];
+      let allReady = true;
+
+      for (const rcode of newlyEnabled) {{
+        const laneEntry = byName.get('nusa_active_lane_' + rcode);
+        const haloEntry = byName.get('nusa_active_halo_' + rcode);
+        const lanePath = laneEntry && laneEntry.group ? laneEntry.group.querySelector('path.js-line') : null;
+        if (!lanePath) {{
+          allReady = false;
+          break;
+        }}
+        let laneLen = 0;
+        try {{ laneLen = lanePath.getTotalLength(); }} catch (_err) {{ laneLen = 0; }}
+        if (!(laneLen > 0)) {{
+          allReady = false;
+          break;
+        }}
+        const haloPath = haloEntry && haloEntry.group ? haloEntry.group.querySelector('path.js-line') : null;
+        let haloLen = laneLen;
+        if (haloPath) {{
+          try {{ haloLen = Math.max(1, haloPath.getTotalLength()); }} catch (_err) {{ haloLen = laneLen; }}
+        }}
+        targets.push({{
+          rcode,
+          lanePath,
+          haloPath,
+          laneLen,
+          haloLen,
+          origLaneDash: lanePath.style.strokeDasharray || '',
+          origHaloDash: haloPath ? (haloPath.style.strokeDasharray || '') : '',
+          badgePoint: null,
+          badgeText: null,
+          basePointTf: ''
+        }});
+      }}
+
+      if (!allReady) {{
+        if (attemptsLeft > 0) parentWin.requestAnimationFrame(() => tryRunAnimation(attemptsLeft - 1));
+        return;
+      }}
+
+      gd.dataset.nusaManualAnimSeq = String(animSeq);
+
+      // Pair midpoint badges for ONLY the newly enabled routes
+      const badgeEntry = byName.get('nusa_act_badges');
+      if (badgeEntry && badgeEntry.trace && badgeEntry.group) {{
+        const cd = Array.isArray(badgeEntry.trace.customdata) ? badgeEntry.trace.customdata : [];
+        const pts = badgeEntry.group.querySelectorAll('.points path.point');
+        const txts = badgeEntry.group.querySelectorAll('.text .textpoint');
+        for (const tgt of targets) {{
+          const bIdx = cd.indexOf(tgt.rcode);
+          if (bIdx >= 0) {{
+            if (pts[bIdx]) {{
+              tgt.badgePoint = pts[bIdx];
+              tgt.basePointTf = pts[bIdx].getAttribute('transform') || '';
+              pts[bIdx].style.opacity = '0';
+            }}
+            if (txts[bIdx]) {{
+              tgt.badgeText = txts[bIdx];
+              txts[bIdx].style.opacity = '0';
+            }}
+          }}
+        }}
+      }}
+
+      const staggerMs = targets.length <= 1 ? 0 : Math.min(65, Math.floor(200 / (targets.length - 1)));
+      const drawDurMs = 550;
+      const maxEndMs = (targets.length - 1) * staggerMs + drawDurMs;
+
+      targets.forEach((tgt, idx) => {{
+        tgt.startMs = idx * staggerMs;
+        tgt.done = false;
+        const laneDashFull = `${{tgt.laneLen.toFixed(2)}} ${{tgt.laneLen.toFixed(2)}}`;
+        tgt.lanePath.style.strokeDasharray = laneDashFull;
+        tgt.lanePath.style.strokeDashoffset = tgt.laneLen.toFixed(2);
+        if (tgt.haloPath) {{
+          const haloDashFull = `${{tgt.haloLen.toFixed(2)}} ${{tgt.haloLen.toFixed(2)}}`;
+          tgt.haloPath.style.strokeDasharray = haloDashFull;
+          tgt.haloPath.style.strokeDashoffset = tgt.haloLen.toFixed(2);
+        }}
+      }});
+
+      let finalized = false;
+      function finishTarget(tgt) {{
+        if (tgt.done) return;
+        tgt.done = true;
+        tgt.lanePath.style.strokeDashoffset = '0';
+        tgt.lanePath.style.strokeDasharray = tgt.origLaneDash;
+        if (tgt.haloPath) {{
+          tgt.haloPath.style.strokeDashoffset = '0';
+          tgt.haloPath.style.strokeDasharray = tgt.origHaloDash;
+        }}
+        if (tgt.badgePoint) {{
+          tgt.badgePoint.style.opacity = '';
+          if (tgt.basePointTf) tgt.badgePoint.setAttribute('transform', tgt.basePointTf);
+        }}
+        if (tgt.badgeText) {{
+          tgt.badgeText.style.opacity = '';
+        }}
+      }}
+
+      function finalizeAll() {{
+        if (finalized) return;
+        finalized = true;
+        targets.forEach(finishTarget);
+      }}
+
+      const t0 = parentWin.performance ? parentWin.performance.now() : performance.now();
+      function tick(now) {{
+        if (finalized) return;
+        const elapsed = now - t0;
+        for (const tgt of targets) {{
+          if (tgt.done || elapsed <= tgt.startMs) continue;
+          const p = Math.min(1, (elapsed - tgt.startMs) / drawDurMs);
+          if (p >= 1) {{
+            finishTarget(tgt);
+          }} else {{
+            const e = easeOutCurve(p);
+            tgt.lanePath.style.strokeDashoffset = (tgt.laneLen * (1 - e)).toFixed(2);
+            if (tgt.haloPath) {{
+              tgt.haloPath.style.strokeDashoffset = (tgt.haloLen * (1 - e)).toFixed(2);
+            }}
+            if (p > 0.42) {{
+              const bp = Math.min(1, (p - 0.42) / 0.58);
+              const be = easeOutCurve(bp);
+              const sc = 0.55 + 0.45 * be;
+              if (tgt.badgePoint) {{
+                tgt.badgePoint.style.opacity = be.toFixed(3);
+                if (tgt.basePointTf) {{
+                  tgt.badgePoint.setAttribute('transform', `${{tgt.basePointTf}} scale(${{sc.toFixed(3)}})`);
+                }}
+              }}
+              if (tgt.badgeText) {{
+                tgt.badgeText.style.opacity = be.toFixed(3);
+              }}
+            }}
+          }}
+        }}
+        if (elapsed < maxEndMs) {{
+          parentWin.requestAnimationFrame(tick);
+        }} else {{
+          finalizeAll();
+        }}
+      }}
+
+      parentWin.requestAnimationFrame(tick);
+      parentWin.setTimeout(finalizeAll, maxEndMs + 160);
+    }}
+
+    parentWin.requestAnimationFrame(() => tryRunAnimation(90));
+  }} catch (_err) {{
+    // Fail safely with static map intact
+  }}
+}})();
+</script>
+</body></html>"""
 
 
 def render_manual_simulator_live_map(
@@ -1818,13 +2314,26 @@ def render_manual_simulator_live_map(
     *,
     chart_key: str,
     height_px: int = 290,
+    newly_enabled_routes: Optional[set[str] | list[str]] = None,
 ) -> Optional[str]:
     """
     Render the live interactive archipelago map for the Manual Simulator using native
     Streamlit `st.plotly_chart(..., on_select="rerun", selection_mode="points")`.
     Returns the clicked route code (`R1`–`R8`) if a route badge or lane was clicked, else `None`.
+    When `newly_enabled_routes` is non-empty, animates ONLY those newly activated routes
+    drawing in west-to-east without flickering already-active routes.
     """
-    fig = build_manual_simulator_map_figure(dataset, manual_routes, height_px=height_px)
+    newly_enabled_list = sorted(
+        rc
+        for rc in (newly_enabled_routes or ())
+        if rc in dataset.routes and bool(manual_routes.get(rc, {}).get("active", False))
+    )
+    fig = build_manual_simulator_map_figure(
+        dataset,
+        manual_routes,
+        height_px=height_px,
+        newly_enabled_routes=newly_enabled_list,
+    )
     evt = st.plotly_chart(
         fig,
         width="stretch",
@@ -1839,7 +2348,7 @@ def render_manual_simulator_live_map(
     n_total = len(dataset.routes)
     tri_svg = '<svg width="9" height="9" viewBox="0 0 12 12" style="vertical-align:-1px;" aria-hidden="true"><polygon points="6,1 11,10 1,10" fill="#D97706"/></svg>'
     st.markdown(
-        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 12px;'
+        '<div data-nusa-manual-map="1" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 12px;'
         'padding:4px 2px 8px 2px;font-size:var(--fs-sm);color:#4E6778;">'
         '<span>Klik label rute (R1–R8) di peta atau centang di bawah untuk mengaktifkan/menonaktifkan rute.</span>'
         '<span style="display:inline-flex;align-items:center;gap:10px;white-space:nowrap;">'
@@ -1850,6 +2359,15 @@ def render_manual_simulator_live_map(
         '</span></div>',
         unsafe_allow_html=True,
     )
+
+    if newly_enabled_list:
+        anim_seq = int(st.session_state.get("_nusa_manual_anim_seq", 0)) + 1
+        st.session_state["_nusa_manual_anim_seq"] = anim_seq
+        components.html(
+            _build_manual_route_anim_script(newly_enabled_list, anim_seq),
+            height=0,
+            scrolling=False,
+        )
 
     if evt is None:
         return None

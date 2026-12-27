@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import math
 import re
 from typing import Optional
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from app.components.formatting import (
     fmt_ei,
@@ -2134,8 +2136,715 @@ CUSTOM_CSS = """
         height: 5px;
         border-radius: var(--rad-pill);
     }
+
+    /* =====================================================================
+       DATA-ONLY ANIMATIONS (650ms crisp ease-out, zero card movement / 0px CLS)
+       ===================================================================== */
+    @keyframes nusaBarGrow {
+        from { transform: scaleX(0); }
+        to { transform: scaleX(1); }
+    }
+    @keyframes nusaBarGrowY {
+        from { transform: scaleY(0); }
+        to { transform: scaleY(1); }
+    }
+    @keyframes nusaDonutSweep {
+        from { stroke-dashoffset: var(--nusa-donut-circ, 160); }
+        to { stroke-dashoffset: var(--nusa-donut-offset, 0); }
+    }
+    @keyframes nusaScatterPop {
+        from { transform: scale(0); opacity: 0; }
+        to { transform: scale(1); opacity: 1; }
+    }
+    .nusa-bar-anim {
+        transform-origin: left center;
+        animation: nusaBarGrow 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .nusa-bar-anim-y {
+        transform-origin: center bottom;
+        animation: nusaBarGrowY 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .nusa-donut-anim {
+        animation: nusaDonutSweep 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .nusa-scatter-anim {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: nusaScatterPop 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Hide zero-height animation runtime iframe completely (0px layout gap / 0px flex gap) */
+    div[data-testid="stElementContainer"]:has(iframe[height="0"]) {
+        position: absolute !important;
+        width: 0 !important;
+        height: 0 !important;
+        min-height: 0 !important;
+        max-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
+        visibility: hidden !important;
+    }
+    div[data-testid="stElementContainer"]:has(iframe[height="0"]) > iframe {
+        height: 0 !important;
+        min-height: 0 !important;
+        border: 0 !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
 </style>
 """
+
+ANIMATED_PAGES: frozenset[str] = frozenset(
+    {
+        "Overview",
+        "Configuration Explorer",
+        "Solution Detail",
+        "Sensitivity Analysis",
+    }
+)
+
+
+def get_anim_token() -> int:
+    """Return the monotonic animation trigger token for the current session."""
+    return int(st.session_state.get("nusa_anim_token", 1))
+
+
+def bump_anim_token(reason: str = "sim") -> int:
+    """Increment the session animation trigger token and return the new value."""
+    nxt = get_anim_token() + 1
+    st.session_state["nusa_anim_token"] = nxt
+    st.session_state["nusa_anim_reason"] = str(reason)
+    return nxt
+
+
+_ANIM_RUNTIME_TEMPLATE = """<!doctype html>
+<html><head><meta charset="utf-8"></head><body style="margin:0;padding:0;overflow:hidden;">
+<script>
+(function() {
+  var PAGE_NAME = __PAGE_JSON__;
+  var ANIM_TOKEN = __TOKEN_JSON__;
+  var BASE_KEY = PAGE_NAME + "|" + String(ANIM_TOKEN);
+  var DURATION = 650;
+  var EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+  var win, doc, frameEl;
+  try {
+    win = window.parent;
+    doc = win && win.document;
+    frameEl = window.frameElement || null;
+  } catch (e) {
+    return;
+  }
+  if (!win || !doc) return;
+
+  try {
+    if (win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+  } catch (e) {}
+
+  var COUNT_SELECTOR = [
+    ".nusa-count",
+    ".nusa-hero-num",
+    ".nusa-kpi-num",
+    ".nusa-stat-val",
+    ".nusa-dark-subtile .val",
+    ".nusa-st-val",
+    ".nusa-ring",
+    ".nusa-donut-svg text:first-of-type",
+    ".nusa-hero-gauge svg text:first-of-type"
+  ].join(",");
+
+  var BAR_SELECTOR = [
+    ".nusa-track-fill",
+    ".nusa-sc-fill",
+    ".nusa-prog-fill",
+    ".nusa-hero-bar-fill",
+    ".nusa-micro-fill",
+    ".nusa-cmp-bar-fill",
+    ".nusa-sd-bar-fill",
+    ".nusa-sd-inline-fill",
+    ".nusa-sens-bar-fill",
+    ".nusa-rank-mbar-fill",
+    ".nusa-cmp-mbar-fill",
+    ".nusa-sd-mbar-fill",
+    ".nusa-sens-mbar-fill",
+    ".nusa-sd-seg-bar > div",
+    ".nusa-anim-bar"
+  ].join(",");
+
+  var DONUT_ARC_SELECTOR = ".nusa-donut-arc, .nusa-hero-gauge svg circle[stroke-dasharray]";
+
+  function getMainRoot() {
+    return doc.querySelector('section[data-testid="stMain"]') || doc.body;
+  }
+
+  function isVisible(el) {
+    if (!el || !el.isConnected) return false;
+    if (el.closest && el.closest("[hidden]")) return false;
+    try {
+      var r = el.getBoundingClientRect();
+      return (r.width > 0 || r.height > 0);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getActiveTabLabel() {
+    try {
+      var root = getMainRoot();
+      var tabs = root.querySelectorAll('[role="tab"][aria-selected="true"]');
+      if (!tabs || !tabs.length) return "";
+      var parts = [];
+      for (var i = 0; i < tabs.length; i++) {
+        if (isVisible(tabs[i])) {
+          parts.push((tabs[i].textContent || "").trim().replace(/\\s+/g, " "));
+        }
+      }
+      return parts.join("/");
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function parseCountable(raw) {
+    if (!raw) return null;
+    var trimmed = raw.trim();
+    if (!trimmed || trimmed.indexOf("\\u221e") !== -1) return null;
+    if (/\\d+[SML]\\s*\\+/i.test(trimmed)) return null;
+    var m = raw.match(/^(\\s*(?:[+\\-\\u2212]\\s*)?(?:Rp\\s*)?(?:[+\\-\\u2212]\\s*)?)([1-9]\\d{0,2}(?:\\.\\d{3})+|\\d+)(,\\d+)?(.*)$/);
+    if (!m) return null;
+    var prefix = m[1] || "";
+    var intStr = m[2];
+    var decPart = m[3] || "";
+    var suffix = m[4] || "";
+    var hasThousandsDot = intStr.indexOf(".") !== -1;
+    var useDotDecimal = false;
+    if (!hasThousandsDot && !decPart) {
+      var engDec = suffix.match(/^(\\.\\d+)(.*)$/);
+      if (engDec) {
+        decPart = engDec[1];
+        suffix = engDec[2] || "";
+        useDotDecimal = true;
+      }
+    }
+    if (/^[A-Za-z]/.test(suffix) && !/^(x|kn|hr|t|kg|jt|k|M|B)\\b/.test(suffix)) {
+      return null;
+    }
+    var cleanInt = intStr.replace(/\\./g, "");
+    var decDigits = decPart ? decPart.length - 1 : 0;
+    var decNumStr = decPart ? "." + decPart.slice(1) : "";
+    var target = parseFloat(cleanInt + decNumStr);
+    if (!isFinite(target) || target === 0) return null;
+    return {
+      orig: raw,
+      prefix: prefix,
+      suffix: suffix,
+      target: target,
+      decDigits: decDigits,
+      hasThousandsDot: hasThousandsDot,
+      useDotDecimal: useDotDecimal
+    };
+  }
+
+  function formatCounted(p, val) {
+    var fixed = val.toFixed(p.decDigits);
+    var parts = fixed.split(".");
+    var intPart = parts[0];
+    if (p.hasThousandsDot) {
+      intPart = intPart.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ".");
+    }
+    var decSep = p.useDotDecimal ? "." : ",";
+    var numStr = p.decDigits > 0 ? (intPart + decSep + parts[1]) : intPart;
+    return p.prefix + numStr + p.suffix;
+  }
+
+  function animateCountElement(el, animKey) {
+    if (!isVisible(el)) return;
+    if (el.closest && el.closest("table, tbody, td, th")) return;
+    if (el.children && el.children.length > 0) return;
+    if (el.getAttribute("data-nusa-anim-key") === animKey) return;
+
+    if (el._nusaCountRaf) {
+      try { win.cancelAnimationFrame(el._nusaCountRaf); } catch (e) {}
+      el._nusaCountRaf = 0;
+    }
+    if (el._nusaCountTimer) {
+      try { win.clearTimeout(el._nusaCountTimer); } catch (e) {}
+      el._nusaCountTimer = 0;
+    }
+    if (el._nusaAnimating && el.getAttribute("data-nusa-orig-text") != null) {
+      el.textContent = el.getAttribute("data-nusa-orig-text");
+    }
+
+    var raw = el.textContent || "";
+    var parsed = parseCountable(raw);
+    el.setAttribute("data-nusa-anim-key", animKey);
+    if (!parsed) return;
+
+    el.setAttribute("data-nusa-orig-text", parsed.orig);
+    el._nusaAnimating = true;
+    var startTs = win.performance ? win.performance.now() : Date.now();
+    el.textContent = formatCounted(parsed, 0);
+
+    function finish() {
+      el._nusaCountRaf = 0;
+      if (el._nusaCountTimer) {
+        try { win.clearTimeout(el._nusaCountTimer); } catch (e) {}
+        el._nusaCountTimer = 0;
+      }
+      if (el.isConnected) {
+        el.textContent = parsed.orig;
+      }
+      el._nusaAnimating = false;
+      el.removeAttribute("data-nusa-orig-text");
+    }
+
+    function step(now) {
+      if (!el.isConnected) {
+        el._nusaAnimating = false;
+        return;
+      }
+      var elapsed = now - startTs;
+      var t = elapsed / DURATION;
+      if (t >= 1) {
+        finish();
+        return;
+      }
+      if (t < 0) t = 0;
+      var ease = 1 - Math.pow(1 - t, 3);
+      el.textContent = formatCounted(parsed, parsed.target * ease);
+      el._nusaCountRaf = win.requestAnimationFrame(step);
+    }
+
+    el._nusaCountRaf = win.requestAnimationFrame(step);
+    el._nusaCountTimer = win.setTimeout(finish, DURATION + 140);
+  }
+
+  function animateBars(root, animKey) {
+    var bars = root.querySelectorAll(BAR_SELECTOR);
+    var visIdx = 0;
+    for (var i = 0; i < bars.length; i++) {
+      var bar = bars[i];
+      if (!isVisible(bar)) continue;
+      if (bar.getAttribute("data-nusa-anim-key") === animKey) continue;
+      bar.setAttribute("data-nusa-anim-key", animKey);
+      var origin = "left center";
+      try {
+        if (bar.classList && bar.classList.contains("nusa-sens-bar-fill")) {
+          var lVal = parseFloat(bar.style.left);
+          var wVal = parseFloat(bar.style.width);
+          if (isFinite(lVal) && isFinite(wVal) && lVal > 0.5 && (lVal + wVal) <= 50.6) {
+            origin = "right center";
+          }
+        }
+      } catch (e) {}
+      if (typeof bar.animate === "function") {
+        var delay = Math.min(visIdx * 14, 120);
+        bar.animate(
+          [
+            { transform: "scaleX(0)", transformOrigin: origin },
+            { transform: "scaleX(1)", transformOrigin: origin }
+          ],
+          { duration: DURATION, delay: delay, easing: EASING, fill: "backwards" }
+        );
+      }
+      visIdx++;
+    }
+  }
+
+  function animateDonutArcs(root, animKey) {
+    var arcs = root.querySelectorAll(DONUT_ARC_SELECTOR);
+    for (var i = 0; i < arcs.length; i++) {
+      var arc = arcs[i];
+      if (!isVisible(arc)) continue;
+      if (arc.getAttribute("data-nusa-anim-key") === animKey) continue;
+      arc.setAttribute("data-nusa-anim-key", animKey);
+
+      var targetDash = parseFloat(arc.getAttribute("data-target-dash"));
+      if (!isFinite(targetDash)) {
+        var da = (arc.getAttribute("stroke-dasharray") || "").trim().split(/[\\s,]+/);
+        targetDash = da.length ? parseFloat(da[0]) : NaN;
+      }
+      if (!isFinite(targetDash) || targetDash <= 0.1) continue;
+
+      if (arc._nusaArcRaf) {
+        try { win.cancelAnimationFrame(arc._nusaArcRaf); } catch (e) {}
+        arc._nusaArcRaf = 0;
+      }
+      if (arc._nusaArcTimer) {
+        try { win.clearTimeout(arc._nusaArcTimer); } catch (e) {}
+        arc._nusaArcTimer = 0;
+      }
+
+      (function(el, dash) {
+        var startTs = win.performance ? win.performance.now() : Date.now();
+        el.style.strokeDashoffset = dash.toFixed(2);
+        function finishArc() {
+          el._nusaArcRaf = 0;
+          if (el._nusaArcTimer) {
+            try { win.clearTimeout(el._nusaArcTimer); } catch (e) {}
+            el._nusaArcTimer = 0;
+          }
+          if (el.isConnected) {
+            el.style.strokeDashoffset = "0";
+          }
+        }
+        function stepArc(now) {
+          if (!el.isConnected) return;
+          var t = (now - startTs) / DURATION;
+          if (t >= 1) {
+            finishArc();
+            return;
+          }
+          if (t < 0) t = 0;
+          var ease = 1 - Math.pow(1 - t, 3);
+          el.style.strokeDashoffset = (dash * (1 - ease)).toFixed(2);
+          el._nusaArcRaf = win.requestAnimationFrame(stepArc);
+        }
+        el._nusaArcRaf = win.requestAnimationFrame(stepArc);
+        el._nusaArcTimer = win.setTimeout(finishArc, DURATION + 140);
+      })(arc, targetDash);
+    }
+  }
+
+  function isManualMapPlot(gd) {
+    try {
+      if (gd.getAttribute && gd.getAttribute("data-nusa-manual-map") === "1") return true;
+      if (gd.dataset && gd.dataset.nusaManualMap === "1") return true;
+      var lm = (gd.layout && gd.layout.meta) || (gd._fullLayout && gd._fullLayout.meta);
+      if (lm && lm.nusa_manual_map) return true;
+      if (gd.querySelector && gd.querySelector('[data-nusa-manual-map="1"]')) return true;
+      var dataArr = gd.data || gd._fullData;
+      if (Array.isArray(dataArr)) {
+        for (var i = 0; i < dataArr.length; i++) {
+          if (dataArr[i] && dataArr[i].fill === "toself") return true;
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function isHorizontalBarPlot(gd, barPaths) {
+    try {
+      var dataArr = gd.data || gd._fullData;
+      if (Array.isArray(dataArr)) {
+        var foundBar = false;
+        var allHoriz = true;
+        for (var i = 0; i < dataArr.length; i++) {
+          var tr = dataArr[i];
+          if (tr && tr.type === "bar") {
+            foundBar = true;
+            if (tr.orientation !== "h") allHoriz = false;
+          }
+        }
+        if (foundBar) return allHoriz;
+      }
+    } catch (e) {}
+    // Geometric fallback: compare bar left-edge alignment vs bottom-edge alignment
+    try {
+      if (barPaths.length >= 2) {
+        var b0 = barPaths[0].getBBox();
+        var sameLeft = true;
+        var sameBottom = true;
+        var baseBottom = b0.y + b0.height;
+        for (var k = 1; k < barPaths.length; k++) {
+          var bk = barPaths[k].getBBox();
+          if (Math.abs(bk.x - b0.x) > 2.5) sameLeft = false;
+          if (Math.abs((bk.y + bk.height) - baseBottom) > 2.5) sameBottom = false;
+        }
+        if (sameLeft && !sameBottom) return true;
+        if (sameBottom && !sameLeft) return false;
+      } else if (barPaths.length === 1) {
+        var b1 = barPaths[0].getBBox();
+        return b1.width > b1.height * 1.6;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function animatePlotlyCharts(root, animKey) {
+    var plots = root.querySelectorAll(".js-plotly-plot");
+    for (var p = 0; p < plots.length; p++) {
+      var gd = plots[p];
+      if (!isVisible(gd)) continue;
+      if (isManualMapPlot(gd)) continue;
+
+      // 1. Bars
+      var barPaths = gd.querySelectorAll(".bars .point path");
+      if (barPaths && barPaths.length > 0) {
+        var horiz = isHorizontalBarPlot(gd, barPaths);
+        for (var bi = 0; bi < barPaths.length; bi++) {
+          var bp = barPaths[bi];
+          if (bp.getAttribute("data-nusa-anim-key") === animKey) continue;
+          var bb;
+          try { bb = bp.getBBox(); } catch (e) { bb = null; }
+          if (!bb || (bb.width <= 0 && bb.height <= 0)) continue;
+          bp.setAttribute("data-nusa-anim-key", animKey);
+          bp.style.transformBox = "fill-box";
+          bp.style.transformOrigin = horiz ? "left center" : "center bottom";
+          if (typeof bp.animate === "function") {
+            bp.animate(
+              [
+                { transform: horiz ? "scaleX(0)" : "scaleY(0)" },
+                { transform: horiz ? "scaleX(1)" : "scaleY(1)" }
+              ],
+              {
+                duration: DURATION,
+                delay: Math.min(bi * 18, 180),
+                easing: EASING,
+                fill: "backwards"
+              }
+            );
+          }
+        }
+        var barTexts = gd.querySelectorAll(".bars .point text");
+        for (var bt = 0; bt < barTexts.length; bt++) {
+          var btx = barTexts[bt];
+          if (btx.getAttribute("data-nusa-anim-key") === animKey) continue;
+          btx.setAttribute("data-nusa-anim-key", animKey);
+          if (typeof btx.animate === "function") {
+            btx.animate(
+              [{ opacity: 0 }, { opacity: 1 }],
+              { duration: 360, delay: Math.min(180 + bt * 14, 340), easing: EASING, fill: "backwards" }
+            );
+          }
+        }
+      }
+
+      // 2. Pie / Donut
+      var pieTraces = gd.querySelectorAll(".pielayer .trace");
+      if (pieTraces && pieTraces.length > 0) {
+        for (var pi = 0; pi < pieTraces.length; pi++) {
+          var ptg = pieTraces[pi];
+          if (ptg.getAttribute("data-nusa-anim-key") === animKey) continue;
+          var slices = ptg.querySelectorAll(".slice path");
+          if (!slices || !slices.length) continue;
+          var pbb;
+          try { pbb = ptg.getBBox(); } catch (e) { pbb = null; }
+          if (!pbb || pbb.width <= 0) continue;
+          ptg.setAttribute("data-nusa-anim-key", animKey);
+          ptg.style.transformBox = "fill-box";
+          ptg.style.transformOrigin = "center center";
+          if (typeof ptg.animate === "function") {
+            ptg.animate(
+              [
+                { transform: "scale(0.84) rotate(-25deg)", opacity: 0 },
+                { transform: "scale(1) rotate(0deg)", opacity: 1 }
+              ],
+              { duration: DURATION, easing: EASING, fill: "backwards" }
+            );
+          }
+        }
+      }
+
+      // 3. Scatter points (preserving Plotly translate(x,y) SVG attribute!)
+      var pts = gd.querySelectorAll(".scatterlayer .points path.point");
+      if (pts && pts.length > 0) {
+        for (var si = 0; si < pts.length; si++) {
+          var pt = pts[si];
+          if (pt.getAttribute("data-nusa-anim-key") === animKey) continue;
+          pt.setAttribute("data-nusa-anim-key", animKey);
+          if (typeof pt.animate === "function") {
+            var tfAttr = pt.getAttribute("transform") || "";
+            var tm = tfAttr.match(/translate\\(\\s*([-\\d.]+)(?:[\\s,]+([-\\d.]+))?\\s*\\)/);
+            if (tm) {
+              var tx = tm[1] + "px";
+              var ty = (tm[2] !== undefined ? tm[2] : "0") + "px";
+              pt.animate(
+                [
+                  { transform: "translate(" + tx + "," + ty + ") scale(0)", opacity: 0 },
+                  { transform: "translate(" + tx + "," + ty + ") scale(1)", opacity: 1 }
+                ],
+                {
+                  duration: 550,
+                  delay: Math.min(si * 20, 240),
+                  easing: EASING,
+                  fill: "backwards"
+                }
+              );
+            } else {
+              pt.animate(
+                [{ opacity: 0 }, { opacity: 1 }],
+                { duration: 450, delay: Math.min(si * 20, 240), easing: EASING, fill: "backwards" }
+              );
+            }
+          }
+        }
+      }
+
+      // 4. Scatter lines (gentle opacity fade so dashed strokes remain intact)
+      var lines = gd.querySelectorAll(".scatterlayer .lines path.js-line");
+      if (lines && lines.length > 0) {
+        for (var li = 0; li < lines.length; li++) {
+          var ln = lines[li];
+          if (ln.getAttribute("data-nusa-anim-key") === animKey) continue;
+          ln.setAttribute("data-nusa-anim-key", animKey);
+          if (typeof ln.animate === "function") {
+            ln.animate(
+              [{ opacity: 0 }, { opacity: 1 }],
+              { duration: 550, easing: EASING, fill: "backwards" }
+            );
+          }
+        }
+      }
+    }
+  }
+
+  function runAnimationPass(animKey) {
+    var root = getMainRoot();
+    if (!root) return;
+    var countEls = root.querySelectorAll(COUNT_SELECTOR);
+    for (var i = 0; i < countEls.length; i++) {
+      animateCountElement(countEls[i], animKey);
+    }
+    animateBars(root, animKey);
+    animateDonutArcs(root, animKey);
+    animatePlotlyCharts(root, animKey);
+  }
+
+  var state = win.__nusaAnimState;
+  if (!state) {
+    state = win.__nusaAnimState = {
+      lastBaseKey: null,
+      activeKey: null,
+      activePage: null,
+      activeToken: null,
+      lastTabLabel: "",
+      tabEpoch: 0,
+      hostIframe: null,
+      observer: null,
+      obsStopTimer: 0,
+      obsDebounceTimer: 0,
+      tabListenerFn: null,
+      tabListenerHost: null
+    };
+  }
+
+  function stopObserver() {
+    if (state.observer) {
+      try { state.observer.disconnect(); } catch (e) {}
+      state.observer = null;
+    }
+    if (state.obsStopTimer) {
+      try { win.clearTimeout(state.obsStopTimer); } catch (e) {}
+      state.obsStopTimer = 0;
+    }
+    if (state.obsDebounceTimer) {
+      try { win.clearTimeout(state.obsDebounceTimer); } catch (e) {}
+      state.obsDebounceTimer = 0;
+    }
+  }
+
+  function triggerPass() {
+    if (!state.hostIframe || !state.hostIframe.isConnected) return;
+    var tabLbl = getActiveTabLabel();
+    var animKey = state.activePage + "|" + String(state.activeToken) + "|" + tabLbl + "|" + String(state.tabEpoch);
+    state.lastTabLabel = tabLbl;
+    state.activeKey = animKey;
+    stopObserver();
+
+    runAnimationPass(animKey);
+
+    // Short-lived debounced MutationObserver to catch Plotly SVGs mounting 50-400ms later
+    var root = getMainRoot();
+    if (root && typeof win.MutationObserver === "function") {
+      var obs = new win.MutationObserver(function() {
+        if (!state.hostIframe || !state.hostIframe.isConnected) {
+          stopObserver();
+          return;
+        }
+        if (state.obsDebounceTimer) return;
+        state.obsDebounceTimer = win.setTimeout(function() {
+          state.obsDebounceTimer = 0;
+          if (state.activeKey === animKey && state.hostIframe && state.hostIframe.isConnected) {
+            runAnimationPass(animKey);
+          }
+        }, 45);
+      });
+      try {
+        obs.observe(root, { childList: true, subtree: true });
+        state.observer = obs;
+        state.obsStopTimer = win.setTimeout(stopObserver, 1500);
+      } catch (e) {}
+    }
+  }
+
+  // Always update live iframe reference & metadata
+  state.hostIframe = frameEl;
+  state.activePage = PAGE_NAME;
+  state.activeToken = ANIM_TOKEN;
+  state.triggerPass = triggerPass;
+
+  // Bind tab-click listener in the CURRENT live iframe realm (replace any detached prior iframe listener)
+  if (!state.tabListenerFn || state.tabListenerHost !== frameEl) {
+    if (state.tabListenerFn) {
+      try { doc.removeEventListener("click", state.tabListenerFn, true); } catch (e) {}
+    }
+    var onTabClick = function(ev) {
+      var stRef = win.__nusaAnimState;
+      if (!stRef || !stRef.hostIframe || !stRef.hostIframe.isConnected) return;
+      var target = ev.target;
+      var tabEl = target && target.closest ? target.closest('[role="tab"]') : null;
+      if (!tabEl) return;
+      var wasSelected = tabEl.getAttribute("aria-selected") === "true";
+      var prevTabLbl = stRef.lastTabLabel || "";
+      win.setTimeout(function() {
+        var cur = win.__nusaAnimState;
+        if (!cur || !cur.hostIframe || !cur.hostIframe.isConnected) return;
+        var nextTabLbl = getActiveTabLabel();
+        if (wasSelected && nextTabLbl === prevTabLbl) return;
+        cur.tabEpoch = (cur.tabEpoch || 0) + 1;
+        if (typeof cur.triggerPass === "function") {
+          cur.triggerPass();
+        }
+      }, 60);
+    };
+    doc.addEventListener("click", onTabClick, true);
+    state.tabListenerFn = onTabClick;
+    state.tabListenerHost = frameEl;
+  }
+
+  // Trigger ONLY when page or anim_token actually changed (never on minor reruns!)
+  if (state.lastBaseKey === BASE_KEY) {
+    return;
+  }
+  state.lastBaseKey = BASE_KEY;
+  state.tabEpoch = 0;
+
+  // Run immediately on next frame so newly mounted DOM nodes are ready
+  win.requestAnimationFrame(function() {
+    if (state.hostIframe && state.hostIframe.isConnected) {
+      triggerPass();
+    }
+  });
+})();
+</script>
+</body></html>
+"""
+
+
+def inject_animation_runtime(page_name: str) -> None:
+    """Inject the zero-height data-only animation runtime on the 4 analytical pages only."""
+    if page_name not in ANIMATED_PAGES:
+        return
+    token = get_anim_token()
+    html = (
+        _ANIM_RUNTIME_TEMPLATE
+        .replace("__PAGE_JSON__", json.dumps(page_name))
+        .replace("__TOKEN_JSON__", json.dumps(token))
+    )
+    components.html(html, height=0, scrolling=False)
 
 
 def inject_custom_css() -> None:
@@ -2452,13 +3161,14 @@ def render_kpi_donut_ring_svg(
         )
 
     prog_circle = (
-        f'<circle cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="{stroke_col}" stroke-width="{sw}" '
+        f'<circle class="nusa-donut-arc" data-target-dash="{dash:.1f}" data-circ="{c:.1f}" '
+        f'cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="{stroke_col}" stroke-width="{sw}" '
         f'stroke-linecap="round" stroke-dasharray="{dash:.1f} {c:.1f}" transform="rotate(-90 {cx:.1f} {cx:.1f})"/>'
         if dash > 0.1
         else ""
     )
     return (
-        f'<svg width="{size}" height="{size}" viewBox="0 0 {size} {size}" style="display:block;flex-shrink:0;">'
+        f'<svg class="nusa-donut-svg" width="{size}" height="{size}" viewBox="0 0 {size} {size}" style="display:block;flex-shrink:0;">'
         f'<circle cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="#E2EEF2" stroke-width="{sw}"/>'
         f'{prog_circle}{text_els}</svg>'
     )
