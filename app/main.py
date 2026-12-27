@@ -44,6 +44,8 @@ NAV_SECTIONS = {
 
 NAV_ALIASES = {
     "Config Explorer": "Configuration Explorer",
+    "Explorer": "Configuration Explorer",
+    "Detail": "Solution Detail",
     "Sensitivity": "Sensitivity Analysis",
 }
 
@@ -81,9 +83,8 @@ def _show_help_dialog() -> None:
 with st.sidebar:
     st.markdown(
         """
-        <div style="display:flex;align-items:center;gap:12px;padding:4px 0 14px 0;border-bottom:1px solid rgba(220,241,243,0.14);margin-bottom:12px;">
-            <div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#2FB8B7 0%,#22738C 100%);
-                        display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <div class="nusa-sb-brand" title="NUSA">
+            <div class="nusa-sb-logo">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="5" r="2.5"></circle>
                     <line x1="12" y1="7.5" x2="12" y2="21"></line>
@@ -91,14 +92,7 @@ with st.sidebar:
                     <line x1="8" y1="11" x2="16" y2="11"></line>
                 </svg>
             </div>
-            <div>
-                <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:20px;font-weight:700;color:#FFFFFF;letter-spacing:0.03em;line-height:1.1;">
-                    NUSA
-                </div>
-                <div style="font-size:12px;color:#83E7DE;line-height:1.2;">
-                    KPNB Network DSS
-                </div>
-            </div>
+            <span class="nusa-sb-wordmark">NUSA</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -111,37 +105,58 @@ with st.sidebar:
         label_visibility="collapsed",
     )
 
-    st.markdown("<div style='height: 16px'></div>", unsafe_allow_html=True)
-
+    is_modified = is_active_dataset_modified()
     ds_name = st.session_state.active_dataset_name
-    ds_label = f"{ds_name} (Custom)" if is_active_dataset_modified() else "Casebook LNC 2027"
+    ds_label = f"{ds_name} (Custom)" if is_modified else "Casebook LNC 2027"
     sel_rec = st.session_state.get("selected_config_record")
     sel_txt = sel_rec.config_id if sel_rec is not None else "Otomatis (#1)"
+    dot_cls = "nusa-sb-dot-warn" if is_modified else "nusa-sb-dot-ok"
+    status_tip = (
+        f"Status aktif lintas halaman — Dataset: {ds_label} | Rencana: {sel_txt}"
+    )
 
     st.markdown(
         f"""
-        <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(220,241,243,0.12);border-radius:10px;padding:10px 12px;font-size:12px;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-                <span style="color:#8CAAB8;">Dataset</span>
-                <span style="color:#FFFFFF;font-weight:600;">{ds_label}</span>
+        <div class="nusa-sb-status" title="{status_tip}">
+            <div class="nusa-sb-status-rows">
+                <div class="nusa-sb-status-row">
+                    <span class="nusa-sb-status-k">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                        </svg>
+                        Dataset
+                    </span>
+                    <span class="nusa-sb-status-v">{ds_label}</span>
+                </div>
+                <div class="nusa-sb-status-row">
+                    <span class="nusa-sb-status-k">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                            <polyline points="2 17 12 22 22 17"></polyline>
+                            <polyline points="2 12 12 17 22 12"></polyline>
+                        </svg>
+                        Rencana
+                    </span>
+                    <span class="nusa-sb-status-v nusa-sb-status-v-accent">{sel_txt}</span>
+                </div>
             </div>
-            <div style="display:flex;justify-content:space-between;">
-                <span style="color:#8CAAB8;">Rencana</span>
-                <span style="color:#83E7DE;font-weight:600;">{sel_txt}</span>
+            <div class="nusa-sb-status-compact" aria-hidden="true">
+                <span class="nusa-sb-dot {dot_cls}"></span>
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    st.markdown("<div style='height: 12px'></div>", unsafe_allow_html=True)
-    if st.button("Bantuan & Panduan", width="stretch", key="btn_sidebar_help"):
+    if st.button("Bantuan", width="stretch", key="btn_sidebar_help"):
         _show_help_dialog()
 
     if st.button(
         "Reset to Casebook Baseline",
         width="stretch",
-        help="Kembalikan semua input dan hasil simulasi ke data Casebook LNC 2027.",
+        key="btn_sidebar_reset",
     ):
         reset_to_original_case()
         st.rerun()
