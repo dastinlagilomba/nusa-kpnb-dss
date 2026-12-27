@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import threading
 from typing import Optional
 
 import pandas as pd
@@ -2138,7 +2139,7 @@ CUSTOM_CSS = """
     }
 
     /* =====================================================================
-       DATA-ONLY ANIMATIONS (650ms crisp ease-out, zero card movement / 0px CLS)
+       DATA-ONLY ANIMATIONS (950ms crisp ease-out, zero card movement / 0px CLS)
        ===================================================================== */
     @keyframes nusaBarGrow {
         from { transform: scaleX(0); }
@@ -2158,19 +2159,19 @@ CUSTOM_CSS = """
     }
     .nusa-bar-anim {
         transform-origin: left center;
-        animation: nusaBarGrow 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation: nusaBarGrow 920ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
     .nusa-bar-anim-y {
         transform-origin: center bottom;
-        animation: nusaBarGrowY 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation: nusaBarGrowY 920ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
     .nusa-donut-anim {
-        animation: nusaDonutSweep 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation: nusaDonutSweep 960ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
     .nusa-scatter-anim {
         transform-box: fill-box;
         transform-origin: center;
-        animation: nusaScatterPop 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation: nusaScatterPop 780ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
 
     /* Non-throttled 1x1 invisible animation runtime iframe (0px layout/flex gap, never visibility:hidden) */
@@ -2211,27 +2212,46 @@ ANIMATED_PAGES: frozenset[str] = frozenset(
 )
 
 
+_RUN_ANIM_SLOTS: dict[int, tuple[int, str, object, object]] = {}
+
+
 def get_anim_token() -> int:
     """Return the monotonic animation trigger token for the current session."""
     return int(st.session_state.get("nusa_anim_token", 1))
 
 
 def bump_anim_token(reason: str = "sim") -> int:
-    """Increment the session animation trigger token and return the new value."""
+    """Increment the session animation trigger token and immediately replace the CSS mask slot on mid-run bumps."""
     nxt = get_anim_token() + 1
     st.session_state["nusa_anim_token"] = nxt
     st.session_state["nusa_anim_reason"] = str(reason)
+    if str(reason) not in ("nav", "reset"):
+        slot_rec = _RUN_ANIM_SLOTS.get(threading.get_ident())
+        cur_run_id = int(st.session_state.get("_nusa_script_run_id", 0))
+        if (
+            slot_rec is not None
+            and slot_rec[0] == cur_run_id
+            and slot_rec[1] in ANIMATED_PAGES
+            and st.session_state.get("_nusa_css_emitted_page") == slot_rec[1]
+        ):
+            page_name, css_slot = slot_rec[1], slot_rec[2]
+            css_slot.markdown(_build_css_animation_sheet(page_name, nxt), unsafe_allow_html=True)
+            st.session_state["_nusa_css_emitted_token"] = nxt
+            st.session_state["_nusa_css_emitted_page"] = page_name
     return nxt
 
 
 def _build_css_animation_sheet(page_name: str, token: int) -> str:
     """
-    Pure CSS token-keyed @keyframes injected directly into the main Streamlit DOM.
-    Works 100% natively on both localhost and Streamlit Community Cloud (zero cross-origin
-    or iframe sandboxing dependency):
+    Pure CSS token-keyed @keyframes injected directly into the main Streamlit DOM
+    BEFORE page content mounts so bars, donuts, and countable numbers start from 0
+    on Frame 0 with zero flash of final values:
     - Replays cleanly ONLY when `token` increments (page switch or new simulation/optimization)
       or when a newly mounted `st.tabs` panel enters the DOM.
     - Does NOT replay on filter typing or slider drags (same `token`).
+    - Keys the number mask and live reveal to `data-nusa-live-tok="{t}"` so recycled DOM
+      nodes from an earlier token are immediately masked on mid-run token bumps, while
+      guaranteeing reveal to `opacity: 1` within 1800ms even if JS were ever blocked.
     - Cards stay completely stationary (zero layout shift); ONLY data elements animate.
     """
     t = int(token)
@@ -2239,40 +2259,69 @@ def _build_css_animation_sheet(page_name: str, token: int) -> str:
     bar_kf = f"nusaBarX_{t}"
     bar_r_kf = f"nusaBarXR_{t}"
     donut_kf = f"nusaDonut_{t}"
+    num_mask_kf = f"nusaNumMask_{t}"
     pl_bar_kf = f"nusaPlBarX_{t}" if is_sens else f"nusaPlBarY_{t}"
     pl_bar_from = "scaleX(0)" if is_sens else "scaleY(0)"
     pl_bar_to = "scaleX(1)" if is_sens else "scaleY(1)"
     pl_bar_origin = "left center" if is_sens else "center bottom"
     pl_pie_kf = f"nusaPlPie_{t}"
     pl_dot_kf = f"nusaPlDot_{t}"
+    ease_out = "cubic-bezier(0.16,1,0.3,1)"
+    live_attr = f'[data-nusa-live-tok="{t}"]'
+    num_mask_selectors = (
+        f".nusa-count:not({live_attr}),"
+        f".nusa-hero-num:not({live_attr}),"
+        f".nusa-kpi-num:not({live_attr}),"
+        f".nusa-stat-val:not({live_attr}),"
+        f".nusa-dark-subtile .val:not({live_attr}),"
+        f".nusa-ring:not({live_attr}),"
+        f".nusa-donut-svg text:first-of-type:not({live_attr}),"
+        f".nusa-hero-gauge svg text:first-of-type:not({live_attr})"
+    )
+    table_exempt_selectors = (
+        ":is(table,tbody,td,th) :is("
+        ".nusa-count,.nusa-hero-num,.nusa-kpi-num,.nusa-stat-val,"
+        ".nusa-dark-subtile .val,.nusa-ring,"
+        ".nusa-donut-svg text:first-of-type,.nusa-hero-gauge svg text:first-of-type)"
+    )
     return (
         "<style>"
         f"@keyframes {bar_kf}{{from{{transform:scaleX(0);}}to{{transform:scaleX(1);}}}}"
         f"@keyframes {bar_r_kf}{{from{{transform:scaleX(0);}}to{{transform:scaleX(1);}}}}"
         f"@keyframes {donut_kf}{{from{{stroke-dashoffset:var(--nusa-dash,160px);}}to{{stroke-dashoffset:0;}}}}"
+        f"@keyframes {num_mask_kf}{{0%,85%{{opacity:0;}}100%{{opacity:1;}}}}"
         f"@keyframes {pl_bar_kf}{{from{{transform:{pl_bar_from};}}to{{transform:{pl_bar_to};}}}}"
         f"@keyframes {pl_pie_kf}{{from{{transform:scale(0.76) rotate(-32deg);opacity:0;}}to{{transform:scale(1) rotate(0deg);opacity:1;}}}}"
         f"@keyframes {pl_dot_kf}{{from{{opacity:0;}}to{{opacity:1;}}}}"
+        f"{num_mask_selectors}{{"
+        f"animation:{num_mask_kf} 1800ms linear 0ms both;"
+        "}"
+        f"{table_exempt_selectors}{{"
+        "animation:none !important;opacity:1 !important;"
+        "}"
+        f"{live_attr}{{"
+        "animation:none !important;opacity:1 !important;transition:opacity 140ms ease-out;"
+        "}"
         ".nusa-track-fill,.nusa-sc-fill,.nusa-prog-fill,.nusa-hero-bar-fill,"
         ".nusa-micro-fill,.nusa-cmp-bar-fill,.nusa-sd-bar-fill,.nusa-sd-inline-fill,"
         ".nusa-sens-bar-fill,.nusa-rank-mbar-fill,.nusa-cmp-mbar-fill,"
         ".nusa-sd-mbar-fill,.nusa-sens-mbar-fill,.nusa-sd-seg-bar>div,.nusa-anim-bar{"
         "transform-origin:left center;"
-        f"animation:{bar_kf} 740ms cubic-bezier(0.22,1,0.36,1) 90ms both;"
+        f"animation:{bar_kf} 920ms {ease_out} 0ms both;"
         "}"
         ".nusa-donut-arc{"
-        f"animation:{donut_kf} 760ms cubic-bezier(0.22,1,0.36,1) 90ms both;"
+        f"animation:{donut_kf} 960ms {ease_out} 0ms both;"
         "}"
         ".js-plotly-plot .bars .point path{"
         f"transform-box:fill-box;transform-origin:{pl_bar_origin};"
-        f"animation:{pl_bar_kf} 740ms cubic-bezier(0.22,1,0.36,1) 110ms both;"
+        f"animation:{pl_bar_kf} 920ms {ease_out} 30ms both;"
         "}"
         ".js-plotly-plot .pielayer .trace{"
         "transform-box:fill-box;transform-origin:center center;"
-        f"animation:{pl_pie_kf} 760ms cubic-bezier(0.22,1,0.36,1) 100ms both;"
+        f"animation:{pl_pie_kf} 960ms {ease_out} 20ms both;"
         "}"
         ".js-plotly-plot:not([data-nusa-manual-map='1']) .scatterlayer .points path.point{"
-        f"animation:{pl_dot_kf} 560ms cubic-bezier(0.22,1,0.36,1) 100ms both;"
+        f"animation:{pl_dot_kf} 780ms {ease_out} 20ms both;"
         "}"
         "</style>"
     )
@@ -2284,8 +2333,9 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
 (function() {
   var PAGE_NAME = __PAGE_JSON__;
   var ANIM_TOKEN = __TOKEN_JSON__;
-  var BASE_KEY = PAGE_NAME + "|" + String(ANIM_TOKEN);
-  var DURATION = 760;
+  var LIVE_TOK = String(ANIM_TOKEN);
+  var BASE_KEY = PAGE_NAME + "|" + LIVE_TOK;
+  var DURATION = 950;
 
   var win, doc;
   try {
@@ -2302,14 +2352,50 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
     ".nusa-kpi-num",
     ".nusa-stat-val",
     ".nusa-dark-subtile .val",
-    ".nusa-st-val",
     ".nusa-ring",
     ".nusa-donut-svg text:first-of-type",
     ".nusa-hero-gauge svg text:first-of-type"
   ].join(",");
 
   function getMainRoot() {
-    return doc.querySelector('section[data-testid="stMain"]') || doc.body;
+    return doc.querySelector('[data-testid="stMain"]') || doc.body;
+  }
+
+  function hasLiveForToken(el) {
+    if (!el) return false;
+    try {
+      return el.getAttribute("data-nusa-live-tok") === LIVE_TOK;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markLive(el) {
+    if (!el) return;
+    try {
+      el.setAttribute("data-nusa-live-tok", LIVE_TOK);
+      if (el.classList) {
+        el.classList.add("nusa-count-live");
+      } else {
+        var cur = el.getAttribute("class") || "";
+        if (cur.indexOf("nusa-count-live") === -1) {
+          el.setAttribute("class", (cur + " nusa-count-live").trim());
+        }
+      }
+    } catch (e) {}
+  }
+
+  function unmarkLive(el) {
+    if (!el) return;
+    try {
+      el.removeAttribute("data-nusa-live-tok");
+      if (el.classList) {
+        el.classList.remove("nusa-count-live");
+      } else {
+        var cur = el.getAttribute("class") || "";
+        el.setAttribute("class", cur.replace(/\\bnusa-count-live\\b/g, "").trim());
+      }
+    } catch (e) {}
   }
 
   function isVisible(el) {
@@ -2321,6 +2407,19 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
     } catch (e) {
       return false;
     }
+  }
+
+  function hasUnliveVisibleCountables() {
+    var root = getMainRoot();
+    if (!root) return false;
+    var els = root.querySelectorAll(COUNT_SELECTOR);
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!isVisible(el)) continue;
+      if (el.closest && el.closest("table, tbody, td, th")) continue;
+      if (!hasLiveForToken(el)) return true;
+    }
+    return false;
   }
 
   function getActiveTabLabel() {
@@ -2393,10 +2492,31 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
   }
 
   function animateCountElement(el, animKey) {
-    if (!isVisible(el)) return;
-    if (el.closest && el.closest("table, tbody, td, th")) return;
-    if (el.children && el.children.length > 0) return;
-    if (el.getAttribute("data-nusa-anim-key") === animKey) return;
+    if (!isVisible(el)) return false;
+    if (el.closest && el.closest("table, tbody, td, th")) {
+      markLive(el);
+      return false;
+    }
+    if (el.children && el.children.length > 0) {
+      markLive(el);
+      return false;
+    }
+    if (el.getAttribute("data-nusa-anim-key") === animKey) {
+      markLive(el);
+      return true;
+    }
+
+    // FOFN guard: never reset an already-visible un-live element (mask expired) back to 0
+    if (!hasLiveForToken(el)) {
+      try {
+        var computedOp = parseFloat(win.getComputedStyle(el).opacity);
+        if (isFinite(computedOp) && computedOp > 0.25) {
+          el.setAttribute("data-nusa-anim-key", animKey);
+          markLive(el);
+          return true;
+        }
+      } catch (e) {}
+    }
 
     if (el._nusaCountRaf) {
       try { win.cancelAnimationFrame(el._nusaCountRaf); } catch (e) {}
@@ -2413,12 +2533,17 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
     var raw = el.textContent || "";
     var parsed = parseCountable(raw);
     el.setAttribute("data-nusa-anim-key", animKey);
-    if (!parsed) return;
+    if (!parsed) {
+      markLive(el);
+      return true;
+    }
 
     el.setAttribute("data-nusa-orig-text", parsed.orig);
     el._nusaAnimating = true;
     var startTs = win.performance ? win.performance.now() : Date.now();
+    // Set to 0 FIRST, THEN reveal so final values NEVER flash before count-up
     el.textContent = formatCounted(parsed, 0);
+    markLive(el);
 
     function finish() {
       el._nusaCountRaf = 0;
@@ -2428,6 +2553,7 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
       }
       if (el.isConnected) {
         el.textContent = parsed.orig;
+        markLive(el);
       }
       el._nusaAnimating = false;
       el.removeAttribute("data-nusa-orig-text");
@@ -2445,22 +2571,31 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
         return;
       }
       if (t < 0) t = 0;
-      var ease = 1 - Math.pow(1 - t, 3);
+      var ease = 1 - Math.pow(1 - t, 4);
       el.textContent = formatCounted(parsed, parsed.target * ease);
       el._nusaCountRaf = win.requestAnimationFrame(step);
     }
 
     el._nusaCountRaf = win.requestAnimationFrame(step);
     el._nusaCountTimer = win.setTimeout(finish, DURATION + 180);
+    return true;
   }
 
   function runCountPass(animKey) {
     var root = getMainRoot();
-    if (!root) return;
-    var countEls = root.querySelectorAll(COUNT_SELECTOR);
-    for (var i = 0; i < countEls.length; i++) {
-      animateCountElement(countEls[i], animKey);
+    if (!root) return 0;
+    if (state && !state.lastTabLabel) {
+      var curLbl = getActiveTabLabel();
+      if (curLbl) state.lastTabLabel = curLbl;
     }
+    var countEls = root.querySelectorAll(COUNT_SELECTOR);
+    var seen = 0;
+    for (var i = 0; i < countEls.length; i++) {
+      if (animateCountElement(countEls[i], animKey)) {
+        seen++;
+      }
+    }
+    return seen;
   }
 
   var state = win.__nusaAnimState;
@@ -2475,8 +2610,13 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
       instanceId: 0,
       observer: null,
       obsStopTimer: 0,
+      obsCeilingTimer: 0,
       obsDebounceTimer: 0,
-      tabListenerFn: null
+      tabDownListenerFn: null,
+      tabDownEventName: null,
+      tabListenerFn: null,
+      lastDownWasSelected: false,
+      lastDownTs: 0
     };
   }
 
@@ -2492,6 +2632,10 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
       try { win.clearTimeout(state.obsStopTimer); } catch (e) {}
       state.obsStopTimer = 0;
     }
+    if (state.obsCeilingTimer) {
+      try { win.clearTimeout(state.obsCeilingTimer); } catch (e) {}
+      state.obsCeilingTimer = 0;
+    }
     if (state.obsDebounceTimer) {
       try { win.clearTimeout(state.obsDebounceTimer); } catch (e) {}
       state.obsDebounceTimer = 0;
@@ -2506,27 +2650,50 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
     state.activeKey = animKey;
     stopObserver();
 
-    runCountPass(animKey);
+    var seenCountable = runCountPass(animKey) > 0;
+
+    function armSettleTimer() {
+      if (state.obsStopTimer) {
+        try { win.clearTimeout(state.obsStopTimer); } catch (e) {}
+      }
+      state.obsStopTimer = win.setTimeout(stopObserver, 2500);
+    }
 
     var root = getMainRoot();
     if (root && typeof win.MutationObserver === "function") {
-      var obs = new win.MutationObserver(function() {
+      var obs = new win.MutationObserver(function(mutations) {
         if (state.instanceId !== myInstance) {
           stopObserver();
           return;
         }
-        if (state.obsDebounceTimer) return;
-        state.obsDebounceTimer = win.setTimeout(function() {
-          state.obsDebounceTimer = 0;
-          if (state.activeKey === animKey && state.instanceId === myInstance) {
-            runCountPass(animKey);
+        var hasElementAdded = false;
+        for (var m = 0; m < mutations.length; m++) {
+          var added = mutations[m].addedNodes;
+          for (var a = 0; a < added.length; a++) {
+            if (added[a].nodeType === 1) {
+              hasElementAdded = true;
+              break;
+            }
           }
-        }, 45);
+          if (hasElementAdded) break;
+        }
+        if (!hasElementAdded) return;
+        if (state.activeKey === animKey && state.instanceId === myInstance) {
+          var processed = runCountPass(animKey);
+          if (processed > 0) {
+            seenCountable = true;
+            armSettleTimer();
+          }
+        }
       });
       try {
         obs.observe(root, { childList: true, subtree: true });
         state.observer = obs;
-        state.obsStopTimer = win.setTimeout(stopObserver, 1400);
+        // Hard 45s safety ceiling while waiting for cold-boot solver; 2.5s settle once first countable mounts
+        state.obsCeilingTimer = win.setTimeout(stopObserver, 45000);
+        if (seenCountable) {
+          armSettleTimer();
+        }
       } catch (e) {}
     }
   }
@@ -2535,30 +2702,109 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
   state.activeToken = ANIM_TOKEN;
   state.triggerPass = triggerPass;
 
-  // Always rebind tab-click listener to the current live iframe realm
+  // Always rebind tab listeners to the current live iframe realm (single pointerdown event to prevent pointerdown/mousedown race)
+  if (state.tabDownListenerFn) {
+    try { doc.removeEventListener("pointerdown", state.tabDownListenerFn, true); } catch (e) {}
+    try { doc.removeEventListener("mousedown", state.tabDownListenerFn, true); } catch (e) {}
+  }
   if (state.tabListenerFn) {
     try { doc.removeEventListener("click", state.tabListenerFn, true); } catch (e) {}
   }
+
+  // Pre-mask inactive tab countable elements BEFORE React/BaseWeb flips aria-selected & unhides the panel
+  var onTabPointerDown = function(ev) {
+    var stRef = win.__nusaAnimState;
+    if (!stRef || stRef.instanceId !== myInstance) return;
+    var target = ev.target;
+    var tabEl = target && target.closest ? target.closest('[role="tab"]') : null;
+    if (!tabEl) return;
+    var isCurrentlySelected = tabEl.getAttribute("aria-selected") === "true";
+    stRef.lastDownWasSelected = isCurrentlySelected;
+    stRef.lastDownTs = Date.now();
+    // Never overwrite lastTabLabel when pointerdown lands on an already-selected tab
+    if (isCurrentlySelected) return;
+    var curLbl = getActiveTabLabel();
+    if (curLbl) stRef.lastTabLabel = curLbl;
+    try {
+      var root = getMainRoot();
+      if (root) {
+        var els = root.querySelectorAll(COUNT_SELECTOR);
+        for (var i = 0; i < els.length; i++) {
+          if (!isVisible(els[i])) {
+            unmarkLive(els[i]);
+            els[i].removeAttribute("data-nusa-anim-key");
+          }
+        }
+      }
+    } catch (e) {}
+  };
+
   var onTabClick = function(ev) {
     var stRef = win.__nusaAnimState;
     if (!stRef || stRef.instanceId !== myInstance) return;
     var target = ev.target;
     var tabEl = target && target.closest ? target.closest('[role="tab"]') : null;
     if (!tabEl) return;
-    var wasSelected = tabEl.getAttribute("aria-selected") === "true";
     var prevTabLbl = stRef.lastTabLabel || "";
-    win.setTimeout(function() {
+    var clickedLbl = (tabEl.textContent || "").trim().replace(/\\s+/g, " ");
+    var recentDownWasSame = !!(
+      stRef.lastDownWasSelected &&
+      stRef.lastDownTs &&
+      (Date.now() - stRef.lastDownTs) < 800
+    );
+    stRef.lastDownWasSelected = false;
+
+    var fired = false;
+    function fireTabAnim(force) {
+      if (fired) return;
       var cur = win.__nusaAnimState;
       if (!cur || cur.instanceId !== myInstance) return;
+      var hasUnlive = hasUnliveVisibleCountables();
       var nextTabLbl = getActiveTabLabel();
-      if (wasSelected && nextTabLbl === prevTabLbl) return;
+      if (!hasUnlive) {
+        if (recentDownWasSame && nextTabLbl === prevTabLbl) return;
+        if (!force && nextTabLbl === prevTabLbl && (!clickedLbl || prevTabLbl.indexOf(clickedLbl) !== -1)) {
+          return;
+        }
+      }
+      fired = true;
       cur.tabEpoch = (cur.tabEpoch || 0) + 1;
       if (typeof cur.triggerPass === "function") {
         cur.triggerPass();
       }
-    }, 65);
+    }
+
+    // Trigger immediately whenever tab label changed OR newly visible un-live countables exist
+    var nowLbl = getActiveTabLabel();
+    if ((nowLbl && nowLbl !== prevTabLbl) || hasUnliveVisibleCountables()) {
+      fireTabAnim(false);
+      win.requestAnimationFrame(function() {
+        var cur = win.__nusaAnimState;
+        if (cur && cur.instanceId === myInstance && cur.activeKey) {
+          runCountPass(cur.activeKey);
+        }
+      });
+      return;
+    }
+
+    win.requestAnimationFrame(function() {
+      fireTabAnim(false);
+      if (!fired) {
+        win.setTimeout(function() {
+          fireTabAnim(false);
+          if (!fired && (!recentDownWasSame || hasUnliveVisibleCountables())) {
+            win.setTimeout(function() { fireTabAnim(true); }, 45);
+          }
+        }, 25);
+      }
+    });
   };
+
+  var downEvt = win.PointerEvent ? "pointerdown" : "mousedown";
+  doc.addEventListener(downEvt, onTabPointerDown, true);
   doc.addEventListener("click", onTabClick, true);
+  state.tabDownEventName = downEvt;
+  state.tabDownListenerFn = onTabPointerDown;
   state.tabListenerFn = onTabClick;
 
   if (state.lastBaseKey === BASE_KEY) {
@@ -2567,13 +2813,12 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
   state.lastBaseKey = BASE_KEY;
   state.tabEpoch = 0;
 
-  // Run after first paint settles so the user visibly watches numbers count up from 0
+  // Immediate zero-delay start: run synchronous pass now + next rAF follow-up
+  triggerPass();
   win.requestAnimationFrame(function() {
-    win.setTimeout(function() {
-      if (state.instanceId === myInstance) {
-        triggerPass();
-      }
-    }, 70);
+    if (state.instanceId === myInstance && state.activeKey) {
+      runCountPass(state.activeKey);
+    }
   });
 })();
 </script>
@@ -2581,20 +2826,158 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
 """
 
 
-def inject_animation_runtime(page_name: str) -> None:
-    """Inject pure-CSS token-keyed data animations + non-throttled count-up runtime on the 4 analytical pages only."""
-    if page_name not in ANIMATED_PAGES:
-        return
-    token = get_anim_token()
-    # Layer 1: Pure CSS animations (100% guaranteed on Streamlit Cloud & localhost — zero iframe/cross-origin dependency)
-    st.markdown(_build_css_animation_sheet(page_name, token), unsafe_allow_html=True)
-    # Layer 2: Non-throttled JS count-up runtime for Indonesian formatted primary numbers
+_ANIM_REVEAL_TEMPLATE = """<!doctype html>
+<html><head><meta charset="utf-8"></head><body style="margin:0;padding:0;overflow:hidden;">
+<!-- reveal:__RUN_SEQ__ -->
+<script>
+(function() {
+  var LIVE_TOK = String(__TOKEN_JSON__);
+  var win, doc;
+  try {
+    win = window.parent;
+    doc = win && win.document;
+  } catch (e) {
+    return;
+  }
+  if (!win || !doc) return;
+
+  var COUNT_SELECTOR = [
+    ".nusa-count",
+    ".nusa-hero-num",
+    ".nusa-kpi-num",
+    ".nusa-stat-val",
+    ".nusa-dark-subtile .val",
+    ".nusa-ring",
+    ".nusa-donut-svg text:first-of-type",
+    ".nusa-hero-gauge svg text:first-of-type"
+  ].join(",");
+
+  function reveal() {
+    var root = doc.querySelector('[data-testid="stMain"]') || doc.body;
+    if (!root) return;
+    var els = root.querySelectorAll(COUNT_SELECTOR);
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!el || !el.isConnected) continue;
+      if (el._nusaAnimating) continue;
+      if (el.closest && el.closest("[hidden]")) continue;
+      try {
+        var r = el.getBoundingClientRect();
+        if (!(r.width > 0 || r.height > 0)) continue;
+        el.setAttribute("data-nusa-live-tok", LIVE_TOK);
+        if (el.classList) {
+          el.classList.add("nusa-count-live");
+        } else {
+          var cur = el.getAttribute("class") || "";
+          if (cur.indexOf("nusa-count-live") === -1) {
+            el.setAttribute("class", (cur + " nusa-count-live").trim());
+          }
+        }
+      } catch (e) {}
+    }
+  }
+
+  reveal();
+  win.requestAnimationFrame(reveal);
+  win.setTimeout(reveal, 40);
+})();
+</script>
+</body></html>
+"""
+
+
+def _emit_animation_runtime_iframe(page_name: str, token: int) -> None:
     html = (
         _ANIM_RUNTIME_TEMPLATE
         .replace("__PAGE_JSON__", json.dumps(page_name))
         .replace("__TOKEN_JSON__", json.dumps(token))
     )
     components.html(html, height=1, scrolling=False)
+
+
+def _emit_minor_rerun_reveal_iframe(run_seq: int, token: int) -> None:
+    html = (
+        _ANIM_REVEAL_TEMPLATE
+        .replace("__RUN_SEQ__", str(run_seq))
+        .replace("__TOKEN_JSON__", json.dumps(token))
+    )
+    components.html(html, height=1, scrolling=False)
+
+
+def inject_animation_css(page_name: str) -> None:
+    """Emit token-keyed CSS animations, zero-flash number mask, and early MutationObserver runtime BEFORE page content mounts."""
+    tid = threading.get_ident()
+    run_id = int(st.session_state.get("_nusa_script_run_id", 0)) + 1
+    st.session_state["_nusa_script_run_id"] = run_id
+    if len(_RUN_ANIM_SLOTS) > 32:
+        _RUN_ANIM_SLOTS.clear()
+
+    if page_name not in ANIMATED_PAGES:
+        _RUN_ANIM_SLOTS.pop(tid, None)
+        st.session_state["_nusa_css_emitted_token"] = None
+        st.session_state["_nusa_css_emitted_page"] = None
+        st.session_state["_nusa_rt_emitted_token"] = None
+        st.session_state["_nusa_rt_emitted_page"] = None
+        st.session_state["_nusa_last_completed_base_key"] = None
+        return
+
+    token = get_anim_token()
+    css_slot = st.empty()
+    rt_slot = st.empty()
+    css_slot.markdown(_build_css_animation_sheet(page_name, token), unsafe_allow_html=True)
+    with rt_slot:
+        _emit_animation_runtime_iframe(page_name, token)
+    _RUN_ANIM_SLOTS[tid] = (run_id, page_name, css_slot, rt_slot)
+    st.session_state["_nusa_css_emitted_token"] = token
+    st.session_state["_nusa_css_emitted_page"] = page_name
+    st.session_state["_nusa_rt_emitted_token"] = token
+    st.session_state["_nusa_rt_emitted_page"] = page_name
+
+
+def inject_animation_runtime(page_name: str) -> None:
+    """Finalize animation runtime at the bottom of main.py: update slots ONLY if a view bumped the token mid-run without st.rerun(), or reveal new nodes on minor reruns."""
+    if page_name not in ANIMATED_PAGES:
+        return
+    token = get_anim_token()
+    base_key = f"{page_name}|{token}"
+    prev_completed = st.session_state.get("_nusa_last_completed_base_key")
+    css_stale = (
+        st.session_state.get("_nusa_css_emitted_token") != token
+        or st.session_state.get("_nusa_css_emitted_page") != page_name
+    )
+    rt_stale = (
+        st.session_state.get("_nusa_rt_emitted_token") != token
+        or st.session_state.get("_nusa_rt_emitted_page") != page_name
+    )
+    slot_rec = _RUN_ANIM_SLOTS.get(threading.get_ident())
+    cur_run_id = int(st.session_state.get("_nusa_script_run_id", 0))
+    has_slots = slot_rec is not None and slot_rec[0] == cur_run_id and slot_rec[1] == page_name
+
+    if css_stale:
+        if has_slots:
+            slot_rec[2].markdown(_build_css_animation_sheet(page_name, token), unsafe_allow_html=True)
+        else:
+            st.markdown(_build_css_animation_sheet(page_name, token), unsafe_allow_html=True)
+        st.session_state["_nusa_css_emitted_token"] = token
+        st.session_state["_nusa_css_emitted_page"] = page_name
+
+    if rt_stale:
+        if has_slots:
+            with slot_rec[3]:
+                _emit_animation_runtime_iframe(page_name, token)
+        else:
+            _emit_animation_runtime_iframe(page_name, token)
+        st.session_state["_nusa_rt_emitted_token"] = token
+        st.session_state["_nusa_rt_emitted_page"] = page_name
+        st.session_state["_nusa_last_completed_base_key"] = base_key
+        return
+
+    st.session_state["_nusa_last_completed_base_key"] = base_key
+    if prev_completed == base_key:
+        run_seq = int(st.session_state.get("_nusa_anim_run_seq", 0)) + 1
+        st.session_state["_nusa_anim_run_seq"] = run_seq
+        _emit_minor_rerun_reveal_iframe(run_seq, token)
+
 
 
 def inject_custom_css() -> None:

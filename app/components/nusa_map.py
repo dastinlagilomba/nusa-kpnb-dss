@@ -670,7 +670,7 @@ def build_nusa_cartographic_map_html(
   .port-node {{ transform-box: fill-box; transform-origin: center; }}
   .port-node circle {{ transition: transform 0.14s ease; transform-box: fill-box; transform-origin: center; }}
   .port-node:hover circle {{ transform: scale(1.22); }}
-  .leg-badge {{ transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1); }}
+  .leg-badge {{ transition: opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1); }}
 
   /* Floating Glassmorphic Cards */
   .ov-card {{
@@ -1267,10 +1267,11 @@ def build_nusa_cartographic_map_html(
 
   // Initial-load map choreography (runs once after first paint; never replays on zoom/pan or layer toggles)
   (function runInitialMapAnimation() {{
+    // cubic-bezier(0.16, 1, 0.3, 1): fast initial sweep, silky deceleration tail
     function easeOutCurve(t) {{
       if (t <= 0) return 0;
       if (t >= 1) return 1;
-      const p1x = 0.22, p1y = 1.0, p2x = 0.36, p2y = 1.0;
+      const p1x = 0.16, p1y = 1.0, p2x = 0.3, p2y = 1.0;
       const cx = 3 * p1x, bx = 3 * (p2x - p1x) - cx, ax = 1 - cx - bx;
       const cy = 3 * p1y, by = 3 * (p2y - p1y) - cy, ay = 1 - cy - by;
       let u = t;
@@ -1305,8 +1306,8 @@ def build_nusa_cartographic_map_html(
     const routeGroups = [];
     const sortedRoutes = Array.from(routeMap.keys()).sort();
     const nRoutes = sortedRoutes.length;
-    const routeStagger = nRoutes <= 1 ? 0 : Math.min(85, Math.floor(280 / (nRoutes - 1)));
-    const routeDur = nRoutes <= 4 ? 620 : 540;
+    const routeStagger = nRoutes <= 1 ? 0 : Math.min(80, Math.floor(260 / (nRoutes - 1)));
+    const routeDur = nRoutes <= 4 ? 720 : 640;
 
     sortedRoutes.forEach((rcode, rIdx) => {{
       const els = routeMap.get(rcode).sort((a, b) => {{
@@ -1350,7 +1351,7 @@ def build_nusa_cartographic_map_html(
       }});
       routeGroups.push({{
         rcode,
-        startMs: 140 + rIdx * routeStagger,
+        startMs: 100 + rIdx * routeStagger,
         durMs: routeDur,
         totalLen: Math.max(1, cum),
         legs
@@ -1364,8 +1365,8 @@ def build_nusa_cartographic_map_html(
       vol: parseFloat(el.getAttribute('data-vol') || '0') || 0,
       lim: parseFloat(el.getAttribute('data-lim') || '0') || 0
     }}));
-    const tsStartMs = 100;
-    const tsDurMs = 720;
+    const tsStartMs = 60;
+    const tsDurMs = 950;
     tsBars.forEach(bar => {{
       bar.style.transform = 'scaleX(0)';
     }});
@@ -1375,7 +1376,7 @@ def build_nusa_cartographic_map_html(
 
     const maxRouteEnd = routeGroups.reduce((mx, g) => Math.max(mx, g.startMs + g.durMs), 0);
     const maxTsEnd = (tsBars.length || tsVals.length) ? (tsStartMs + tsDurMs) : 0;
-    const totalAnimMs = Math.max(maxRouteEnd, maxTsEnd, 360);
+    const totalAnimMs = Math.max(maxRouteEnd, maxTsEnd, 420);
     let finalized = false;
 
     function finishLeg(leg) {{
@@ -1424,9 +1425,9 @@ def build_nusa_cartographic_map_html(
 
         // Step 1: Ports & Hubs pop-in west -> east
         portNodes.forEach((node, idx) => {{
-          const delay = idx * 20;
+          const delay = idx * 22;
           if (elapsed <= delay) return;
-          const pp = Math.min(1, (elapsed - delay) / 220);
+          const pp = Math.min(1, (elapsed - delay) / 240);
           const pe = easeOutCurve(pp);
           node.style.opacity = pe.toFixed(3);
           node.style.transform = pp >= 1 ? '' : `scale(${{(0.55 + 0.45 * pe).toFixed(3)}})`;
@@ -1479,10 +1480,10 @@ def build_nusa_cartographic_map_html(
       setTimeout(finalizeAll, totalAnimMs + 220);
     }}
 
-    // Wait for first paint + brief settle so routes visibly draw on screen (never finish behind load)
+    // Wait for first paint + minimal settle so routes draw promptly without awkward lag
     requestAnimationFrame(() => {{
       requestAnimationFrame(() => {{
-        setTimeout(startAnimation, 120);
+        setTimeout(startAnimation, 35);
       }});
     }});
     // Hard safety net so map can NEVER get stuck hidden
@@ -2082,10 +2083,11 @@ def _build_manual_route_anim_script(newly_enabled: list[str], anim_seq: int) -> 
     const newlyEnabled = {routes_json};
     const animSeq = {int(anim_seq)};
 
+    // cubic-bezier(0.16, 1, 0.3, 1): fast initial sweep, silky deceleration tail
     function easeOutCurve(t) {{
       if (t <= 0) return 0;
       if (t >= 1) return 1;
-      const p1x = 0.22, p1y = 1.0, p2x = 0.36, p2y = 1.0;
+      const p1x = 0.16, p1y = 1.0, p2x = 0.3, p2y = 1.0;
       const cx = 3 * p1x, bx = 3 * (p2x - p1x) - cx, ax = 1 - cx - bx;
       const cy = 3 * p1y, by = 3 * (p2y - p1y) - cy, ay = 1 - cy - by;
       let u = t;
@@ -2208,7 +2210,7 @@ def _build_manual_route_anim_script(newly_enabled: list[str], anim_seq: int) -> 
       }}
 
       const staggerMs = targets.length <= 1 ? 0 : Math.min(65, Math.floor(200 / (targets.length - 1)));
-      const drawDurMs = 550;
+      const drawDurMs = 850;
       const maxEndMs = (targets.length - 1) * staggerMs + drawDurMs;
 
       targets.forEach((tgt, idx) => {{

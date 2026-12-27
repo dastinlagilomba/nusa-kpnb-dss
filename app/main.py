@@ -21,6 +21,7 @@ st.set_page_config(
 
 from app.components.kpi_cards import (
     bump_anim_token,
+    inject_animation_css,
     inject_animation_runtime,
     inject_custom_css,
 )
@@ -171,5 +172,6 @@ with st.sidebar:
         bump_anim_token("reset")
         st.rerun()
 
+inject_animation_css(page)
 NAV_SECTIONS[page]()
 inject_animation_runtime(page)
