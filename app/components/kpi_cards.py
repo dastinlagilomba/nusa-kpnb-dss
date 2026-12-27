@@ -248,118 +248,57 @@ CUSTOM_CSS = """
     }
 
     /* =====================================================================
-       DARK NIGHT TEAL SIDEBAR + FULL-WIDTH COLLAPSE + FIXED TOGGLE BUTTON
+       DARK NIGHT TEAL SIDEBAR — TIER-INSPIRED HIERARCHY + 68PX MINI RAIL
        ===================================================================== */
     section[data-testid="stSidebar"] {
         background-color: var(--nusa-night) !important;
-        border-right: 1px solid #1B3E57;
+        border-right: 1px solid #1B3E57 !important;
+        transition: width 0.18s ease, min-width 0.18s ease, max-width 0.18s ease;
     }
     section[data-testid="stSidebar"][data-collapsed="false"],
     section[data-testid="stSidebar"]:not([data-collapsed="true"]) {
-        min-width: 260px !important;
-        max-width: 268px !important;
-        width: 260px !important;
-    }
-    /* When hidden, collapse to 0px width so main content expands 100% full width */
-    section[data-testid="stSidebar"][data-collapsed="true"],
-    section[data-testid="stSidebar"][aria-expanded="false"] {
-        min-width: 0px !important;
-        max-width: 0px !important;
-        width: 0px !important;
-        flex: 0 0 0px !important;
-        border-right: none !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        overflow: hidden !important;
-    }
-    .stApp:has(section[data-testid="stSidebar"][data-collapsed="true"]) .block-container,
-    .stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .block-container {
-        max-width: 100% !important;
-        padding-left: var(--sp-6) !important;
-        padding-right: var(--sp-6) !important;
+        min-width: 248px !important;
+        max-width: 256px !important;
+        width: 248px !important;
+        flex: 0 0 248px !important;
     }
 
-    /* Fixed-position Hide/Unhide Sidebar Toggle — locked to exact same spot (left: 16px, top: 12px) */
-    [data-testid="stSidebarHeader"] {
-        min-height: 44px !important;
-        padding: 0 !important;
-    }
-    [data-testid="stSidebarCollapseButton"] {
-        position: fixed !important;
-        top: 12px !important;
-        left: 16px !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        width: 32px !important;
-        height: 32px !important;
-        z-index: 1000001 !important;
-        visibility: visible !important;
-        opacity: 1 !important;
+    /* Full-height flex column so bottom section pins cleanly to bottom of viewport */
+    section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
         display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
+        flex-direction: column !important;
+        height: 100vh !important;
+        min-height: 100vh !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow-y: auto;
+        overflow-x: hidden;
     }
-    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stSidebarCollapseButton"] {
+    section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] {
+        min-height: 0 !important;
+        height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        flex: 0 0 0 !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stLogoSpacer"] {
         display: none !important;
     }
-    [data-testid="stSidebarCollapseButton"] button {
-        width: 32px !important;
-        height: 32px !important;
-        min-width: 32px !important;
-        min-height: 32px !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        border-radius: 8px !important;
-        background: rgba(255, 255, 255, 0.08) !important;
-        border: 1px solid rgba(220, 241, 243, 0.20) !important;
-        color: #DCF1F3 !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-    }
-    [data-testid="stSidebarCollapseButton"] button:hover {
-        background: rgba(47, 184, 183, 0.24) !important;
-        border-color: var(--nusa-turquoise) !important;
-        color: #FFFFFF !important;
-    }
-    [data-testid="stSidebarCollapseButton"] svg {
-        color: #DCF1F3 !important;
-        fill: currentColor !important;
-    }
-
-    [data-testid="stExpandSidebarButton"] {
-        position: fixed !important;
-        top: 12px !important;
-        left: 16px !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        z-index: 1000001 !important;
-        visibility: visible !important;
-        opacity: 1 !important;
-        width: 32px !important;
-        height: 32px !important;
-        min-width: 32px !important;
-        min-height: 32px !important;
-        border-radius: 8px !important;
-        background: #FFFFFF !important;
-        border: 1px solid #CEDEE5 !important;
-        color: #0F2C40 !important;
-        box-shadow: 0 1px 3px rgba(15, 44, 64, 0.08) !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-    }
-    [data-testid="stExpandSidebarButton"]:hover {
-        background: #F1F9FA !important;
-        border-color: var(--nusa-peacock) !important;
-    }
-    [data-testid="stExpandSidebarButton"] svg {
-        color: #0F2C40 !important;
-        fill: currentColor !important;
-    }
-
     section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
-        padding-top: var(--sp-2) !important;
+        flex: 1 1 auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        min-height: 100vh !important;
+        box-sizing: border-box !important;
+        padding: 18px 14px 16px 14px !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] > div,
+    section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] > div > [data-testid="stVerticalBlock"] {
+        flex: 1 1 auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0 !important;
     }
     section[data-testid="stSidebar"] .block-container {
         padding-top: var(--sp-4);
@@ -373,7 +312,129 @@ CUSTOM_CSS = """
         color: #CBE0E8;
     }
 
-    /* Sidebar Navigation — force 100% width on wrapper so right edge aligns with Dataset & Buttons */
+    /* Clean Hide/Unhide Sidebar Toggle Buttons */
+    [data-testid="stSidebarCollapseButton"] {
+        position: absolute !important;
+        top: 20px !important;
+        right: 14px !important;
+        left: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 28px !important;
+        height: 28px !important;
+        z-index: 1000001 !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stSidebarCollapseButton"] {
+        display: none !important;
+    }
+    [data-testid="stSidebarCollapseButton"] button {
+        width: 28px !important;
+        height: 28px !important;
+        min-width: 28px !important;
+        min-height: 28px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border-radius: 7px !important;
+        background: transparent !important;
+        border: 1px solid transparent !important;
+        color: rgba(203, 224, 232, 0.72) !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
+    }
+    [data-testid="stSidebarCollapseButton"] button:hover {
+        background: rgba(220, 241, 243, 0.10) !important;
+        border-color: rgba(220, 241, 243, 0.18) !important;
+        color: #FFFFFF !important;
+    }
+    [data-testid="stSidebarCollapseButton"] [data-testid="stIconMaterial"],
+    [data-testid="stSidebarCollapseButton"] span {
+        color: inherit !important;
+        font-size: 18px !important;
+        line-height: 1 !important;
+    }
+    [data-testid="stSidebarCollapseButton"] svg {
+        color: inherit !important;
+        fill: currentColor !important;
+    }
+
+    /* Expand button straddling the 68px mini-rail top edge cleanly (Linear/Notion style) */
+    [data-testid="stExpandSidebarButton"] {
+        position: fixed !important;
+        top: 22px !important;
+        left: 55px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        z-index: 1000002 !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        width: 26px !important;
+        height: 26px !important;
+        min-width: 26px !important;
+        min-height: 26px !important;
+        border-radius: 999px !important;
+        background: #FFFFFF !important;
+        border: 1px solid #C9DCE4 !important;
+        color: #0F2C40 !important;
+        box-shadow: 0 2px 8px rgba(15, 44, 64, 0.16) !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease !important;
+    }
+    [data-testid="stExpandSidebarButton"]:hover {
+        background: #EEF8F9 !important;
+        border-color: var(--nusa-turquoise) !important;
+        color: var(--nusa-peacock) !important;
+        transform: scale(1.06);
+    }
+    [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"],
+    [data-testid="stExpandSidebarButton"] span {
+        color: inherit !important;
+        font-size: 16px !important;
+        line-height: 1 !important;
+    }
+    [data-testid="stExpandSidebarButton"] svg {
+        color: inherit !important;
+        fill: currentColor !important;
+    }
+
+    /* Sidebar Brand Header — NUSA wordmark only (no subtitle) */
+    .nusa-sb-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 2px 34px 22px 2px;
+        margin: 0;
+    }
+    .nusa-sb-logo {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #2FB8B7 0%, #22738C 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 2px 10px rgba(47, 184, 183, 0.28);
+    }
+    .nusa-sb-wordmark {
+        font-family: 'Plus Jakarta Sans', sans-serif !important;
+        font-size: var(--fs-lg) !important;
+        font-weight: 700 !important;
+        color: #FFFFFF !important;
+        letter-spacing: 0.02em;
+        line-height: 1.1;
+        white-space: nowrap;
+    }
+
+    /* Sidebar Navigation — Tier-inspired hierarchy + crisp labels */
     section[data-testid="stSidebar"] .stElementContainer:has([data-testid="stRadio"]),
     section[data-testid="stSidebar"] .st-key-nav_page,
     section[data-testid="stSidebar"] div[data-testid="stRadio"],
@@ -385,10 +446,17 @@ CUSTOM_CSS = """
         display: flex !important;
         flex-direction: column !important;
         align-items: stretch !important;
-        gap: var(--sp-1);
+        gap: 4px;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div {
         width: 100% !important;
+        padding: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-of-type,
     section[data-testid="stSidebar"] label[data-baseweb="radio"] > div:first-of-type {
@@ -398,36 +466,41 @@ CUSTOM_CSS = """
     section[data-testid="stSidebar"] label[data-baseweb="radio"] {
         display: flex !important;
         align-items: center !important;
-        gap: var(--sp-2) !important;
+        gap: 10px !important;
         width: 100% !important;
         min-width: 100% !important;
         box-sizing: border-box !important;
         background: transparent;
         border: 1px solid transparent;
-        border-radius: var(--rad-sm);
-        padding: var(--sp-2) var(--sp-3) !important;
+        border-radius: 9px;
+        padding: 9px 12px !important;
         margin: 0 !important;
         cursor: pointer;
-        transition: background-color 0.15s ease, border-color 0.15s ease;
+        user-select: none;
+        transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"] > div,
     section[data-testid="stSidebar"] label[data-baseweb="radio"] > div:last-of-type {
         width: 100% !important;
         display: flex !important;
         align-items: center !important;
-        gap: var(--sp-2) !important;
+        gap: 10px !important;
         min-width: 0;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover,
     section[data-testid="stSidebar"] label[data-baseweb="radio"]:hover {
-        background: rgba(47, 184, 183, 0.12) !important;
-        border-color: rgba(131, 231, 222, 0.20) !important;
+        background: rgba(220, 241, 243, 0.07) !important;
+        border-color: rgba(220, 241, 243, 0.11) !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover p,
+    section[data-testid="stSidebar"] label[data-baseweb="radio"]:hover p {
+        color: #E8F5F7 !important;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"],
     section[data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked),
     section[data-testid="stSidebar"] label[data-baseweb="radio"]:has(input:checked) {
-        background: #17465D !important;
-        border: 1px solid rgba(47, 184, 183, 0.65) !important;
+        background: rgba(47, 184, 183, 0.18) !important;
+        border: 1px solid rgba(131, 231, 222, 0.34) !important;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] p,
     section[data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) p,
@@ -439,11 +512,86 @@ CUSTOM_CSS = """
     section[data-testid="stSidebar"] label[data-baseweb="radio"] p {
         font-size: var(--fs-md) !important;
         font-weight: 500 !important;
-        color: #AFC8D4 !important;
+        color: #9BB8C7 !important;
         margin: 0 !important;
         white-space: nowrap !important;
         line-height: 1.25rem !important;
     }
+
+    /* Concise display labels via CSS so raw st.radio options stay intact for automated tests */
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(2) [data-testid="stRadioOption"] p,
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(3) [data-testid="stRadioOption"] p,
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(4) [data-testid="stRadioOption"] p {
+        font-size: 0 !important;
+        line-height: 0 !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(2) [data-testid="stRadioOption"] p::after {
+        content: "Explorer";
+        font-size: var(--fs-md) !important;
+        line-height: 1.25rem !important;
+        font-weight: inherit;
+        color: inherit;
+        display: inline-block;
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(3) [data-testid="stRadioOption"] p::after {
+        content: "Detail";
+        font-size: var(--fs-md) !important;
+        line-height: 1.25rem !important;
+        font-weight: inherit;
+        color: inherit;
+        display: inline-block;
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(4) [data-testid="stRadioOption"] p::after {
+        content: "Sensitivity";
+        font-size: var(--fs-md) !important;
+        line-height: 1.25rem !important;
+        font-weight: inherit;
+        color: inherit;
+        display: inline-block;
+    }
+
+    /* Prominent Tier-inspired Overview Hero Pill (1st nav item) + separator below */
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) {
+        margin-bottom: 14px !important;
+        position: relative;
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1)::after {
+        content: "";
+        position: absolute;
+        bottom: -8px;
+        left: 2px;
+        right: 2px;
+        height: 1px;
+        background: rgba(220, 241, 243, 0.11);
+        pointer-events: none;
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"] {
+        border-radius: 999px !important;
+        padding: 10px 14px !important;
+        background: rgba(255, 255, 255, 0.045) !important;
+        border: 1px solid rgba(220, 241, 243, 0.14) !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"] p {
+        font-weight: 600 !important;
+        color: #DCEEF3 !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"]:hover {
+        background: linear-gradient(90deg, rgba(47, 184, 183, 0.28) 0%, rgba(34, 115, 140, 0.15) 55%, rgba(15, 44, 64, 0.24) 100%) !important;
+        border-color: rgba(131, 231, 222, 0.32) !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"][data-selected="true"],
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"]:has(input:checked) {
+        background: linear-gradient(90deg, rgba(47, 184, 183, 0.44) 0%, rgba(34, 115, 140, 0.20) 52%, rgba(15, 44, 64, 0.25) 100%) !important;
+        border: 1px solid rgba(131, 231, 222, 0.44) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px rgba(7, 22, 34, 0.30) !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"][data-selected="true"] p,
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"]:has(input:checked) p {
+        color: #FFFFFF !important;
+        font-weight: 700 !important;
+    }
+
+    /* Nav SVG Icons */
     section[data-testid="stSidebar"] [data-testid="stRadioOption"] > div::before,
     section[data-testid="stSidebar"] label[data-baseweb="radio"]::before {
         content: "";
@@ -454,8 +602,10 @@ CUSTOM_CSS = """
         background-repeat: no-repeat;
         background-position: center;
         background-size: 16px 16px;
-        opacity: 0.82;
+        opacity: 0.80;
+        transition: opacity 0.15s ease;
     }
+    section[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover > div::before,
     section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] > div::before,
     section[data-testid="stSidebar"] label[data-baseweb="radio"]:has(input:checked)::before {
         opacity: 1.0;
@@ -463,6 +613,10 @@ CUSTOM_CSS = """
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"] > div::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(1)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2383E7DE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E");
+    }
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"][data-selected="true"] > div::before,
+    section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"]:has(input:checked) > div::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E");
     }
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(2) [data-testid="stRadioOption"] > div::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(2)::before {
@@ -478,7 +632,7 @@ CUSTOM_CSS = """
     }
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(5),
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(5) {
-        margin-top: var(--sp-3) !important;
+        margin-top: 12px !important;
         position: relative;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(5)::before,
@@ -486,15 +640,83 @@ CUSTOM_CSS = """
         content: "";
         position: absolute;
         top: -6px;
-        left: 0;
-        right: 0;
+        left: 2px;
+        right: 2px;
         height: 1px;
-        background: rgba(220, 241, 243, 0.14);
+        background: rgba(220, 241, 243, 0.11);
         pointer-events: none;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(5) [data-testid="stRadioOption"] > div::before,
     section[data-testid="stSidebar"] div[role="radiogroup"] > label:nth-child(5)::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2383E7DE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='5' rx='9' ry='3'/%3E%3Cpath d='M21 12c0 1.66-4 3-9 3s-9-1.34-9-3'/%3E%3Cpath d='M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5'/%3E%3C/svg%3E");
+    }
+
+    /* Bottom Pinned Status Strip (Dataset / Rencana) */
+    section[data-testid="stSidebar"] [data-testid="stElementContainer"]:has(.nusa-sb-status) {
+        margin-top: auto !important;
+        padding-top: 20px !important;
+        margin-bottom: 8px !important;
+    }
+    .nusa-sb-status {
+        border-top: 1px solid rgba(220, 241, 243, 0.11);
+        padding: 12px 12px 8px 12px;
+        cursor: default;
+    }
+    .nusa-sb-status-rows {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .nusa-sb-status-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: var(--fs-sm);
+        line-height: 1.15rem;
+    }
+    .nusa-sb-status-k {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #7E9FB0 !important;
+        font-weight: 500;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .nusa-sb-status-k svg {
+        color: #83E7DE;
+        opacity: 0.78;
+        flex-shrink: 0;
+    }
+    .nusa-sb-status-v {
+        color: #DCEEF3 !important;
+        font-weight: 600;
+        text-align: right;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 126px;
+    }
+    .nusa-sb-status-v-accent {
+        color: #83E7DE !important;
+    }
+    .nusa-sb-status-compact {
+        display: none;
+    }
+    .nusa-sb-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        display: inline-block;
+    }
+    .nusa-sb-dot-ok {
+        background: #83E7DE;
+        box-shadow: 0 0 6px rgba(131, 231, 222, 0.55);
+    }
+    .nusa-sb-dot-warn {
+        background: #F59E0B;
+        box-shadow: 0 0 6px rgba(245, 158, 11, 0.55);
     }
 
     /* Buttons */
@@ -523,28 +745,319 @@ CUSTOM_CSS = """
         background-color: #F1F9FA !important;
     }
 
+    /* Sidebar Bottom Icon-Led Borderless Actions (Tier Help / Account style) */
+    section[data-testid="stSidebar"] .st-key-btn_sidebar_help {
+        margin-bottom: 2px !important;
+    }
+    section[data-testid="stSidebar"] .st-key-btn_sidebar_reset [data-testid="stTooltipIcon"],
+    section[data-testid="stSidebar"] .st-key-btn_sidebar_reset .stTooltipHoverTarget {
+        width: 100% !important;
+        display: flex !important;
+    }
     section[data-testid="stSidebar"] .stButton button,
     section[data-testid="stSidebar"] .stButton button[kind="secondary"] {
-        background: rgba(255, 255, 255, 0.06) !important;
-        color: #DCF1F3 !important;
-        border: 1px solid rgba(220, 241, 243, 0.18) !important;
+        background: transparent !important;
+        color: #9BB8C7 !important;
+        border: 1px solid transparent !important;
+        border-radius: 9px !important;
+        min-height: 36px !important;
+        padding: 7px 12px !important;
+        justify-content: flex-start !important;
+        gap: 10px !important;
+        box-shadow: none !important;
         font-size: var(--fs-sm) !important;
         font-weight: 500 !important;
         white-space: nowrap !important;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
+    }
+    section[data-testid="stSidebar"] .stButton button > div {
+        flex: 0 1 auto !important;
+        width: auto !important;
+        justify-content: flex-start !important;
+        text-align: left !important;
     }
     section[data-testid="stSidebar"] .stButton button p,
     section[data-testid="stSidebar"] .stButton button[kind="secondary"] p {
-        color: #DCF1F3 !important;
+        color: #9BB8C7 !important;
         font-size: var(--fs-sm) !important;
+        font-weight: 500 !important;
+        margin: 0 !important;
+        text-align: left !important;
+        line-height: 1.2rem !important;
     }
     section[data-testid="stSidebar"] .stButton button:hover,
     section[data-testid="stSidebar"] .stButton button[kind="secondary"]:hover {
-        background: rgba(47, 184, 183, 0.20) !important;
-        border-color: var(--nusa-turquoise) !important;
+        background: rgba(220, 241, 243, 0.08) !important;
+        border-color: rgba(220, 241, 243, 0.10) !important;
         color: #FFFFFF !important;
     }
     section[data-testid="stSidebar"] .stButton button:hover p {
         color: #FFFFFF !important;
+    }
+    section[data-testid="stSidebar"] .st-key-btn_sidebar_help button::before,
+    section[data-testid="stSidebar"] .st-key-btn_sidebar_reset button::before {
+        content: "";
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: 16px 16px;
+        opacity: 0.80;
+        transition: opacity 0.15s ease;
+    }
+    section[data-testid="stSidebar"] .st-key-btn_sidebar_help button:hover::before,
+    section[data-testid="stSidebar"] .st-key-btn_sidebar_reset button:hover::before {
+        opacity: 1.0;
+    }
+    section[data-testid="stSidebar"] .st-key-btn_sidebar_help button::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2383E7DE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'/%3E%3Cline x1='12' y1='17' x2='12.01' y2='17'/%3E%3C/svg%3E");
+    }
+    section[data-testid="stSidebar"] .st-key-btn_sidebar_reset button::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2383E7DE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3C/svg%3E");
+    }
+
+    /* =====================================================================
+       COLLAPSED 68PX CLICKABLE MINI ICON-RAIL SIDEBAR
+       ===================================================================== */
+    section[data-testid="stSidebar"][data-collapsed="true"],
+    section[data-testid="stSidebar"][aria-expanded="false"] {
+        transform: none !important;
+        width: 68px !important;
+        min-width: 68px !important;
+        max-width: 68px !important;
+        flex: 0 0 68px !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        overflow: visible !important;
+        border-right: 1px solid #1B3E57 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        z-index: 999990 !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stSidebarResizeHandle"],
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarResizeHandle"] {
+        display: none !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stSidebarContent"],
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarContent"],
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stSidebarUserContent"],
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarUserContent"],
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stSidebarUserContent"] > div,
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarUserContent"] > div,
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stVerticalBlock"],
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stVerticalBlock"],
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stElementContainer"],
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stElementContainer"] {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        overflow: visible !important;
+        pointer-events: auto !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stSidebarUserContent"],
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarUserContent"] {
+        padding: 18px 0 16px 0 !important;
+    }
+    .stApp:has(section[data-testid="stSidebar"][data-collapsed="true"]) .block-container,
+    .stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .block-container {
+        max-width: 100% !important;
+        padding-left: var(--sp-6) !important;
+        padding-right: var(--sp-6) !important;
+    }
+
+    /* Mini-rail Brand */
+    section[data-testid="stSidebar"][data-collapsed="true"] .nusa-sb-brand,
+    section[data-testid="stSidebar"][aria-expanded="false"] .nusa-sb-brand {
+        justify-content: center !important;
+        padding: 2px 0 22px 0 !important;
+        gap: 0 !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] .nusa-sb-wordmark,
+    section[data-testid="stSidebar"][aria-expanded="false"] .nusa-sb-wordmark {
+        display: none !important;
+    }
+
+    /* Mini-rail Navigation Icon Buttons (42x42 centered + right-side hover tooltips) */
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioGroup"],
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioGroup"] {
+        align-items: center !important;
+        gap: 6px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioGroup"] > div,
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioGroup"] > div {
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        width: 100% !important;
+        padding: 0 !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioOption"],
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioOption"],
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"],
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"] {
+        width: 42px !important;
+        min-width: 42px !important;
+        max-width: 42px !important;
+        height: 42px !important;
+        padding: 0 !important;
+        margin: 0 auto !important;
+        border-radius: 10px !important;
+        justify-content: center !important;
+        align-items: center !important;
+        position: relative !important;
+        overflow: visible !important;
+        pointer-events: auto !important;
+        gap: 0 !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioOption"] > div,
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioOption"] > div {
+        width: auto !important;
+        justify-content: center !important;
+        gap: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioOption"] > div::before,
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioOption"] > div::before {
+        width: 18px !important;
+        height: 18px !important;
+        background-size: 18px 18px !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioOption"] [data-testid="stMarkdownContainer"],
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioOption"] [data-testid="stMarkdownContainer"] {
+        display: none !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioGroup"] > div:nth-child(1)::after,
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioGroup"] > div:nth-child(1)::after {
+        left: 18px;
+        right: 18px;
+        bottom: -8px;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioGroup"] > div:nth-child(5)::before,
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioGroup"] > div:nth-child(5)::before {
+        left: 18px;
+        right: 18px;
+        top: -7px;
+    }
+    /* Mini-rail Nav Hover Tooltips */
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioOption"]:hover::after,
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioOption"]:hover::after,
+    section[data-testid="stSidebar"][data-collapsed="true"] .st-key-btn_sidebar_help button:hover::after,
+    section[data-testid="stSidebar"][aria-expanded="false"] .st-key-btn_sidebar_help button:hover::after,
+    section[data-testid="stSidebar"][data-collapsed="true"] .st-key-btn_sidebar_reset button:hover::after,
+    section[data-testid="stSidebar"][aria-expanded="false"] .st-key-btn_sidebar_reset button:hover::after {
+        position: absolute;
+        left: calc(100% + 14px);
+        top: 50%;
+        transform: translateY(-50%);
+        background: #0B2233;
+        color: #FFFFFF;
+        border: 1px solid rgba(131, 231, 222, 0.30);
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        line-height: 1.15rem;
+        white-space: nowrap;
+        box-shadow: 0 6px 18px rgba(7, 22, 34, 0.35);
+        pointer-events: none;
+        z-index: 1000005;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"]:hover::after,
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"]:hover::after {
+        content: "Overview";
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioGroup"] > div:nth-child(2) [data-testid="stRadioOption"]:hover::after,
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioGroup"] > div:nth-child(2) [data-testid="stRadioOption"]:hover::after {
+        content: "Explorer";
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioGroup"] > div:nth-child(3) [data-testid="stRadioOption"]:hover::after,
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioGroup"] > div:nth-child(3) [data-testid="stRadioOption"]:hover::after {
+        content: "Detail";
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioGroup"] > div:nth-child(4) [data-testid="stRadioOption"]:hover::after,
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioGroup"] > div:nth-child(4) [data-testid="stRadioOption"]:hover::after {
+        content: "Sensitivity";
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] [data-testid="stRadioGroup"] > div:nth-child(5) [data-testid="stRadioOption"]:hover::after,
+    section[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stRadioGroup"] > div:nth-child(5) [data-testid="stRadioOption"]:hover::after {
+        content: "Input Data";
+    }
+
+    /* Mini-rail Bottom Status Dot + 42x42 Icon Actions */
+    section[data-testid="stSidebar"][data-collapsed="true"] .nusa-sb-status,
+    section[data-testid="stSidebar"][aria-expanded="false"] .nusa-sb-status {
+        border-top: 1px solid rgba(220, 241, 243, 0.11);
+        padding: 10px 0 6px 0;
+        margin: 0 16px 4px 16px;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] .nusa-sb-status-rows,
+    section[data-testid="stSidebar"][aria-expanded="false"] .nusa-sb-status-rows {
+        display: none !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] .nusa-sb-status-compact,
+    section[data-testid="stSidebar"][aria-expanded="false"] .nusa-sb-status-compact {
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] .stButton,
+    section[data-testid="stSidebar"][aria-expanded="false"] .stButton,
+    section[data-testid="stSidebar"][data-collapsed="true"] .st-key-btn_sidebar_reset [data-testid="stTooltipIcon"],
+    section[data-testid="stSidebar"][aria-expanded="false"] .st-key-btn_sidebar_reset [data-testid="stTooltipIcon"],
+    section[data-testid="stSidebar"][data-collapsed="true"] .st-key-btn_sidebar_reset .stTooltipHoverTarget,
+    section[data-testid="stSidebar"][aria-expanded="false"] .st-key-btn_sidebar_reset .stTooltipHoverTarget {
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        width: 100% !important;
+        overflow: visible !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] .st-key-btn_sidebar_help,
+    section[data-testid="stSidebar"][aria-expanded="false"] .st-key-btn_sidebar_help {
+        margin-bottom: 6px !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] .stButton button,
+    section[data-testid="stSidebar"][aria-expanded="false"] .stButton button {
+        width: 42px !important;
+        min-width: 42px !important;
+        max-width: 42px !important;
+        height: 42px !important;
+        min-height: 42px !important;
+        padding: 0 !important;
+        margin: 0 auto !important;
+        border-radius: 10px !important;
+        justify-content: center !important;
+        align-items: center !important;
+        gap: 0 !important;
+        position: relative !important;
+        overflow: visible !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] .stButton button > div,
+    section[data-testid="stSidebar"][aria-expanded="false"] .stButton button > div {
+        display: none !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] .st-key-btn_sidebar_help button::before,
+    section[data-testid="stSidebar"][aria-expanded="false"] .st-key-btn_sidebar_help button::before,
+    section[data-testid="stSidebar"][data-collapsed="true"] .st-key-btn_sidebar_reset button::before,
+    section[data-testid="stSidebar"][aria-expanded="false"] .st-key-btn_sidebar_reset button::before {
+        width: 18px !important;
+        height: 18px !important;
+        background-size: 18px 18px !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] .st-key-btn_sidebar_help button:hover::after,
+    section[data-testid="stSidebar"][aria-expanded="false"] .st-key-btn_sidebar_help button:hover::after {
+        content: "Bantuan";
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] .st-key-btn_sidebar_reset button:hover::after,
+    section[data-testid="stSidebar"][aria-expanded="false"] .st-key-btn_sidebar_reset button:hover::after {
+        content: "Reset to Casebook Baseline";
     }
 
     /* Uniform pure-white cards for ALL bordered containers (Streamlit 1.5x + legacy, no colored top/left borders) */
