@@ -12,6 +12,8 @@ from app.components.formatting import fmt_id_num
 from app.components.kpi_cards import (
     render_card_header,
     render_exception_badge,
+    render_kpi_donut_ring_svg,
+    render_kpi_scorecard_bars_html,
     render_nusa_fleet_grid_html,
     render_nusa_kpi_track_card,
     render_nusa_skeleton,
@@ -255,13 +257,16 @@ def render_overview() -> None:
                 )
 
             # Visual metrics for Hero Snapshot
-            kpi_ring_col = "#2FB8B7" if kpi_ok else "#B91C1C"
-            kpi_ring_svg = _svg_donut(100.0 * n_pass / 8.0, f"{n_pass}/8", kpi_ring_col, size=64, sw=6, sub_txt="KPI")
+            kpi_ring_svg = render_kpi_donut_ring_svg(n_pass, total=8, size=64, sw=6, sub_txt="KPI")
 
             bar_scale = max(base_ev.cost_per_teu_idr_m, ev.cost_per_teu_idr_m, t.max_cost_per_teu_idr_m, 1.0) * 1.06
             base_w = min(100.0, 100.0 * base_ev.cost_per_teu_idr_m / bar_scale)
             plan_w = min(100.0, 100.0 * ev.cost_per_teu_idr_m / bar_scale)
-            tgt_w = min(98.0, 100.0 * t.max_cost_per_teu_idr_m / bar_scale)
+            tgt_w = min(96.0, 100.0 * t.max_cost_per_teu_idr_m / bar_scale)
+            hero_zone_bg = (
+                f"linear-gradient(90deg, rgba(47, 184, 183, 0.22) 0%, rgba(47, 184, 183, 0.22) {tgt_w:.1f}%, "
+                f"rgba(220, 38, 38, 0.10) {tgt_w:.1f}%, rgba(220, 38, 38, 0.10) 100%)"
+            )
 
             co2_delta_pct = (
                 100.0 * (ev.annual_co2_ton - base_ev.annual_co2_ton) / base_ev.annual_co2_ton
@@ -308,15 +313,15 @@ def render_overview() -> None:
                 f'<div class="nusa-hero-bars">'
                 f'<div class="nusa-hero-bar-row">'
                 f'<span style="color:#4E6778;">Baseline</span>'
-                f'<div class="nusa-hero-bar-track">'
-                f'<div class="nusa-hero-bar-fill" style="width:{base_w:.1f}%;background:#CBD5E1;"></div>'
+                f'<div class="nusa-hero-bar-track" style="background:{hero_zone_bg};" title="Zona aman di kiri garis target">'
+                f'<div class="nusa-hero-bar-fill" style="width:{base_w:.1f}%;background:#94A3B8;"></div>'
                 f'<div class="nusa-hero-bar-tgt" style="left:{tgt_w:.1f}%;"></div>'
                 f'</div>'
                 f'<span style="text-align:right;color:#4E6778;font-variant-numeric:tabular-nums;">Rp {fmt_id_num(base_ev.cost_per_teu_idr_m, 2)}</span>'
                 f'</div>'
                 f'<div class="nusa-hero-bar-row">'
                 f'<span style="font-weight:700;color:#0F2C40;">Rencana #1</span>'
-                f'<div class="nusa-hero-bar-track">'
+                f'<div class="nusa-hero-bar-track" style="background:{hero_zone_bg};" title="Zona aman di kiri garis target">'
                 f'<div class="nusa-hero-bar-fill" style="width:{plan_w:.1f}%;background:linear-gradient(90deg,#0F2C40 0%,#2FB8B7 100%);"></div>'
                 f'<div class="nusa-hero-bar-tgt" style="left:{tgt_w:.1f}%;"></div>'
                 f'</div>'
@@ -356,7 +361,16 @@ def render_overview() -> None:
     # 3. 5-CARD KPI UTAMA VS BASELINE
     # =========================================================================
     st.markdown("<div style='height: 8px'></div>", unsafe_allow_html=True)
-    st.markdown("**KPI utama vs baseline**")
+    st.markdown(
+        '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:6px;">'
+        '<span style="font-weight:700;font-size:var(--fs-md);color:#0F2C40;">KPI utama vs baseline</span>'
+        '<span style="font-size:var(--fs-sm);color:#4E6778;">'
+        '<span style="display:inline-block;width:10px;height:8px;border-radius:2px;background:rgba(47,184,183,0.32);border:1px solid rgba(47,184,183,0.55);vertical-align:middle;margin-right:4px;"></span>Arsir hijau = zona aman'
+        ' · <span style="display:inline-block;width:2px;height:10px;background:#0F2C40;vertical-align:middle;margin-right:4px;border-radius:1px;"></span>garis gelap = target'
+        ' · <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#FFFFFF;border:2px solid #64748B;vertical-align:middle;margin-right:4px;"></span>baseline</span>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
     k1, k2, k3, k4, k5 = st.columns(5)
 
     c_max = max(base_ev.cost_per_teu_idr_m, t.max_cost_per_teu_idr_m, ev.cost_per_teu_idr_m) * 1.1
@@ -372,6 +386,7 @@ def render_overview() -> None:
             target_pct=100.0 * t.max_cost_per_teu_idr_m / c_max,
             baseline_pct=100.0 * base_ev.cost_per_teu_idr_m / c_max,
             passed=ev.kpi_pass["KPI_1_cost_per_teu"],
+            higher_is_better=False,
         ),
         unsafe_allow_html=True,
     )
@@ -393,6 +408,7 @@ def render_overview() -> None:
             target_pct=100.0 * tgt_b / b_max,
             baseline_pct=100.0 * base_b / b_max,
             passed=ev.kpi_pass["KPI_2_annual_cost"],
+            higher_is_better=False,
         ),
         unsafe_allow_html=True,
     )
@@ -412,6 +428,7 @@ def render_overview() -> None:
             target_pct=50.0,
             baseline_pct=12.0,
             passed=(con_b >= 0),
+            higher_is_better=True,
         ),
         unsafe_allow_html=True,
     )
@@ -430,11 +447,13 @@ def render_overview() -> None:
             target_pct=100.0 * t.max_annual_co2_ton / co2_max,
             baseline_pct=100.0 * base_ev.annual_co2_ton / co2_max,
             passed=ev.kpi_pass["KPI_6_co2_emissions"],
+            higher_is_better=False,
         ),
         unsafe_allow_html=True,
     )
 
     ful_diff = ev.total_demand_fulfillment_pct - base_ev.total_demand_fulfillment_pct
+    ful_max = max(100.0, ev.total_demand_fulfillment_pct, base_ev.total_demand_fulfillment_pct) * 1.06
     k5.markdown(
         render_nusa_kpi_track_card(
             title="Pemenuhan permintaan",
@@ -443,10 +462,11 @@ def render_overview() -> None:
             delta_badge=f"{fmt_id_num(ful_diff, 1, signed=True)} pp",
             delta_positive=(ev.total_demand_fulfillment_pct >= 100.0 * t.min_total_demand_fulfillment),
             target_line=f"target ≥ {100.0 * t.min_total_demand_fulfillment:.0f}%",
-            actual_pct=ev.total_demand_fulfillment_pct,
-            target_pct=100.0 * t.min_total_demand_fulfillment,
-            baseline_pct=base_ev.total_demand_fulfillment_pct,
+            actual_pct=100.0 * ev.total_demand_fulfillment_pct / ful_max,
+            target_pct=100.0 * (100.0 * t.min_total_demand_fulfillment) / ful_max,
+            baseline_pct=100.0 * base_ev.total_demand_fulfillment_pct / ful_max,
             passed=ev.kpi_pass["KPI_5_demand_fulfillment"],
+            higher_is_better=True,
         ),
         unsafe_allow_html=True,
     )
@@ -539,57 +559,19 @@ def render_overview() -> None:
     with mid_r:
         with st.container(border=True):
             ring_cls = "" if kpi_ok else "nusa-ring-wrap-fail"
-            ring_c = "" if kpi_ok else "nusa-ring-fail"
             base_pass = sum(base_ev.kpi_pass.values())
             sc_ex = "" if kpi_ok else render_exception_badge(f"{8 - n_pass} gagal", level="error")
-
-            cost_sc = max(ev.cost_per_teu_idr_m, t.max_cost_per_teu_idr_m, base_ev.cost_per_teu_idr_m, 1.0) * 1.06
-            ann_sc = max(ev.annual_total_cost_idr_m, t.max_annual_cost_idr_m, base_ev.annual_total_cost_idr_m, 1.0) * 1.06
-            tot_u_sc = max(65.0, ev.total_slot_util_pct * 1.15, 100.0 * t.min_total_slot_util * 1.25)
-            ret_u_sc = max(35.0, ev.return_slot_util_pct * 1.15, 100.0 * t.min_return_slot_util * 1.25)
-            co2_sc = max(ev.annual_co2_ton, t.max_annual_co2_ton, base_ev.annual_co2_ton, 1.0) * 1.06
-            ei_sc = max(ev.emission_intensity_kg_per_teu_km, t.max_emission_intensity_kg_per_teu_km, base_ev.emission_intensity_kg_per_teu_km, 0.1) * 1.06
-
-            # (label, target_str, actual_str, actual_bar_pct, target_tick_pct, passed)
-            kpi_bars = [
-                ("Cost per TEU", f"≤ {fmt_id_num(t.max_cost_per_teu_idr_m, 2)}", fmt_id_num(ev.cost_per_teu_idr_m, 2), 100.0 * ev.cost_per_teu_idr_m / cost_sc, 100.0 * t.max_cost_per_teu_idr_m / cost_sc, ev.kpi_pass["KPI_1_cost_per_teu"]),
-                ("Biaya operasi tahunan", f"≤ {fmt_id_num(t.max_annual_cost_idr_m/1000, 1)}", fmt_id_num(ev.annual_total_cost_idr_m/1000, 1), 100.0 * ev.annual_total_cost_idr_m / ann_sc, 100.0 * t.max_annual_cost_idr_m / ann_sc, ev.kpi_pass["KPI_2_annual_cost"]),
-                ("Slot util total", f"≥ {fmt_id_num(100*t.min_total_slot_util, 1)}%", f"{fmt_id_num(ev.total_slot_util_pct, 1)}%", 100.0 * ev.total_slot_util_pct / tot_u_sc, 100.0 * (100.0 * t.min_total_slot_util) / tot_u_sc, ev.kpi_pass["KPI_3_total_slot_util"]),
-                ("Slot util arah balik", f"≥ {fmt_id_num(100*t.min_return_slot_util, 1)}%", f"{fmt_id_num(ev.return_slot_util_pct, 1)}%", 100.0 * ev.return_slot_util_pct / ret_u_sc, 100.0 * (100.0 * t.min_return_slot_util) / ret_u_sc, ev.kpi_pass["KPI_4_return_slot_util"]),
-                ("Pemenuhan permintaan", f"≥ {100*t.min_total_demand_fulfillment:.0f}%", f"{fmt_id_num(ev.total_demand_fulfillment_pct, 1)}%", ev.total_demand_fulfillment_pct, 100.0 * t.min_total_demand_fulfillment, ev.kpi_pass["KPI_5_demand_fulfillment"]),
-                ("Emisi CO₂", f"≤ {fmt_id_num(t.max_annual_co2_ton, 0)}", fmt_id_num(ev.annual_co2_ton, 0), 100.0 * ev.annual_co2_ton / co2_sc, 100.0 * t.max_annual_co2_ton / co2_sc, ev.kpi_pass["KPI_6_co2_emissions"]),
-                ("Intensitas emisi", f"≤ {fmt_id_num(t.max_emission_intensity_kg_per_teu_km, 3)}", fmt_id_num(ev.emission_intensity_kg_per_teu_km, 3), 100.0 * ev.emission_intensity_kg_per_teu_km / ei_sc, 100.0 * t.max_emission_intensity_kg_per_teu_km / ei_sc, ev.kpi_pass["KPI_7_emission_intensity"]),
-                ("Frekuensi & transit", f"0 (≤{fmt_id_num(t.max_one_way_transit_days, 1)} hr)", f"{ev.total_kpi8_violations}", 100.0 if ev.total_kpi8_violations == 0 else min(100.0, 25.0 * ev.total_kpi8_violations), 99.0 if ev.total_kpi8_violations == 0 else 4.0, ev.kpi_pass["KPI_8_compliance"]),
-            ]
-
-            bar_rows_html = []
-            for lbl, tgt_s, act_s, act_w, tgt_x, ok in kpi_bars:
-                bar_c = "#2FB8B7" if ok else "#DC2626"
-                val_c = "#0F2C40" if ok else "#B91C1C"
-                aw = max(3.0, min(100.0, act_w))
-                tx = max(2.0, min(98.5, tgt_x))
-                bar_rows_html.append(
-                    f'<div class="nusa-sc-row">'
-                    f'<div class="nusa-sc-head">'
-                    f'<span style="color:#0F2C40;font-weight:500;">{lbl}</span>'
-                    f'<span><span style="color:#4E6778;margin-right:6px;">{tgt_s}</span>'
-                    f'<b style="font-family:\'Plus Jakarta Sans\',sans-serif;color:{val_c};font-variant-numeric:tabular-nums;">{act_s}</b></span>'
-                    f'</div>'
-                    f'<div class="nusa-sc-track">'
-                    f'<div class="nusa-sc-fill" style="width:{aw:.1f}%;background:{bar_c};"></div>'
-                    f'<div class="nusa-sc-tgt" style="left:{tx:.1f}%;"></div>'
-                    f'</div></div>'
-                )
+            sc_ring_svg = render_kpi_donut_ring_svg(n_pass, total=8, size=46, sw=5, sub_txt="")
+            sc_bars_html = render_kpi_scorecard_bars_html(ev, ds, base_ev=base_ev)
 
             sc_html = (
                 f'{render_card_header("KPI scorecard", meta=f"Baseline {base_pass}/8" if kpi_ok else "", exception_html=sc_ex)}'
                 f'<div class="nusa-ring-wrap {ring_cls}" style="padding:10px 12px;margin-bottom:8px;">'
-                f'<div class="nusa-ring {ring_c}" style="width:42px;height:42px;">{n_pass}/8</div>'
+                f'{sc_ring_svg}'
                 f'<div><div style="font-weight:700;font-size:var(--fs-md);color:#0F2C40;">'
                 f'{"Semua target Tabel C.1 terpenuhi" if kpi_ok else f"{8 - n_pass} target KPI belum terpenuhi"}</div>'
                 f'<div style="font-size:var(--fs-sm);color:#4E6778;">Baseline memenuhi {base_pass} dari 8 target</div></div></div>'
-                f'{"".join(bar_rows_html)}'
-                f'<div style="font-size:var(--fs-sm);color:#4E6778;margin-top:8px;">Garis vertikal menandai batas target Tabel C.1.</div>'
+                f'{sc_bars_html}'
             )
             st.markdown(sc_html, unsafe_allow_html=True)
 
