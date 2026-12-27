@@ -639,7 +639,7 @@ def build_nusa_cartographic_map_html(
 <head>
 <meta charset="utf-8"/>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{
@@ -950,12 +950,6 @@ def build_nusa_cartographic_map_html(
     border-radius: 999px;
     padding: 2px 8px;
     white-space: nowrap;
-  }}
-  @media (prefers-reduced-motion: reduce) {{
-    .port-node, .port-node circle, .route-active, .route-hit, .leg-badge, .ts-fill {{
-      transition: none !important;
-      animation: none !important;
-    }}
   }}
 </style>
 </head>
@@ -1271,17 +1265,11 @@ def build_nusa_cartographic_map_html(
     }});
   }});
 
-  // Initial-load map choreography (runs once per iframe mount; never replays on zoom/pan or layer toggles)
+  // Initial-load map choreography (runs once after first paint; never replays on zoom/pan or layer toggles)
   (function runInitialMapAnimation() {{
-    const reducedMotion = Boolean(
-      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-    if (reducedMotion) return;
-
     function easeOutCurve(t) {{
       if (t <= 0) return 0;
       if (t >= 1) return 1;
-      // Exact cubic-bezier(0.22, 1, 0.36, 1)
       const p1x = 0.22, p1y = 1.0, p2x = 0.36, p2y = 1.0;
       const cx = 3 * p1x, bx = 3 * (p2x - p1x) - cx, ax = 1 - cx - bx;
       const cy = 3 * p1y, by = 3 * (p2y - p1y) - cy, ay = 1 - cy - by;
@@ -1295,42 +1283,18 @@ def build_nusa_cartographic_map_html(
       return ((ay * u + by) * u + cy) * u;
     }}
 
-    // Step 1: Ports & Hubs pop-in west -> east (TKU first -> SRD last, ~18ms stagger)
+    // Pre-hide routes, ports & hub bars BEFORE first paint so there is zero full-drawn flash
     const portNodes = Array.from(svg.querySelectorAll('.port-node')).sort((a, b) => {{
       return (parseFloat(a.getAttribute('data-x') || '0') || 0) -
              (parseFloat(b.getAttribute('data-x') || '0') || 0);
     }});
-    portNodes.forEach((node, idx) => {{
-      if (typeof node.animate === 'function') {{
-        node.animate(
-          [
-            {{ opacity: 0, transform: 'scale(0.55)' }},
-            {{ opacity: 1, transform: 'scale(1)' }}
-          ],
-          {{
-            duration: 180,
-            delay: idx * 18,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            fill: 'backwards'
-          }}
-        );
-      }}
+    portNodes.forEach(node => {{
+      node.style.opacity = '0';
+      node.style.transform = 'scale(0.55)';
     }});
-    svg.querySelectorAll('.layer-hub-halo, .layer-3tp').forEach(el => {{
-      if (typeof el.animate === 'function') {{
-        el.animate(
-          [{{ opacity: 0 }}, {{ opacity: 1 }}],
-          {{
-            duration: 240,
-            delay: 90,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            fill: 'backwards'
-          }}
-        );
-      }}
-    }});
+    const auxNodes = Array.from(svg.querySelectorAll('.layer-hub-halo, .layer-3tp'));
+    auxNodes.forEach(el => {{ el.style.opacity = '0'; }});
 
-    // Step 2: Active routes + white halos draw-in west -> east sequentially per route
     const routeMap = new Map();
     svg.querySelectorAll('path.route-active[data-route]').forEach(el => {{
       const rcode = el.getAttribute('data-route') || '';
@@ -1341,8 +1305,8 @@ def build_nusa_cartographic_map_html(
     const routeGroups = [];
     const sortedRoutes = Array.from(routeMap.keys()).sort();
     const nRoutes = sortedRoutes.length;
-    const routeStagger = nRoutes <= 1 ? 0 : Math.min(65, Math.floor(240 / (nRoutes - 1)));
-    const routeDur = nRoutes <= 4 ? 460 : 420;
+    const routeStagger = nRoutes <= 1 ? 0 : Math.min(85, Math.floor(280 / (nRoutes - 1)));
+    const routeDur = nRoutes <= 4 ? 620 : 540;
 
     sortedRoutes.forEach((rcode, rIdx) => {{
       const els = routeMap.get(rcode).sort((a, b) => {{
@@ -1386,14 +1350,13 @@ def build_nusa_cartographic_map_html(
       }});
       routeGroups.push({{
         rcode,
-        startMs: 120 + rIdx * routeStagger,
+        startMs: 140 + rIdx * routeStagger,
         durMs: routeDur,
         totalLen: Math.max(1, cum),
         legs
       }});
     }});
 
-    // Step 3: Transshipment hub capacity bars & count-up (Overview mode)
     const tsBars = Array.from(document.querySelectorAll('#card-ts .ts-fill'));
     const tsVals = Array.from(document.querySelectorAll('#card-ts .ts-val')).map(el => ({{
       el,
@@ -1401,8 +1364,8 @@ def build_nusa_cartographic_map_html(
       vol: parseFloat(el.getAttribute('data-vol') || '0') || 0,
       lim: parseFloat(el.getAttribute('data-lim') || '0') || 0
     }}));
-    const tsStartMs = 80;
-    const tsDurMs = 650;
+    const tsStartMs = 100;
+    const tsDurMs = 720;
     tsBars.forEach(bar => {{
       bar.style.transform = 'scaleX(0)';
     }});
@@ -1412,7 +1375,7 @@ def build_nusa_cartographic_map_html(
 
     const maxRouteEnd = routeGroups.reduce((mx, g) => Math.max(mx, g.startMs + g.durMs), 0);
     const maxTsEnd = (tsBars.length || tsVals.length) ? (tsStartMs + tsDurMs) : 0;
-    const totalAnimMs = Math.max(maxRouteEnd, maxTsEnd, 260);
+    const totalAnimMs = Math.max(maxRouteEnd, maxTsEnd, 360);
     let finalized = false;
 
     function finishLeg(leg) {{
@@ -1436,6 +1399,11 @@ def build_nusa_cartographic_map_html(
     function finalizeAll() {{
       if (finalized) return;
       finalized = true;
+      portNodes.forEach(node => {{
+        node.style.opacity = '';
+        node.style.transform = '';
+      }});
+      auxNodes.forEach(el => {{ el.style.opacity = ''; }});
       routeGroups.forEach(grp => {{
         grp.legs.forEach(finishLeg);
       }});
@@ -1448,50 +1416,77 @@ def build_nusa_cartographic_map_html(
       shell.setAttribute('data-anim-done', String(animToken));
     }}
 
-    const t0 = performance.now();
-    function tick(now) {{
-      if (finalized) return;
-      const elapsed = now - t0;
+    function startAnimation() {{
+      const t0 = performance.now();
+      function tick(now) {{
+        if (finalized) return;
+        const elapsed = now - t0;
 
-      for (const grp of routeGroups) {{
-        if (elapsed <= grp.startMs) continue;
-        const p = Math.min(1, (elapsed - grp.startMs) / grp.durMs);
-        const drawn = easeOutCurve(p) * grp.totalLen;
-        for (const leg of grp.legs) {{
-          if (leg.done) continue;
-          if (p >= 1 || drawn >= leg.cumEnd) {{
-            finishLeg(leg);
-          }} else if (drawn > leg.cumStart) {{
-            const rem = Math.max(0, leg.len - (drawn - leg.cumStart));
-            const remStr = rem.toFixed(2);
-            leg.el.style.strokeDashoffset = remStr;
-            if (leg.halo) leg.halo.style.strokeDashoffset = remStr;
+        // Step 1: Ports & Hubs pop-in west -> east
+        portNodes.forEach((node, idx) => {{
+          const delay = idx * 20;
+          if (elapsed <= delay) return;
+          const pp = Math.min(1, (elapsed - delay) / 220);
+          const pe = easeOutCurve(pp);
+          node.style.opacity = pe.toFixed(3);
+          node.style.transform = pp >= 1 ? '' : `scale(${{(0.55 + 0.45 * pe).toFixed(3)}})`;
+        }});
+        if (elapsed > 90) {{
+          const ap = Math.min(1, (elapsed - 90) / 240);
+          const ae = easeOutCurve(ap);
+          auxNodes.forEach(el => {{ el.style.opacity = ap >= 1 ? '' : ae.toFixed(3); }});
+        }}
+
+        // Step 2: Active routes draw-in west -> east sequentially per route
+        for (const grp of routeGroups) {{
+          if (elapsed <= grp.startMs) continue;
+          const p = Math.min(1, (elapsed - grp.startMs) / grp.durMs);
+          const drawn = easeOutCurve(p) * grp.totalLen;
+          for (const leg of grp.legs) {{
+            if (leg.done) continue;
+            if (p >= 1 || drawn >= leg.cumEnd) {{
+              finishLeg(leg);
+            }} else if (drawn > leg.cumStart) {{
+              const rem = Math.max(0, leg.len - (drawn - leg.cumStart));
+              const remStr = rem.toFixed(2);
+              leg.el.style.strokeDashoffset = remStr;
+              if (leg.halo) leg.halo.style.strokeDashoffset = remStr;
+            }}
           }}
         }}
-      }}
 
-      if (tsBars.length || tsVals.length) {{
-        const tp = Math.max(0, Math.min(1, (elapsed - tsStartMs) / tsDurMs));
-        const te = easeOutCurve(tp);
-        tsBars.forEach(bar => {{
-          bar.style.transform = tp >= 1 ? '' : `scaleX(${{te.toFixed(4)}})`;
-        }});
-        tsVals.forEach(item => {{
-          item.el.textContent = tp >= 1
-            ? item.origText
-            : `${{Math.round(item.vol * te)}}/${{Math.round(item.lim)}} TEU`;
-        }});
-      }}
+        // Step 3: Hub bars & count-up
+        if (tsBars.length || tsVals.length) {{
+          const tp = Math.max(0, Math.min(1, (elapsed - tsStartMs) / tsDurMs));
+          const te = easeOutCurve(tp);
+          tsBars.forEach(bar => {{
+            bar.style.transform = tp >= 1 ? '' : `scaleX(${{te.toFixed(4)}})`;
+          }});
+          tsVals.forEach(item => {{
+            item.el.textContent = tp >= 1
+              ? item.origText
+              : `${{Math.round(item.vol * te)}}/${{Math.round(item.lim)}} TEU`;
+          }});
+        }}
 
-      if (elapsed < totalAnimMs) {{
-        requestAnimationFrame(tick);
-      }} else {{
-        finalizeAll();
+        if (elapsed < totalAnimMs) {{
+          requestAnimationFrame(tick);
+        }} else {{
+          finalizeAll();
+        }}
       }}
+      requestAnimationFrame(tick);
+      setTimeout(finalizeAll, totalAnimMs + 220);
     }}
 
-    requestAnimationFrame(tick);
-    setTimeout(finalizeAll, totalAnimMs + 140);
+    // Wait for first paint + brief settle so routes visibly draw on screen (never finish behind load)
+    requestAnimationFrame(() => {{
+      requestAnimationFrame(() => {{
+        setTimeout(startAnimation, 120);
+      }});
+    }});
+    // Hard safety net so map can NEVER get stuck hidden
+    setTimeout(finalizeAll, totalAnimMs + 900);
   }})();
 }})();
 </script>
@@ -2084,9 +2079,6 @@ def _build_manual_route_anim_script(newly_enabled: list[str], anim_seq: int) -> 
     const doc = parentWin && parentWin.document;
     if (!doc) return;
 
-    const rmq = (parentWin.matchMedia && parentWin.matchMedia('(prefers-reduced-motion: reduce)')) ||
-                (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)'));
-    const reducedMotion = Boolean(rmq && rmq.matches);
     const newlyEnabled = {routes_json};
     const animSeq = {int(anim_seq)};
 
@@ -2146,7 +2138,7 @@ def _build_manual_route_anim_script(newly_enabled: list[str], anim_seq: int) -> 
         if (attemptsLeft > 0) parentWin.requestAnimationFrame(() => tryRunAnimation(attemptsLeft - 1));
         return;
       }}
-      if (reducedMotion || !newlyEnabled.length) return;
+      if (!newlyEnabled.length) return;
       if (gd.dataset.nusaManualAnimSeq === String(animSeq)) return;
 
       const byName = mapScatterGroups(gd);
@@ -2365,7 +2357,7 @@ def render_manual_simulator_live_map(
         st.session_state["_nusa_manual_anim_seq"] = anim_seq
         components.html(
             _build_manual_route_anim_script(newly_enabled_list, anim_seq),
-            height=0,
+            height=1,
             scrolling=False,
         )
 

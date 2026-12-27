@@ -2173,33 +2173,30 @@ CUSTOM_CSS = """
         animation: nusaScatterPop 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
-    /* Hide zero-height animation runtime iframe completely (0px layout gap / 0px flex gap) */
+    /* Non-throttled 1x1 invisible animation runtime iframe (0px layout/flex gap, never visibility:hidden) */
+    div[data-testid="stElementContainer"]:has(iframe[height="1"]),
     div[data-testid="stElementContainer"]:has(iframe[height="0"]) {
-        position: absolute !important;
-        width: 0 !important;
-        height: 0 !important;
+        position: fixed !important;
+        bottom: 0 !important;
+        right: 0 !important;
+        width: 1px !important;
+        height: 1px !important;
         min-height: 0 !important;
-        max-height: 0 !important;
+        max-height: 1px !important;
         margin: 0 !important;
         padding: 0 !important;
         border: 0 !important;
+        opacity: 0 !important;
         overflow: hidden !important;
         pointer-events: none !important;
-        visibility: hidden !important;
+        z-index: -1 !important;
     }
+    div[data-testid="stElementContainer"]:has(iframe[height="1"]) > iframe,
     div[data-testid="stElementContainer"]:has(iframe[height="0"]) > iframe {
-        height: 0 !important;
+        width: 1px !important;
+        height: 1px !important;
         min-height: 0 !important;
         border: 0 !important;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        *, *::before, *::after {
-            animation-duration: 0.01ms !important;
-            animation-iteration-count: 1 !important;
-            transition-duration: 0.01ms !important;
-            scroll-behavior: auto !important;
-        }
     }
 </style>
 """
@@ -2227,6 +2224,60 @@ def bump_anim_token(reason: str = "sim") -> int:
     return nxt
 
 
+def _build_css_animation_sheet(page_name: str, token: int) -> str:
+    """
+    Pure CSS token-keyed @keyframes injected directly into the main Streamlit DOM.
+    Works 100% natively on both localhost and Streamlit Community Cloud (zero cross-origin
+    or iframe sandboxing dependency):
+    - Replays cleanly ONLY when `token` increments (page switch or new simulation/optimization)
+      or when a newly mounted `st.tabs` panel enters the DOM.
+    - Does NOT replay on filter typing or slider drags (same `token`).
+    - Cards stay completely stationary (zero layout shift); ONLY data elements animate.
+    """
+    t = int(token)
+    is_sens = page_name == "Sensitivity Analysis"
+    bar_kf = f"nusaBarX_{t}"
+    bar_r_kf = f"nusaBarXR_{t}"
+    donut_kf = f"nusaDonut_{t}"
+    pl_bar_kf = f"nusaPlBarX_{t}" if is_sens else f"nusaPlBarY_{t}"
+    pl_bar_from = "scaleX(0)" if is_sens else "scaleY(0)"
+    pl_bar_to = "scaleX(1)" if is_sens else "scaleY(1)"
+    pl_bar_origin = "left center" if is_sens else "center bottom"
+    pl_pie_kf = f"nusaPlPie_{t}"
+    pl_dot_kf = f"nusaPlDot_{t}"
+    return (
+        "<style>"
+        f"@keyframes {bar_kf}{{from{{transform:scaleX(0);}}to{{transform:scaleX(1);}}}}"
+        f"@keyframes {bar_r_kf}{{from{{transform:scaleX(0);}}to{{transform:scaleX(1);}}}}"
+        f"@keyframes {donut_kf}{{from{{stroke-dashoffset:var(--nusa-dash,160px);}}to{{stroke-dashoffset:0;}}}}"
+        f"@keyframes {pl_bar_kf}{{from{{transform:{pl_bar_from};}}to{{transform:{pl_bar_to};}}}}"
+        f"@keyframes {pl_pie_kf}{{from{{transform:scale(0.76) rotate(-32deg);opacity:0;}}to{{transform:scale(1) rotate(0deg);opacity:1;}}}}"
+        f"@keyframes {pl_dot_kf}{{from{{opacity:0;}}to{{opacity:1;}}}}"
+        ".nusa-track-fill,.nusa-sc-fill,.nusa-prog-fill,.nusa-hero-bar-fill,"
+        ".nusa-micro-fill,.nusa-cmp-bar-fill,.nusa-sd-bar-fill,.nusa-sd-inline-fill,"
+        ".nusa-sens-bar-fill,.nusa-rank-mbar-fill,.nusa-cmp-mbar-fill,"
+        ".nusa-sd-mbar-fill,.nusa-sens-mbar-fill,.nusa-sd-seg-bar>div,.nusa-anim-bar{"
+        "transform-origin:left center;"
+        f"animation:{bar_kf} 740ms cubic-bezier(0.22,1,0.36,1) 90ms both;"
+        "}"
+        ".nusa-donut-arc{"
+        f"animation:{donut_kf} 760ms cubic-bezier(0.22,1,0.36,1) 90ms both;"
+        "}"
+        ".js-plotly-plot .bars .point path{"
+        f"transform-box:fill-box;transform-origin:{pl_bar_origin};"
+        f"animation:{pl_bar_kf} 740ms cubic-bezier(0.22,1,0.36,1) 110ms both;"
+        "}"
+        ".js-plotly-plot .pielayer .trace{"
+        "transform-box:fill-box;transform-origin:center center;"
+        f"animation:{pl_pie_kf} 760ms cubic-bezier(0.22,1,0.36,1) 100ms both;"
+        "}"
+        ".js-plotly-plot:not([data-nusa-manual-map='1']) .scatterlayer .points path.point{"
+        f"animation:{pl_dot_kf} 560ms cubic-bezier(0.22,1,0.36,1) 100ms both;"
+        "}"
+        "</style>"
+    )
+
+
 _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
 <html><head><meta charset="utf-8"></head><body style="margin:0;padding:0;overflow:hidden;">
 <script>
@@ -2234,24 +2285,16 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
   var PAGE_NAME = __PAGE_JSON__;
   var ANIM_TOKEN = __TOKEN_JSON__;
   var BASE_KEY = PAGE_NAME + "|" + String(ANIM_TOKEN);
-  var DURATION = 650;
-  var EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+  var DURATION = 760;
 
-  var win, doc, frameEl;
+  var win, doc;
   try {
     win = window.parent;
     doc = win && win.document;
-    frameEl = window.frameElement || null;
   } catch (e) {
     return;
   }
   if (!win || !doc) return;
-
-  try {
-    if (win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
-  } catch (e) {}
 
   var COUNT_SELECTOR = [
     ".nusa-count",
@@ -2264,26 +2307,6 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
     ".nusa-donut-svg text:first-of-type",
     ".nusa-hero-gauge svg text:first-of-type"
   ].join(",");
-
-  var BAR_SELECTOR = [
-    ".nusa-track-fill",
-    ".nusa-sc-fill",
-    ".nusa-prog-fill",
-    ".nusa-hero-bar-fill",
-    ".nusa-micro-fill",
-    ".nusa-cmp-bar-fill",
-    ".nusa-sd-bar-fill",
-    ".nusa-sd-inline-fill",
-    ".nusa-sens-bar-fill",
-    ".nusa-rank-mbar-fill",
-    ".nusa-cmp-mbar-fill",
-    ".nusa-sd-mbar-fill",
-    ".nusa-sens-mbar-fill",
-    ".nusa-sd-seg-bar > div",
-    ".nusa-anim-bar"
-  ].join(",");
-
-  var DONUT_ARC_SELECTOR = ".nusa-donut-arc, .nusa-hero-gauge svg circle[stroke-dasharray]";
 
   function getMainRoot() {
     return doc.querySelector('section[data-testid="stMain"]') || doc.body;
@@ -2428,289 +2451,16 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
     }
 
     el._nusaCountRaf = win.requestAnimationFrame(step);
-    el._nusaCountTimer = win.setTimeout(finish, DURATION + 140);
+    el._nusaCountTimer = win.setTimeout(finish, DURATION + 180);
   }
 
-  function animateBars(root, animKey) {
-    var bars = root.querySelectorAll(BAR_SELECTOR);
-    var visIdx = 0;
-    for (var i = 0; i < bars.length; i++) {
-      var bar = bars[i];
-      if (!isVisible(bar)) continue;
-      if (bar.getAttribute("data-nusa-anim-key") === animKey) continue;
-      bar.setAttribute("data-nusa-anim-key", animKey);
-      var origin = "left center";
-      try {
-        if (bar.classList && bar.classList.contains("nusa-sens-bar-fill")) {
-          var lVal = parseFloat(bar.style.left);
-          var wVal = parseFloat(bar.style.width);
-          if (isFinite(lVal) && isFinite(wVal) && lVal > 0.5 && (lVal + wVal) <= 50.6) {
-            origin = "right center";
-          }
-        }
-      } catch (e) {}
-      if (typeof bar.animate === "function") {
-        var delay = Math.min(visIdx * 14, 120);
-        bar.animate(
-          [
-            { transform: "scaleX(0)", transformOrigin: origin },
-            { transform: "scaleX(1)", transformOrigin: origin }
-          ],
-          { duration: DURATION, delay: delay, easing: EASING, fill: "backwards" }
-        );
-      }
-      visIdx++;
-    }
-  }
-
-  function animateDonutArcs(root, animKey) {
-    var arcs = root.querySelectorAll(DONUT_ARC_SELECTOR);
-    for (var i = 0; i < arcs.length; i++) {
-      var arc = arcs[i];
-      if (!isVisible(arc)) continue;
-      if (arc.getAttribute("data-nusa-anim-key") === animKey) continue;
-      arc.setAttribute("data-nusa-anim-key", animKey);
-
-      var targetDash = parseFloat(arc.getAttribute("data-target-dash"));
-      if (!isFinite(targetDash)) {
-        var da = (arc.getAttribute("stroke-dasharray") || "").trim().split(/[\\s,]+/);
-        targetDash = da.length ? parseFloat(da[0]) : NaN;
-      }
-      if (!isFinite(targetDash) || targetDash <= 0.1) continue;
-
-      if (arc._nusaArcRaf) {
-        try { win.cancelAnimationFrame(arc._nusaArcRaf); } catch (e) {}
-        arc._nusaArcRaf = 0;
-      }
-      if (arc._nusaArcTimer) {
-        try { win.clearTimeout(arc._nusaArcTimer); } catch (e) {}
-        arc._nusaArcTimer = 0;
-      }
-
-      (function(el, dash) {
-        var startTs = win.performance ? win.performance.now() : Date.now();
-        el.style.strokeDashoffset = dash.toFixed(2);
-        function finishArc() {
-          el._nusaArcRaf = 0;
-          if (el._nusaArcTimer) {
-            try { win.clearTimeout(el._nusaArcTimer); } catch (e) {}
-            el._nusaArcTimer = 0;
-          }
-          if (el.isConnected) {
-            el.style.strokeDashoffset = "0";
-          }
-        }
-        function stepArc(now) {
-          if (!el.isConnected) return;
-          var t = (now - startTs) / DURATION;
-          if (t >= 1) {
-            finishArc();
-            return;
-          }
-          if (t < 0) t = 0;
-          var ease = 1 - Math.pow(1 - t, 3);
-          el.style.strokeDashoffset = (dash * (1 - ease)).toFixed(2);
-          el._nusaArcRaf = win.requestAnimationFrame(stepArc);
-        }
-        el._nusaArcRaf = win.requestAnimationFrame(stepArc);
-        el._nusaArcTimer = win.setTimeout(finishArc, DURATION + 140);
-      })(arc, targetDash);
-    }
-  }
-
-  function isManualMapPlot(gd) {
-    try {
-      if (gd.getAttribute && gd.getAttribute("data-nusa-manual-map") === "1") return true;
-      if (gd.dataset && gd.dataset.nusaManualMap === "1") return true;
-      var lm = (gd.layout && gd.layout.meta) || (gd._fullLayout && gd._fullLayout.meta);
-      if (lm && lm.nusa_manual_map) return true;
-      if (gd.querySelector && gd.querySelector('[data-nusa-manual-map="1"]')) return true;
-      var dataArr = gd.data || gd._fullData;
-      if (Array.isArray(dataArr)) {
-        for (var i = 0; i < dataArr.length; i++) {
-          if (dataArr[i] && dataArr[i].fill === "toself") return true;
-        }
-      }
-    } catch (e) {}
-    return false;
-  }
-
-  function isHorizontalBarPlot(gd, barPaths) {
-    try {
-      var dataArr = gd.data || gd._fullData;
-      if (Array.isArray(dataArr)) {
-        var foundBar = false;
-        var allHoriz = true;
-        for (var i = 0; i < dataArr.length; i++) {
-          var tr = dataArr[i];
-          if (tr && tr.type === "bar") {
-            foundBar = true;
-            if (tr.orientation !== "h") allHoriz = false;
-          }
-        }
-        if (foundBar) return allHoriz;
-      }
-    } catch (e) {}
-    // Geometric fallback: compare bar left-edge alignment vs bottom-edge alignment
-    try {
-      if (barPaths.length >= 2) {
-        var b0 = barPaths[0].getBBox();
-        var sameLeft = true;
-        var sameBottom = true;
-        var baseBottom = b0.y + b0.height;
-        for (var k = 1; k < barPaths.length; k++) {
-          var bk = barPaths[k].getBBox();
-          if (Math.abs(bk.x - b0.x) > 2.5) sameLeft = false;
-          if (Math.abs((bk.y + bk.height) - baseBottom) > 2.5) sameBottom = false;
-        }
-        if (sameLeft && !sameBottom) return true;
-        if (sameBottom && !sameLeft) return false;
-      } else if (barPaths.length === 1) {
-        var b1 = barPaths[0].getBBox();
-        return b1.width > b1.height * 1.6;
-      }
-    } catch (e) {}
-    return false;
-  }
-
-  function animatePlotlyCharts(root, animKey) {
-    var plots = root.querySelectorAll(".js-plotly-plot");
-    for (var p = 0; p < plots.length; p++) {
-      var gd = plots[p];
-      if (!isVisible(gd)) continue;
-      if (isManualMapPlot(gd)) continue;
-
-      // 1. Bars
-      var barPaths = gd.querySelectorAll(".bars .point path");
-      if (barPaths && barPaths.length > 0) {
-        var horiz = isHorizontalBarPlot(gd, barPaths);
-        for (var bi = 0; bi < barPaths.length; bi++) {
-          var bp = barPaths[bi];
-          if (bp.getAttribute("data-nusa-anim-key") === animKey) continue;
-          var bb;
-          try { bb = bp.getBBox(); } catch (e) { bb = null; }
-          if (!bb || (bb.width <= 0 && bb.height <= 0)) continue;
-          bp.setAttribute("data-nusa-anim-key", animKey);
-          bp.style.transformBox = "fill-box";
-          bp.style.transformOrigin = horiz ? "left center" : "center bottom";
-          if (typeof bp.animate === "function") {
-            bp.animate(
-              [
-                { transform: horiz ? "scaleX(0)" : "scaleY(0)" },
-                { transform: horiz ? "scaleX(1)" : "scaleY(1)" }
-              ],
-              {
-                duration: DURATION,
-                delay: Math.min(bi * 18, 180),
-                easing: EASING,
-                fill: "backwards"
-              }
-            );
-          }
-        }
-        var barTexts = gd.querySelectorAll(".bars .point text");
-        for (var bt = 0; bt < barTexts.length; bt++) {
-          var btx = barTexts[bt];
-          if (btx.getAttribute("data-nusa-anim-key") === animKey) continue;
-          btx.setAttribute("data-nusa-anim-key", animKey);
-          if (typeof btx.animate === "function") {
-            btx.animate(
-              [{ opacity: 0 }, { opacity: 1 }],
-              { duration: 360, delay: Math.min(180 + bt * 14, 340), easing: EASING, fill: "backwards" }
-            );
-          }
-        }
-      }
-
-      // 2. Pie / Donut
-      var pieTraces = gd.querySelectorAll(".pielayer .trace");
-      if (pieTraces && pieTraces.length > 0) {
-        for (var pi = 0; pi < pieTraces.length; pi++) {
-          var ptg = pieTraces[pi];
-          if (ptg.getAttribute("data-nusa-anim-key") === animKey) continue;
-          var slices = ptg.querySelectorAll(".slice path");
-          if (!slices || !slices.length) continue;
-          var pbb;
-          try { pbb = ptg.getBBox(); } catch (e) { pbb = null; }
-          if (!pbb || pbb.width <= 0) continue;
-          ptg.setAttribute("data-nusa-anim-key", animKey);
-          ptg.style.transformBox = "fill-box";
-          ptg.style.transformOrigin = "center center";
-          if (typeof ptg.animate === "function") {
-            ptg.animate(
-              [
-                { transform: "scale(0.84) rotate(-25deg)", opacity: 0 },
-                { transform: "scale(1) rotate(0deg)", opacity: 1 }
-              ],
-              { duration: DURATION, easing: EASING, fill: "backwards" }
-            );
-          }
-        }
-      }
-
-      // 3. Scatter points (preserving Plotly translate(x,y) SVG attribute!)
-      var pts = gd.querySelectorAll(".scatterlayer .points path.point");
-      if (pts && pts.length > 0) {
-        for (var si = 0; si < pts.length; si++) {
-          var pt = pts[si];
-          if (pt.getAttribute("data-nusa-anim-key") === animKey) continue;
-          pt.setAttribute("data-nusa-anim-key", animKey);
-          if (typeof pt.animate === "function") {
-            var tfAttr = pt.getAttribute("transform") || "";
-            var tm = tfAttr.match(/translate\\(\\s*([-\\d.]+)(?:[\\s,]+([-\\d.]+))?\\s*\\)/);
-            if (tm) {
-              var tx = tm[1] + "px";
-              var ty = (tm[2] !== undefined ? tm[2] : "0") + "px";
-              pt.animate(
-                [
-                  { transform: "translate(" + tx + "," + ty + ") scale(0)", opacity: 0 },
-                  { transform: "translate(" + tx + "," + ty + ") scale(1)", opacity: 1 }
-                ],
-                {
-                  duration: 550,
-                  delay: Math.min(si * 20, 240),
-                  easing: EASING,
-                  fill: "backwards"
-                }
-              );
-            } else {
-              pt.animate(
-                [{ opacity: 0 }, { opacity: 1 }],
-                { duration: 450, delay: Math.min(si * 20, 240), easing: EASING, fill: "backwards" }
-              );
-            }
-          }
-        }
-      }
-
-      // 4. Scatter lines (gentle opacity fade so dashed strokes remain intact)
-      var lines = gd.querySelectorAll(".scatterlayer .lines path.js-line");
-      if (lines && lines.length > 0) {
-        for (var li = 0; li < lines.length; li++) {
-          var ln = lines[li];
-          if (ln.getAttribute("data-nusa-anim-key") === animKey) continue;
-          ln.setAttribute("data-nusa-anim-key", animKey);
-          if (typeof ln.animate === "function") {
-            ln.animate(
-              [{ opacity: 0 }, { opacity: 1 }],
-              { duration: 550, easing: EASING, fill: "backwards" }
-            );
-          }
-        }
-      }
-    }
-  }
-
-  function runAnimationPass(animKey) {
+  function runCountPass(animKey) {
     var root = getMainRoot();
     if (!root) return;
     var countEls = root.querySelectorAll(COUNT_SELECTOR);
     for (var i = 0; i < countEls.length; i++) {
       animateCountElement(countEls[i], animKey);
     }
-    animateBars(root, animKey);
-    animateDonutArcs(root, animKey);
-    animatePlotlyCharts(root, animKey);
   }
 
   var state = win.__nusaAnimState;
@@ -2722,14 +2472,16 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
       activeToken: null,
       lastTabLabel: "",
       tabEpoch: 0,
-      hostIframe: null,
+      instanceId: 0,
       observer: null,
       obsStopTimer: 0,
       obsDebounceTimer: 0,
-      tabListenerFn: null,
-      tabListenerHost: null
+      tabListenerFn: null
     };
   }
+
+  state.instanceId = (state.instanceId || 0) + 1;
+  var myInstance = state.instanceId;
 
   function stopObserver() {
     if (state.observer) {
@@ -2747,86 +2499,81 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
   }
 
   function triggerPass() {
-    if (!state.hostIframe || !state.hostIframe.isConnected) return;
+    if (state.instanceId !== myInstance) return;
     var tabLbl = getActiveTabLabel();
     var animKey = state.activePage + "|" + String(state.activeToken) + "|" + tabLbl + "|" + String(state.tabEpoch);
     state.lastTabLabel = tabLbl;
     state.activeKey = animKey;
     stopObserver();
 
-    runAnimationPass(animKey);
+    runCountPass(animKey);
 
-    // Short-lived debounced MutationObserver to catch Plotly SVGs mounting 50-400ms later
     var root = getMainRoot();
     if (root && typeof win.MutationObserver === "function") {
       var obs = new win.MutationObserver(function() {
-        if (!state.hostIframe || !state.hostIframe.isConnected) {
+        if (state.instanceId !== myInstance) {
           stopObserver();
           return;
         }
         if (state.obsDebounceTimer) return;
         state.obsDebounceTimer = win.setTimeout(function() {
           state.obsDebounceTimer = 0;
-          if (state.activeKey === animKey && state.hostIframe && state.hostIframe.isConnected) {
-            runAnimationPass(animKey);
+          if (state.activeKey === animKey && state.instanceId === myInstance) {
+            runCountPass(animKey);
           }
         }, 45);
       });
       try {
         obs.observe(root, { childList: true, subtree: true });
         state.observer = obs;
-        state.obsStopTimer = win.setTimeout(stopObserver, 1500);
+        state.obsStopTimer = win.setTimeout(stopObserver, 1400);
       } catch (e) {}
     }
   }
 
-  // Always update live iframe reference & metadata
-  state.hostIframe = frameEl;
   state.activePage = PAGE_NAME;
   state.activeToken = ANIM_TOKEN;
   state.triggerPass = triggerPass;
 
-  // Bind tab-click listener in the CURRENT live iframe realm (replace any detached prior iframe listener)
-  if (!state.tabListenerFn || state.tabListenerHost !== frameEl) {
-    if (state.tabListenerFn) {
-      try { doc.removeEventListener("click", state.tabListenerFn, true); } catch (e) {}
-    }
-    var onTabClick = function(ev) {
-      var stRef = win.__nusaAnimState;
-      if (!stRef || !stRef.hostIframe || !stRef.hostIframe.isConnected) return;
-      var target = ev.target;
-      var tabEl = target && target.closest ? target.closest('[role="tab"]') : null;
-      if (!tabEl) return;
-      var wasSelected = tabEl.getAttribute("aria-selected") === "true";
-      var prevTabLbl = stRef.lastTabLabel || "";
-      win.setTimeout(function() {
-        var cur = win.__nusaAnimState;
-        if (!cur || !cur.hostIframe || !cur.hostIframe.isConnected) return;
-        var nextTabLbl = getActiveTabLabel();
-        if (wasSelected && nextTabLbl === prevTabLbl) return;
-        cur.tabEpoch = (cur.tabEpoch || 0) + 1;
-        if (typeof cur.triggerPass === "function") {
-          cur.triggerPass();
-        }
-      }, 60);
-    };
-    doc.addEventListener("click", onTabClick, true);
-    state.tabListenerFn = onTabClick;
-    state.tabListenerHost = frameEl;
+  // Always rebind tab-click listener to the current live iframe realm
+  if (state.tabListenerFn) {
+    try { doc.removeEventListener("click", state.tabListenerFn, true); } catch (e) {}
   }
+  var onTabClick = function(ev) {
+    var stRef = win.__nusaAnimState;
+    if (!stRef || stRef.instanceId !== myInstance) return;
+    var target = ev.target;
+    var tabEl = target && target.closest ? target.closest('[role="tab"]') : null;
+    if (!tabEl) return;
+    var wasSelected = tabEl.getAttribute("aria-selected") === "true";
+    var prevTabLbl = stRef.lastTabLabel || "";
+    win.setTimeout(function() {
+      var cur = win.__nusaAnimState;
+      if (!cur || cur.instanceId !== myInstance) return;
+      var nextTabLbl = getActiveTabLabel();
+      if (wasSelected && nextTabLbl === prevTabLbl) return;
+      cur.tabEpoch = (cur.tabEpoch || 0) + 1;
+      if (typeof cur.triggerPass === "function") {
+        cur.triggerPass();
+      }
+    }, 65);
+  };
+  doc.addEventListener("click", onTabClick, true);
+  state.tabListenerFn = onTabClick;
 
-  // Trigger ONLY when page or anim_token actually changed (never on minor reruns!)
   if (state.lastBaseKey === BASE_KEY) {
     return;
   }
   state.lastBaseKey = BASE_KEY;
   state.tabEpoch = 0;
 
-  // Run immediately on next frame so newly mounted DOM nodes are ready
+  // Run after first paint settles so the user visibly watches numbers count up from 0
   win.requestAnimationFrame(function() {
-    if (state.hostIframe && state.hostIframe.isConnected) {
-      triggerPass();
-    }
+    win.setTimeout(function() {
+      if (state.instanceId === myInstance) {
+        triggerPass();
+      }
+    }, 70);
   });
 })();
 </script>
@@ -2835,16 +2582,19 @@ _ANIM_RUNTIME_TEMPLATE = """<!doctype html>
 
 
 def inject_animation_runtime(page_name: str) -> None:
-    """Inject the zero-height data-only animation runtime on the 4 analytical pages only."""
+    """Inject pure-CSS token-keyed data animations + non-throttled count-up runtime on the 4 analytical pages only."""
     if page_name not in ANIMATED_PAGES:
         return
     token = get_anim_token()
+    # Layer 1: Pure CSS animations (100% guaranteed on Streamlit Cloud & localhost — zero iframe/cross-origin dependency)
+    st.markdown(_build_css_animation_sheet(page_name, token), unsafe_allow_html=True)
+    # Layer 2: Non-throttled JS count-up runtime for Indonesian formatted primary numbers
     html = (
         _ANIM_RUNTIME_TEMPLATE
         .replace("__PAGE_JSON__", json.dumps(page_name))
         .replace("__TOKEN_JSON__", json.dumps(token))
     )
-    components.html(html, height=0, scrolling=False)
+    components.html(html, height=1, scrolling=False)
 
 
 def inject_custom_css() -> None:
@@ -3161,7 +2911,7 @@ def render_kpi_donut_ring_svg(
         )
 
     prog_circle = (
-        f'<circle class="nusa-donut-arc" data-target-dash="{dash:.1f}" data-circ="{c:.1f}" '
+        f'<circle class="nusa-donut-arc" data-target-dash="{dash:.1f}" data-circ="{c:.1f}" style="--nusa-dash:{dash:.1f}px;" '
         f'cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="{stroke_col}" stroke-width="{sw}" '
         f'stroke-linecap="round" stroke-dasharray="{dash:.1f} {c:.1f}" transform="rotate(-90 {cx:.1f} {cx:.1f})"/>'
         if dash > 0.1

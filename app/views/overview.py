@@ -254,7 +254,7 @@ def render_overview() -> None:
                 return (
                     f'<svg class="nusa-donut-svg" width="{size}" height="{size}" viewBox="0 0 {size} {size}" style="display:block;flex-shrink:0;">'
                     f'<circle cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="#E2EEF2" stroke-width="{sw}"/>'
-                    f'<circle class="nusa-donut-arc" data-target-dash="{dash:.1f}" data-circ="{c:.1f}" cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="{stroke_col}" stroke-width="{sw}" '
+                    f'<circle class="nusa-donut-arc" data-target-dash="{dash:.1f}" data-circ="{c:.1f}" style="--nusa-dash:{dash:.1f}px;" cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="{stroke_col}" stroke-width="{sw}" '
                     f'stroke-linecap="round" stroke-dasharray="{dash:.1f} {c:.1f}" transform="rotate(-90 {cx:.1f} {cx:.1f})"/>'
                     f'{text_els}</svg>'
                 )
