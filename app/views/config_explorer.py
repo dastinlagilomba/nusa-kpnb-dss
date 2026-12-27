@@ -9,6 +9,8 @@ import streamlit as st
 from app.components.charts import build_topn_tradeoff_scatter
 from app.components.formatting import fmt_id_num
 from app.components.kpi_cards import (
+    bump_anim_token,
+    get_anim_token,
     render_card_header,
     render_compact_fleet_badge_html,
     render_exception_badge,
@@ -456,6 +458,7 @@ def render_config_explorer() -> None:
                         bypass_cache=False,
                     )
                     register_explorer_search(summary)
+                    bump_anim_token("config_explorer")
                 except Exception as exc:
                     st.error(f"Gagal menyusun peringkat ({exc}).")
                     return
@@ -581,17 +584,17 @@ def render_config_explorer() -> None:
                                 f'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;'
                                 f'background:#F6FAFB;border:1px solid #E4EEF2;border-radius:10px;padding:10px 12px;margin-bottom:12px;">'
                                 f'<div><div style="font-size:var(--fs-sm);color:#4E6778;">Cost/TEU</div>'
-                                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.cost_per_teu_idr_m, 2)} jt</div></div>'
+                                f'<div class="nusa-count" style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.cost_per_teu_idr_m, 2)} jt</div></div>'
                                 f'<div><div style="font-size:var(--fs-sm);color:#4E6778;">Biaya / thn</div>'
-                                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.annual_total_cost_idr_m/1000, 1)} M</div></div>'
+                                f'<div class="nusa-count" style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">Rp {fmt_id_num(ev1.annual_total_cost_idr_m/1000, 1)} M</div></div>'
                                 f'<div><div style="font-size:var(--fs-sm);color:#4E6778;">Kontribusi</div>'
-                                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);font-variant-numeric:tabular-nums;white-space:nowrap;color:{"#047857" if con1_b >= 0 else "#B91C1C"};">{"+" if con1_b >= 0 else "-"}Rp {fmt_id_num(abs(con1_b), 2)} M</div></div>'
+                                f'<div class="nusa-count" style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);font-variant-numeric:tabular-nums;white-space:nowrap;color:{"#047857" if con1_b >= 0 else "#B91C1C"};">{"+" if con1_b >= 0 else "-"}Rp {fmt_id_num(abs(con1_b), 2)} M</div></div>'
                                 f'<div><div style="font-size:var(--fs-sm);color:#4E6778;">Emisi CO₂</div>'
-                                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev1.annual_co2_ton, 0)} t</div></div>'
+                                f'<div class="nusa-count" style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev1.annual_co2_ton, 0)} t</div></div>'
                                 f'<div><div style="font-size:var(--fs-sm);color:#4E6778;">Armada</div>'
                                 f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;white-space:nowrap;">{fleet_1}</div></div>'
                                 f'<div><div style="font-size:var(--fs-sm);color:#4E6778;">Pemenuhan</div>'
-                                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev1.total_demand_fulfillment_pct, 1)}%</div></div>'
+                                f'<div class="nusa-count" style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev1.total_demand_fulfillment_pct, 1)}%</div></div>'
                                 f'</div>'
                             )
                             st.markdown(card_html, unsafe_allow_html=True)
@@ -610,6 +613,7 @@ def render_config_explorer() -> None:
                                 mode="mini",
                                 show_inactive_default=False,
                                 height_px=286,
+                                anim_token=get_anim_token(),
                             )
 
                 with h_r:

@@ -10,6 +10,8 @@ from app.components.charts import (
 )
 from app.components.formatting import fmt_id_num
 from app.components.kpi_cards import (
+    bump_anim_token,
+    get_anim_token,
     render_card_header,
     render_exception_badge,
     render_kpi_donut_ring_svg,
@@ -135,6 +137,7 @@ def render_overview() -> None:
             register_explorer_search(new_sum)
             if new_sum.found_count >= 1:
                 select_configuration(new_sum.records[0])
+        bump_anim_token("overview_search")
         st.rerun()
 
     with g2:
@@ -249,9 +252,9 @@ def render_overview() -> None:
                         f'font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0F2C40">{main_txt}</text>'
                     )
                 return (
-                    f'<svg width="{size}" height="{size}" viewBox="0 0 {size} {size}" style="display:block;flex-shrink:0;">'
+                    f'<svg class="nusa-donut-svg" width="{size}" height="{size}" viewBox="0 0 {size} {size}" style="display:block;flex-shrink:0;">'
                     f'<circle cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="#E2EEF2" stroke-width="{sw}"/>'
-                    f'<circle cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="{stroke_col}" stroke-width="{sw}" '
+                    f'<circle class="nusa-donut-arc" data-target-dash="{dash:.1f}" data-circ="{c:.1f}" cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="{stroke_col}" stroke-width="{sw}" '
                     f'stroke-linecap="round" stroke-dasharray="{dash:.1f} {c:.1f}" transform="rotate(-90 {cx:.1f} {cx:.1f})"/>'
                     f'{text_els}</svg>'
                 )
@@ -355,6 +358,7 @@ def render_overview() -> None:
             direction_filter="Both Directions",
             highlight_route="All Active Routes",
             height_px=476,
+            anim_token=get_anim_token(),
         )
 
     # =========================================================================
@@ -512,7 +516,7 @@ def render_overview() -> None:
                     f'<div style="font-weight:600;font-variant-numeric:tabular-nums;">{m.vessels_required} kapal</div>'
                     f'<div><div style="font-weight:700;color:#0F2C40;font-variant-numeric:tabular-nums;">{fmt_id_num(m.one_way_transit_days, 1)} hr</div>'
                     f'<div style="height:4px;background:#E6F0F3;border-radius:999px;margin-top:3px;">'
-                    f'<div style="height:4px;width:{tr_pct:.1f}%;background:{tr_col};border-radius:999px;"></div></div></div>'
+                    f'<div class="nusa-anim-bar" style="height:4px;width:{tr_pct:.1f}%;background:{tr_col};border-radius:999px;"></div></div></div>'
                     f'</div>'
                 )
 
@@ -527,17 +531,17 @@ def render_overview() -> None:
                 f'<div class="nusa-route-summary">'
                 f'<div class="nusa-route-sum-tile">'
                 f'<div style="font-size:var(--fs-sm);color:#4E6778;">Armada aktif</div>'
-                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;margin-top:2px;">{total_ships} kapal</div>'
+                f'<div class="nusa-count" style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;margin-top:2px;">{total_ships} kapal</div>'
                 f'<div style="font-size:var(--fs-sm);color:#4E6778;">{own_ships} milik · {cht_ships} charter</div>'
                 f'</div>'
                 f'<div class="nusa-route-sum-tile">'
                 f'<div style="font-size:var(--fs-sm);color:#4E6778;">Kapal lay-up</div>'
-                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;margin-top:2px;">{lay_ships} kapal</div>'
+                f'<div class="nusa-count" style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;margin-top:2px;">{lay_ships} kapal</div>'
                 f'<div style="font-size:var(--fs-sm);color:#4E6778;">{layup_sub}</div>'
                 f'</div>'
                 f'<div class="nusa-route-sum-tile">'
                 f'<div style="font-size:var(--fs-sm);color:#4E6778;">Transit terlama</div>'
-                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;margin-top:2px;">{fmt_id_num(max_transit, 1)} hari</div>'
+                f'<div class="nusa-count" style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;margin-top:2px;">{fmt_id_num(max_transit, 1)} hari</div>'
                 f'<div style="font-size:var(--fs-sm);color:#4E6778;">Batas ≤ {fmt_id_num(t.max_one_way_transit_days, 1)} hari</div>'
                 f'</div>'
                 f'</div>'
@@ -598,7 +602,7 @@ def render_overview() -> None:
                 leg_h = "".join(
                     f'<div style="display:flex;justify-content:space-between;font-size:var(--fs-sm);padding:5px 0;">'
                     f'<span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:{col};margin-right:6px;"></span>{nm}</span>'
-                    f'<b style="font-family:\'Plus Jakarta Sans\',sans-serif;font-variant-numeric:tabular-nums;">{fmt_id_num(val, 1)}</b></div>'
+                    f'<b class="nusa-count" style="font-family:\'Plus Jakarta Sans\',sans-serif;font-variant-numeric:tabular-nums;">{fmt_id_num(val, 1)}</b></div>'
                     for col, nm, val in items_c
                 )
                 st.markdown(leg_h, unsafe_allow_html=True)
@@ -617,7 +621,11 @@ def render_overview() -> None:
     with an3:
         with st.container(border=True):
             st.markdown(render_card_header("Komposisi armada"), unsafe_allow_html=True)
-            st.markdown(render_nusa_fleet_grid_html(ev), unsafe_allow_html=True)
+            fleet_grid_html = render_nusa_fleet_grid_html(ev).replace(
+                '<span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;">',
+                '<span class="nusa-count" style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:var(--fs-md);color:#0F2C40;font-variant-numeric:tabular-nums;">',
+            )
+            st.markdown(fleet_grid_html, unsafe_allow_html=True)
 
     # =========================================================================
     # 6. BOTTOM ROW: SUMMARY BANNER + QUICK NAVIGATION

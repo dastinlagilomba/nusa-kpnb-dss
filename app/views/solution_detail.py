@@ -14,6 +14,7 @@ from app.components.formatting import fmt_id_num
 from app.components.kpi_cards import (
     NUSA_ROUTE_DOT_COLORS,
     _vessel_class_svg,
+    get_anim_token,
     render_card_header,
     render_exception_badge,
     render_kv_list,
@@ -152,6 +153,11 @@ def _fleet_mix_str(ev) -> str:
         if k in ev.fleet.by_type and ev.fleet.by_type[k].required > 0
     ]
     return " + ".join(parts) if parts else "—"
+
+
+def _render_counted_kv_list(rows: list[tuple[str, str, str]]) -> str:
+    """Wrap render_kv_list so primary summary values receive nusa-count animation."""
+    return render_kv_list(rows).replace('class="nusa-kv-v"', 'class="nusa-kv-v nusa-count"')
 
 
 def _build_baseline_comparison_html(ds, ev, base_ev, config_id: str) -> str:
@@ -997,11 +1003,11 @@ def render_solution_detail() -> None:
                         </div>
                         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
                             <div style="background:#F6FAFB;border-radius:8px;padding:6px 8px;"><div style="font-size:var(--fs-sm);color:#4E6778;">Kapal</div><div style="font-weight:700;font-size:var(--fs-md);">{insp_mode.vessel_type} ({cap_teu})</div></div>
-                            <div style="background:#F6FAFB;border-radius:8px;padding:6px 8px;"><div style="font-size:var(--fs-sm);color:#4E6778;">Speed</div><div style="font-weight:700;font-size:var(--fs-md);">{spd_s} kn</div></div>
+                            <div style="background:#F6FAFB;border-radius:8px;padding:6px 8px;"><div style="font-size:var(--fs-sm);color:#4E6778;">Speed</div><div class="nusa-count" style="font-weight:700;font-size:var(--fs-md);">{spd_s} kn</div></div>
                             <div style="background:#F6FAFB;border-radius:8px;padding:6px 8px;"><div style="font-size:var(--fs-sm);color:#4E6778;">Frekuensi</div><div style="font-weight:700;font-size:var(--fs-md);">{insp_mode.frequency_per_week}x/mgg</div></div>
-                            <div style="background:#F6FAFB;border-radius:8px;padding:6px 8px;"><div style="font-size:var(--fs-sm);color:#4E6778;">Armada</div><div style="font-weight:700;font-size:var(--fs-md);">{insp_mode.vessels_required} kapal</div></div>
-                            <div style="background:#F6FAFB;border-radius:8px;padding:6px 8px;"><div style="font-size:var(--fs-sm);color:#4E6778;">Round trip</div><div style="font-weight:700;font-size:var(--fs-md);">{fmt_id_num(insp_mode.round_trip_days, 1)} hr</div></div>
-                            <div style="background:#F6FAFB;border-radius:8px;padding:6px 8px;"><div style="font-size:var(--fs-sm);color:#4E6778;">Transit</div><div style="font-weight:700;font-size:var(--fs-md);">{fmt_id_num(insp_mode.one_way_transit_days, 1)} hr</div></div>
+                            <div style="background:#F6FAFB;border-radius:8px;padding:6px 8px;"><div style="font-size:var(--fs-sm);color:#4E6778;">Armada</div><div class="nusa-count" style="font-weight:700;font-size:var(--fs-md);">{insp_mode.vessels_required} kapal</div></div>
+                            <div style="background:#F6FAFB;border-radius:8px;padding:6px 8px;"><div style="font-size:var(--fs-sm);color:#4E6778;">Round trip</div><div class="nusa-count" style="font-weight:700;font-size:var(--fs-md);">{fmt_id_num(insp_mode.round_trip_days, 1)} hr</div></div>
+                            <div style="background:#F6FAFB;border-radius:8px;padding:6px 8px;"><div style="font-size:var(--fs-sm);color:#4E6778;">Transit</div><div class="nusa-count" style="font-weight:700;font-size:var(--fs-md);">{fmt_id_num(insp_mode.one_way_transit_days, 1)} hr</div></div>
                         </div>
                         <div style="font-size:var(--fs-sm);font-weight:600;color:#4E6778;margin-bottom:6px;">
                             Muatan per leg (kapasitas {cap_teu * insp_mode.frequency_per_week} TEU/mgg)
@@ -1023,11 +1029,11 @@ def render_solution_detail() -> None:
                             f'<span style="font-weight:600;color:#0F2C40;font-variant-numeric:tabular-nums;">{lu.load_teu_wk:.0f} / {r_load:.0f} TEU</span></div>'
                             f'<div style="display:flex;align-items:center;gap:6px;font-size:var(--fs-sm);color:#4E6778;">'
                             f'<span style="width:32px;">Pergi</span>'
-                            f'<div style="flex:1;height:5px;background:#E6F0F3;border-radius:999px;"><div style="height:5px;width:{min(100,lu.nominal_util_pct):.1f}%;background:#22738C;border-radius:999px;"></div></div>'
+                            f'<div style="flex:1;height:5px;background:#E6F0F3;border-radius:999px;"><div class="nusa-anim-bar" style="height:5px;width:{min(100,lu.nominal_util_pct):.1f}%;background:#22738C;border-radius:999px;"></div></div>'
                             f'<span style="width:32px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;">{lu.nominal_util_pct:.0f}%</span></div>'
                             f'<div style="display:flex;align-items:center;gap:6px;font-size:var(--fs-sm);color:#4E6778;margin-top:2px;">'
                             f'<span style="width:32px;">Balik</span>'
-                            f'<div style="flex:1;height:5px;background:#E6F0F3;border-radius:999px;"><div style="height:5px;width:{min(100,r_pct):.1f}%;background:#83E7DE;border-radius:999px;"></div></div>'
+                            f'<div style="flex:1;height:5px;background:#E6F0F3;border-radius:999px;"><div class="nusa-anim-bar" style="height:5px;width:{min(100,r_pct):.1f}%;background:#83E7DE;border-radius:999px;"></div></div>'
                             f'<span style="width:32px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;">{r_pct:.0f}%</span></div></div>'
                         )
                     st.markdown("".join(leg_bars_html), unsafe_allow_html=True)
@@ -1043,6 +1049,7 @@ def render_solution_detail() -> None:
                     direction_filter=direction_filter,
                     highlight_route=highlight_route,
                     height_px=470,
+                    anim_token=get_anim_token(),
                 )
 
         with st.container(border=True):
@@ -1125,7 +1132,7 @@ def render_solution_detail() -> None:
                     for nm, v, col in segs if v > 0
                 )
                 st.markdown(
-                    f'<div style="display:flex;border-radius:8px;overflow:hidden;margin:4px 0 12px 0;gap:2px;">{seg_bar}</div>',
+                    f'<div class="nusa-sd-seg-bar" style="display:flex;border-radius:8px;overflow:hidden;margin:4px 0 12px 0;gap:2px;">{seg_bar}</div>',
                     unsafe_allow_html=True,
                 )
                 st.markdown(
@@ -1145,7 +1152,7 @@ def render_solution_detail() -> None:
                     ("Cost per TEU", f"Rp {fmt_id_num(ev.cost_per_teu_idr_m, 2)} jt", ""),
                     ("Revenue per TEU", f"Rp {fmt_id_num(rev_teu, 2)} jt", ""),
                 ]
-                st.markdown(render_kv_list(pl_rows), unsafe_allow_html=True)
+                st.markdown(_render_counted_kv_list(pl_rows), unsafe_allow_html=True)
 
                 if abs(ev.operating_margin_pct) < 2.0 and ev.annual_fuel_cost_idr_m > 0:
                     be_fuel_pct = 100.0 * ev.annual_contribution_idr_m / ev.annual_fuel_cost_idr_m
@@ -1336,7 +1343,7 @@ def render_solution_detail() -> None:
             with st.container(border=True):
                 st.markdown(render_card_header("Finansial"), unsafe_allow_html=True)
                 st.markdown(
-                    render_kv_list([
+                    _render_counted_kv_list([
                         ("Pendapatan", f"Rp {fmt_id_num(ev.annual_revenue_idr_m/1000, 1)} M", ""),
                         ("Biaya operasi", f"Rp {fmt_id_num(ev.annual_total_cost_idr_m/1000, 1)} M", ""),
                         ("Kontribusi", f"{'+' if con_b >= 0 else '-'}Rp {fmt_id_num(abs(con_b), 2)} M", "#047857" if con_b >= 0 else "#B91C1C"),
@@ -1348,7 +1355,7 @@ def render_solution_detail() -> None:
             with st.container(border=True):
                 st.markdown(render_card_header("Operasional"), unsafe_allow_html=True)
                 st.markdown(
-                    render_kv_list([
+                    _render_counted_kv_list([
                         ("TEU terangkut", f"{ev.weekly_shipped_teu:.0f} / {ev.weekly_demand_teu:.0f} per mgg", ""),
                         ("Slot util total", f"{fmt_id_num(ev.total_slot_util_pct, 1)}%", ""),
                         ("Slot util pergi", f"{fmt_id_num(ev.outbound_slot_util_pct, 1)}%", ""),
@@ -1360,7 +1367,7 @@ def render_solution_detail() -> None:
             with st.container(border=True):
                 st.markdown(render_card_header("Lingkungan"), unsafe_allow_html=True)
                 st.markdown(
-                    render_kv_list([
+                    _render_counted_kv_list([
                         ("Bahan bakar", f"{fmt_id_num(ev.annual_fuel_ton, 0)} t/thn", ""),
                         ("Emisi CO₂", f"{fmt_id_num(ev.annual_co2_ton, 0)} t/thn", ""),
                         ("Intensitas", f"{fmt_id_num(ev.emission_intensity_kg_per_teu_km, 3)} kg/TEU-km", ""),

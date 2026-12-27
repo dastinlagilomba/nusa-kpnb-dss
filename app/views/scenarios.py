@@ -15,8 +15,10 @@ from app.components.charts import (
 )
 from app.components.formatting import fmt_id_num
 from app.components.kpi_cards import (
+    bump_anim_token,
     render_card_header,
     render_nusa_skeleton,
+    render_nusa_stat_strip,
     render_page_banner,
 )
 from app.state import (
@@ -283,12 +285,14 @@ def _render_status_card(
     ok: bool,
     headline: str,
     foot_html: str,
+    headline_html: str | None = None,
 ) -> str:
     """Render an unmistakable pass/fail status card (soft tinted surface, uniform border, SVG badge)."""
     card_cls = "nusa-card nusa-st-card nusa-st-pass" if ok else "nusa-card nusa-st-card nusa-st-fail"
     ico_cls = "nusa-st-ico nusa-st-ico-pass" if ok else "nusa-st-ico nusa-st-ico-fail"
     ico_svg = _SVG_CHECK_WHITE if ok else _SVG_X_WHITE
     val_col = "#047857" if ok else "#B91C1C"
+    hl_content = headline_html if headline_html is not None else _html_escape(headline)
     return (
         f'<div class="{card_cls}">'
         f'<div>'
@@ -296,7 +300,7 @@ def _render_status_card(
         f'<span class="nusa-st-lbl">{_html_escape(title)}</span>'
         f'<span class="{ico_cls}">{ico_svg}</span>'
         f'</div>'
-        f'<div class="nusa-st-val" style="color:{val_col};">{_html_escape(headline)}</div>'
+        f'<div class="nusa-st-val" style="color:{val_col};">{hl_content}</div>'
         f'</div>'
         f'<div class="nusa-st-foot">{foot_html}</div>'
         f'</div>'
@@ -973,6 +977,7 @@ def render_scenarios() -> None:
                         st.session_state.last_sensitivity_outcome = out
                         if out.reopt_record is not None:
                             st.session_state.last_reopt_record = out.reopt_record
+                        bump_anim_token("sens_whatif")
 
         with right_res:
             last_out = st.session_state.get("last_sensitivity_outcome")
@@ -1003,13 +1008,13 @@ def render_scenarios() -> None:
                 n_ops_viol = len(active_eval.diagnostics.operational_violations)
                 if ops_ok:
                     ops_foot = (
-                        '<div class="nusa-st-pill-row"><span class="nusa-st-pill nusa-st-pill-pass">0 pelanggaran</span></div>'
+                        '<div class="nusa-st-pill-row"><span class="nusa-st-pill nusa-st-pill-pass nusa-count">0 pelanggaran</span></div>'
                         '<div class="nusa-st-sub">Kapasitas, hub &amp; transit aman</div>'
                     )
                 else:
                     ops_reason = _summarize_ops_failure_id(active_eval)
                     ops_foot = (
-                        f'<div class="nusa-st-pill-row"><span class="nusa-st-pill nusa-st-pill-fail">{max(n_ops_viol, 1)} pelanggaran</span></div>'
+                        f'<div class="nusa-st-pill-row"><span class="nusa-st-pill nusa-st-pill-fail nusa-count">{max(n_ops_viol, 1)} pelanggaran</span></div>'
                         f'<div class="nusa-st-sub" style="color:#991B1B;">{_html_escape(ops_reason)}</div>'
                     )
                 st1.markdown(
@@ -1042,12 +1047,18 @@ def render_scenarios() -> None:
                         f'<span class="nusa-st-pill nusa-st-pill-fail">{fail_pill}</span></div>'
                         f'<div class="nusa-st-sub" style="color:#991B1B;">{_html_escape(fail_list)}</div>'
                     )
+                kpi_hl_html = (
+                    'Lolos <span class="nusa-count">8/8</span> KPI'
+                    if kpi_ok
+                    else f'Gagal (<span class="nusa-count">{kpi_pass_count}/8</span> KPI)'
+                )
                 st2.markdown(
                     _render_status_card(
                         title="Lolos semua 8 KPI?",
                         ok=kpi_ok,
                         headline="Lolos 8/8 KPI" if kpi_ok else f"Gagal ({kpi_pass_count}/8 KPI)",
                         foot_html=kpi_foot,
+                        headline_html=kpi_hl_html,
                     ),
                     unsafe_allow_html=True,
                 )
@@ -1057,12 +1068,12 @@ def render_scenarios() -> None:
                 con_sign = "+" if con_a >= 0 else "-"
                 if prof_ok:
                     prof_foot = (
-                        f'<div class="nusa-st-pill-row"><span class="nusa-st-pill nusa-st-pill-pass">{con_sign}Rp {fmt_id_num(abs(con_a), 2)} M/thn</span></div>'
+                        f'<div class="nusa-st-pill-row"><span class="nusa-st-pill nusa-st-pill-pass nusa-count">{con_sign}Rp {fmt_id_num(abs(con_a), 2)} M/thn</span></div>'
                         f'<div class="nusa-st-sub">Surplus operasi · margin {fmt_id_num(margin_pct, 1)}%</div>'
                     )
                 else:
                     prof_foot = (
-                        f'<div class="nusa-st-pill-row"><span class="nusa-st-pill nusa-st-pill-fail">{con_sign}Rp {fmt_id_num(abs(con_a), 2)} M/thn</span></div>'
+                        f'<div class="nusa-st-pill-row"><span class="nusa-st-pill nusa-st-pill-fail nusa-count">{con_sign}Rp {fmt_id_num(abs(con_a), 2)} M/thn</span></div>'
                         f'<div class="nusa-st-sub" style="color:#991B1B;">Biaya melebihi pendapatan ({fmt_id_num(margin_pct, 1)}%)</div>'
                     )
                 st3.markdown(
@@ -1197,6 +1208,7 @@ def render_scenarios() -> None:
                         sc_lib.store_outcome(sname, out)
                         outs.append(out)
                     st.session_state.sensitivity_batch_outcomes = outs
+                    bump_anim_token("sens_batch")
 
                 batch_outs = st.session_state.get("sensitivity_batch_outcomes", [])
                 if batch_outs:
@@ -1219,6 +1231,7 @@ def render_scenarios() -> None:
                     st.session_state.fuel_sensitivity_report = run_fuel_price_sensitivity(ds, ref_rcs, base_network_label=anchor_rec.config_id, fuel_prices=(9.0, 11.0, 12.5, 13.5, 14.0, 15.0, 16.5), fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=30.0)
                     st.session_state.return_cargo_report = run_return_cargo_sensitivity(ds, ref_rcs, fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=40.0)
                     st.session_state.transit_time_report = run_transit_time_sensitivity(ds, ref_rcs, transit_limits=(14.5, 13.0, 12.0, 11.0), fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=40.0)
+                    bump_anim_token("sens_stress_all")
 
             if tb3.button("6 Official Competition Presets", width="stretch", key="btn_run_6_presets"):
                 presets = default_competition_scenarios()
@@ -1235,6 +1248,7 @@ def render_scenarios() -> None:
                             fuel_rate_mode=fuel_mode,
                         )
                         st.session_state.scenario_results.append(run_scenario_on_fixed_network(ds, ref_rcs, spec_adj))
+                    bump_anim_token("sens_6_presets")
 
             outcomes_to_export = list(st.session_state.get("sensitivity_batch_outcomes", []))
             if st.session_state.get("last_sensitivity_outcome") is not None:
@@ -1264,6 +1278,7 @@ def render_scenarios() -> None:
                 if c1b.button("Jalankan Tes 1", width="stretch", key="btn_st_dem"):
                     with st.spinner("Menjalankan uji demand..."):
                         st.session_state.demand_scenario_report = run_demand_scenarios_analysis(ds, ref_rcs, fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=45.0)
+                        bump_anim_token("sens_stress_1")
                 dem_rep = st.session_state.demand_scenario_report
                 if dem_rep:
                     drows = []
@@ -1287,15 +1302,37 @@ def render_scenarios() -> None:
                 if c2b.button("Jalankan Tes 2", width="stretch", key="btn_st_fuel"):
                     with st.spinner("Menghitung break-even BBM..."):
                         st.session_state.fuel_sensitivity_report = run_fuel_price_sensitivity(ds, ref_rcs, base_network_label=anchor_rec.config_id, fuel_prices=(9.0, 11.0, 12.5, 13.5, 14.0, 15.0, 16.5), fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=30.0)
+                        bump_anim_token("sens_stress_2")
                 fuel_rep = st.session_state.fuel_sensitivity_report
                 if fuel_rep:
                     th = fuel_rep.thresholds
                     st.plotly_chart(build_fuel_sensitivity_chart(fuel_rep), width="stretch", config={"displayModeBar": False})
-                    ft1, ft2, ft3 = st.columns(3)
                     be_p = 100.0 * ref_ev.annual_contribution_idr_m / max(ref_ev.annual_fuel_cost_idr_m, 1e-9)
-                    ft1.metric("Impas hilang", f"+{fmt_id_num(max(0.0, be_p), 2)}%", f"Rp {fmt_id_num(th.base_fuel_price*(1+max(0.0,be_p)/100), 2)} jt/t", delta_color="off")
-                    ft2.metric("KPI biaya gagal", f"+{fmt_id_num(100*(th.fixed_first_cost_breach_price-th.base_fuel_price)/th.base_fuel_price, 1)}%", f"Rp {fmt_id_num(th.fixed_first_cost_breach_price, 2)} jt/t", delta_color="off")
-                    ft3.metric("Batas 8 KPI", f"+{fmt_id_num(100*(th.max_kpi_compliant_price_low-th.base_fuel_price)/th.base_fuel_price, 1)}%", f"Rp {fmt_id_num(th.max_kpi_compliant_price_low, 2)} jt/t", delta_color="off")
+                    st.markdown(
+                        render_nusa_stat_strip(
+                            [
+                                (
+                                    "Impas hilang",
+                                    f"+{fmt_id_num(max(0.0, be_p), 2)}%",
+                                    f"Rp {fmt_id_num(th.base_fuel_price * (1 + max(0.0, be_p) / 100), 2)} jt/t",
+                                    "",
+                                ),
+                                (
+                                    "KPI biaya gagal",
+                                    f"+{fmt_id_num(100 * (th.fixed_first_cost_breach_price - th.base_fuel_price) / th.base_fuel_price, 1)}%",
+                                    f"Rp {fmt_id_num(th.fixed_first_cost_breach_price, 2)} jt/t",
+                                    "",
+                                ),
+                                (
+                                    "Batas 8 KPI",
+                                    f"+{fmt_id_num(100 * (th.max_kpi_compliant_price_low - th.base_fuel_price) / th.base_fuel_price, 1)}%",
+                                    f"Rp {fmt_id_num(th.max_kpi_compliant_price_low, 2)} jt/t",
+                                    "",
+                                ),
+                            ]
+                        ),
+                        unsafe_allow_html=True,
+                    )
                 else:
                     st.markdown(
                         render_nusa_skeleton(lines=3, height_px=112, note="Menghitung titik impas, batas KPI biaya, dan ambang harga BBM."),
@@ -1311,6 +1348,7 @@ def render_scenarios() -> None:
                 if c3b.button("Jalankan Tes 3", width="stretch", key="btn_st_ret"):
                     with st.spinner("Menguji muatan arah balik +50%..."):
                         st.session_state.return_cargo_report = run_return_cargo_sensitivity(ds, ref_rcs, fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=40.0)
+                        bump_anim_token("sens_stress_3")
                 ret_rep = st.session_state.return_cargo_report
                 if ret_rep:
                     r_rows = [
@@ -1335,6 +1373,7 @@ def render_scenarios() -> None:
                 if c4b.button("Jalankan Tes 4", width="stretch", key="btn_st_tr"):
                     with st.spinner("Menguji batas transit 14,5 ke 11 hari..."):
                         st.session_state.transit_time_report = run_transit_time_sensitivity(ds, ref_rcs, transit_limits=(14.5, 13.0, 12.0, 11.0), fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=40.0)
+                        bump_anim_token("sens_stress_4")
                 tr_rep = st.session_state.transit_time_report
                 if tr_rep:
                     st.plotly_chart(build_transit_sensitivity_chart(tr_rep), width="stretch", config={"displayModeBar": False})

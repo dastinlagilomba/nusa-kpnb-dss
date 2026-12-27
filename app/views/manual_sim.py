@@ -8,6 +8,7 @@ import streamlit as st
 
 from app.components.formatting import fmt_id_num
 from app.components.kpi_cards import (
+    bump_anim_token,
     format_violations_id,
     render_card_header,
     render_exception_badge,
@@ -197,12 +198,22 @@ def render_manual_sim(embedded: bool = False) -> None:
                 _bump_manual_sim_rev(ds, clear_sim=True)
                 st.rerun()
 
+            current_active = {
+                rc
+                for rc, cfg in st.session_state.manual_routes.items()
+                if bool(cfg.get("active", False))
+            }
+            prev_active = st.session_state.get("_ms_prev_active_routes")
+            newly_enabled: set[str] = set() if prev_active is None else (current_active - set(prev_active))
+            st.session_state["_ms_prev_active_routes"] = set(current_active)
+
             # Live Interactive Archipelago Map (updates live from checkboxes + click route to toggle)
             clicked_rcode = render_manual_simulator_live_map(
                 ds,
                 st.session_state.manual_routes,
                 chart_key=f"man_live_map_r{rev}",
                 height_px=275,
+                newly_enabled_routes=newly_enabled,
             )
             if clicked_rcode and clicked_rcode in st.session_state.manual_routes:
                 new_active = not bool(st.session_state.manual_routes[clicked_rcode]["active"])
@@ -385,6 +396,7 @@ def render_manual_sim(embedded: bool = False) -> None:
                         st.session_state.last_manual_sim = res
                         st.session_state.last_manual_sim_dataset_hash = get_active_dataset_hash()
                         st.session_state.pop("inp_man_save_name", None)
+                        bump_anim_token("manual_sim")
 
     # =========================================================================
     # RIGHT PANEL: SIMULATION RESULT (DONUT RING + 8-KPI SAFE-ZONE BARS + ID VIOLATIONS)
@@ -425,13 +437,13 @@ def render_manual_sim(embedded: bool = False) -> None:
                     f'<div style="flex-shrink:0;">{donut_svg}</div>'
                     '<div style="min-width:0;">'
                     '<div style="font-size:var(--fs-sm);color:#4E6778;">Kontribusi operasi</div>'
-                    f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-size:var(--fs-lg);font-weight:700;'
+                    f'<div class="nusa-count" style="font-family:\'Plus Jakarta Sans\',sans-serif;font-size:var(--fs-lg);font-weight:700;'
                     f'font-variant-numeric:tabular-nums;color:{con_col};white-space:nowrap;">'
                     f'{con_sign}Rp {fmt_id_num(abs(con_b), 2)} M</div>'
                     '</div></div>'
                     '<div style="text-align:right;flex-shrink:0;">'
                     f'<div style="font-size:var(--fs-sm);color:#4E6778;">vs {html_lib.escape(ref_label)}</div>'
-                    f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-size:var(--fs-md);font-weight:700;'
+                    f'<div class="nusa-count" style="font-family:\'Plus Jakarta Sans\',sans-serif;font-size:var(--fs-md);font-weight:700;'
                     f'font-variant-numeric:tabular-nums;color:{d_col};white-space:nowrap;">'
                     f'{d_sign}Rp {fmt_id_num(abs(d_con), 2)} M/thn</div>'
                     '</div></div>'
