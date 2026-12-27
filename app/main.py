@@ -13,8 +13,11 @@ for p in (str(ROOT), str(ROOT / "src")):
 
 import streamlit as st
 
+_FAVICON_PATH = ROOT / "app" / "assets" / "brand" / "favicon_64.png"
+
 st.set_page_config(
     page_title="NUSA | KPNB Network DSS",
+    page_icon=str(_FAVICON_PATH) if _FAVICON_PATH.exists() else "🧭",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -87,19 +90,26 @@ def _show_help_dialog() -> None:
 
 with st.sidebar:
     st.markdown(
-        """
-        <div class="nusa-sb-brand" title="NUSA">
-            <div class="nusa-sb-logo">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="5" r="2.5"></circle>
-                    <line x1="12" y1="7.5" x2="12" y2="21"></line>
-                    <path d="M5 13H2a10 10 0 0 0 20 0h-3"></path>
-                    <line x1="8" y1="11" x2="16" y2="11"></line>
-                </svg>
-            </div>
-            <span class="nusa-sb-wordmark">NUSA</span>
-        </div>
-        """,
+        '<div class="nusa-sb-brand" title="NUSA">'
+        '<div class="nusa-sb-mark" aria-hidden="true">'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="34" height="34" fill="none">'
+        '<path d="M19 7H29V19H41V29H29V41H19V29H7V19H19V7Z" stroke="#FFFFFF" stroke-width="4.2" stroke-linejoin="miter" fill="none" opacity="0.24"/>'
+        '<path d="M19 7H29V14M41 19V29H34M29 41H19V34M7 29V19H14" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="square" stroke-linejoin="miter"/>'
+        '<path d="M14 14L19 19M34 14L29 19M34 34L29 29M14 34L19 29" stroke="#2FB8B7" stroke-width="4.2" stroke-linecap="square"/>'
+        '<rect x="20.5" y="20.5" width="7" height="7" transform="rotate(45 24 24)" fill="#E8BD55"/>'
+        '</svg>'
+        '</div>'
+        '<span class="nusa-sb-wordmark" role="img" aria-label="NUSA">'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 10.5 179.5 43" width="92" height="22" fill="none">'
+        '<g fill="#FFFFFF">'
+        '<path d="M0 52V12H10.4L26.2 35.8V12H35.6V52H25.4L9.4 27.6V52H0Z"/>'
+        '<path d="M47.2 12H57.6V34.1C57.6 39.8 60.6 42.9 65.8 42.9C71.0 42.9 74.0 39.8 74.0 34.1V12H84.4V34.8C84.4 46.0 77.2 52.8 65.8 52.8C54.4 52.8 47.2 46.0 47.2 34.8V12Z"/>'
+        '<path d="M95.2 39.0L104.8 37.6C105.7 41.8 108.6 44.3 113.6 44.3C118.2 44.3 120.8 42.5 120.8 39.7C120.8 37.1 118.8 35.8 112.4 34.5L108.2 33.7C100.0 32.1 96.0 28.4 96.0 22.0C96.0 15.1 102.0 11.2 111.9 11.2C121.4 11.2 128.0 15.3 129.4 22.9L120.0 24.4C119.1 20.8 116.4 19.0 111.9 19.0C107.6 19.0 105.3 20.4 105.3 22.8C105.3 25.1 107.2 26.3 112.9 27.4L117.1 28.2C126.1 29.9 130.5 33.5 130.5 40.0C130.5 47.7 123.7 52.8 113.5 52.8C102.6 52.8 96.2 47.4 95.2 39.0Z"/>'
+        '<path fill-rule="evenodd" d="M151.6 12H163.0L178.9 52H167.8L164.8 43.9H149.4L146.4 52H135.7L151.6 12ZM152.2 35.6H162.1L157.2 22.0L152.2 35.6Z"/>'
+        '</g>'
+        '</svg>'
+        '</span>'
+        '</div>',
         unsafe_allow_html=True,
     )
 
@@ -149,7 +159,7 @@ with st.sidebar:
                         </svg>
                         Rencana
                     </span>
-                    <span class="nusa-sb-status-v nusa-sb-status-v-accent">{sel_txt}</span>
+                    <span class="nusa-sb-status-v nusa-sb-status-v-accent nusa-sb-status-plan">{sel_txt}</span>
                 </div>
             </div>
             <div class="nusa-sb-status-compact" aria-hidden="true">

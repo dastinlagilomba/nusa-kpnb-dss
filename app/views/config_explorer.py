@@ -49,8 +49,13 @@ SCENARIO_LABELS = {
 _FAMILY_DOT_COLORS = {
     "Hybrid": "#0F2C40",
     "Mainline-Feeder": "#2FB8B7",
-    "Alternatif": "#D97706",
+    "Alternatif": "#B88B28",
 }
+
+_GOLD_DIAMOND_HTML = (
+    '<span aria-hidden="true" style="display:inline-block;width:6px;height:6px;'
+    'background:#E8BD55;border-radius:1px;transform:rotate(45deg);flex-shrink:0;"></span>'
+)
 
 _KPI_CHECK_SVG = (
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#047857" '
@@ -85,9 +90,13 @@ def _classify_family(rec: ConfigurationRecord) -> str:
 
 
 def _render_rank_badge(rank_num: int, muted_pill: bool = False) -> str:
-    """Rank badge: #1 solid Night Teal pill, #2-#3 soft teal pill, #4+ clean tabular num (or muted pill in compare header)."""
+    """Rank badge: #1 gold-rimmed Night Teal pill, #2-#3 soft teal pill, #4+ clean tabular num (or muted pill in compare header)."""
     if rank_num == 1:
-        return '<span class="nusa-rank-pill nusa-rank-pill-1">#1</span>'
+        return (
+            '<span class="nusa-rank-pill nusa-rank-pill-1" '
+            'style="background:#0F2C40;color:#FFFFFF;border:1.5px solid #E8BD55;'
+            'box-shadow:0 0 0 2px rgba(232,189,85,0.16);">#1</span>'
+        )
     if rank_num in (2, 3):
         return f'<span class="nusa-rank-pill nusa-rank-pill-top">#{rank_num}</span>'
     if muted_pill:
@@ -178,7 +187,7 @@ def _build_ranking_leaderboard_html(
         co2_ton = evr.annual_co2_ton
         co2_pct = max(4.0, min(100.0, 100.0 * co2_ton / co2_tgt))
         co2_ok = evr.kpi_pass.get("KPI_6_co2_emissions", co2_ton <= co2_tgt)
-        co2_bar_col = "#DC2626" if not co2_ok else ("#D97706" if co2_pct >= 95.0 else "#2FB8B7")
+        co2_bar_col = "#DC2626" if not co2_ok else ("#B88B28" if co2_pct >= 90.0 else "#2FB8B7")
         co2_txt_col = "#0F2C40" if co2_ok else "#B91C1C"
         co2_cell = (
             f'<div class="nusa-rank-val" style="color:{co2_txt_col};">{fmt_id_num(co2_ton, 0)} t</div>'
@@ -275,6 +284,12 @@ def _build_comparison_matrix_html(
         is_leader = (wins == max_wins) and (max_wins > 0)
         th_cls = ' class="nusa-cmp-lead"' if is_leader else ""
         wins_cls = "nusa-cmp-wins nusa-cmp-wins-lead" if is_leader else "nusa-cmp-wins"
+        wins_style = (
+            ' style="background:#FFF6DB;color:#B88B28;border:1px solid #FBE8AD;'
+            'border-radius:999px;padding:2px 8px;font-weight:700;"'
+            if is_leader
+            else ""
+        )
         fam = _classify_family(r)
         flt = " + ".join(
             f"{evr.fleet.by_type[k].required}{k}"
@@ -286,7 +301,7 @@ def _build_comparison_matrix_html(
             f'<th{th_cls}>'
             f'<div class="nusa-cmp-plan-top">'
             f'<span class="nusa-cmp-plan-id">{_render_rank_badge(rank_num, muted_pill=True)}<span>{r.config_id}</span></span>'
-            f'<span class="{wins_cls}">{_WIN_STAR_SVG}{wins}/{total_metrics} unggul</span>'
+            f'<span class="{wins_cls}"{wins_style}>{_WIN_STAR_SVG}{wins}/{total_metrics} unggul</span>'
             f'</div>'
             f'{chips_html}'
             f'<div class="nusa-cmp-plan-meta">{fam} · {flt}</div>'
@@ -323,7 +338,7 @@ def _build_comparison_matrix_html(
                 bar_w = max(24.0, min(100.0, v)) if suff == "%" else 64.0
 
             if is_best:
-                bar_col = "#2FB8B7" if (not is_signed_val or v >= 0) else "#D97706"
+                bar_col = "#2FB8B7" if (not is_signed_val or v >= 0) else "#B88B28"
                 val_html = f'<span class="nusa-cmp-val" style="color:{val_col};">{val_txt}{_WIN_CHECK_SVG}</span>'
                 delta_html = ""
                 td_cls = ' class="nusa-cmp-win"'
@@ -573,8 +588,12 @@ def render_config_explorer() -> None:
                         wl, wr = st.columns([1.14, 1.12])
                         with wl:
                             top1_ex = "" if top1.kpi_compliant else render_exception_badge(f"{sum(ev1.kpi_pass.values())}/8 KPI", level="error")
+                            top1_title_html = (
+                                f'<span style="display:inline-flex;align-items:center;gap:7px;">'
+                                f'{_GOLD_DIAMOND_HTML}<span>Rencana #1</span></span>'
+                            )
                             card_html = (
-                                f'{render_card_header("Rencana #1", meta=f"{sum(ev1.kpi_pass.values())}/8 KPI" if top1.kpi_compliant else "", exception_html=top1_ex)}'
+                                f'{render_card_header(top1_title_html, meta=f"{sum(ev1.kpi_pass.values())}/8 KPI" if top1.kpi_compliant else "", exception_html=top1_ex)}'
                                 f'<div style="margin-bottom:10px;">'
                                 f'<div><span class="nusa-hero-num">{lead_val}</span>'
                                 f'<span class="nusa-hero-unit">{lead_unit}</span></div>'

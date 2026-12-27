@@ -1,4 +1,4 @@
-"""NUSA Design System: Ocean Palette, 4-Size Type Scale, and Reusable UI Components."""
+"""NUSA Design System: Ocean Teal × Golden Sand Palette, 4-Size Type Scale, and Reusable UI Components."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from app.components.formatting import (
 )
 from kpnb.kpi_calculator import NetworkEvaluation
 
-# NUSA Ocean Palette
+# NUSA Ocean Teal Primary Palette
 NIGHT_TEAL = "#0F2C40"
 PEACOCK = "#22738C"
 TURQUOISE = "#2FB8B7"
@@ -30,6 +30,13 @@ CANVAS_BG = "#F6FAFB"
 BORDER_COLOR = "#DCE7EC"
 TEXT_PRIMARY = "#0F2C40"
 TEXT_MUTED = "#4E6778"
+
+# NUSA Golden Sand Secondary Accent Palette (~10% visual accent)
+DEEP_GOLD = "#B88B28"
+MARITIME_GOLD = "#E8BD55"
+GOLDEN_SAND = "#F4D77E"
+CHAMPAGNE = "#FBE8AD"
+IVORY_SAND = "#FFF6DB"
 
 CUSTOM_CSS = """
 <style>
@@ -69,11 +76,17 @@ CUSTOM_CSS = """
         --nusa-surface: #FFFFFF;
         --nusa-border: #DCE7EC;
 
+        --nusa-gold-deep: #B88B28;
+        --nusa-gold: #E8BD55;
+        --nusa-gold-sand: #F4D77E;
+        --nusa-champagne: #FBE8AD;
+        --nusa-ivory: #FFF6DB;
+
         --text-primary: #0F2C40;
         --text-secondary: #334E60;
         --text-muted: #4E6778;
         --status-pos: #047857;
-        --status-warn: #B45309;
+        --status-warn: #B88B28;
         --status-err: #B91C1C;
     }
 
@@ -408,33 +421,42 @@ CUSTOM_CSS = """
         fill: currentColor !important;
     }
 
-    /* Sidebar Brand Header — NUSA wordmark only (no subtitle) */
+    /* Sidebar Brand Header — Open Navigation Compass Hub mark + bespoke NUSA wordmark (no box, no subtitle) */
     .nusa-sb-brand {
         display: flex;
         align-items: center;
-        gap: 10px;
-        padding: 2px 34px 22px 2px;
+        gap: 9px;
+        padding: 0 34px 22px 2px;
         margin: 0;
     }
-    .nusa-sb-logo {
-        width: 36px;
-        height: 36px;
-        border-radius: 10px;
-        background: linear-gradient(135deg, #2FB8B7 0%, #22738C 100%);
-        display: flex;
+    .nusa-sb-mark {
+        width: 34px;
+        height: 34px;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
-        box-shadow: 0 2px 10px rgba(47, 184, 183, 0.28);
+    }
+    .nusa-sb-mark svg {
+        width: 100%;
+        height: 100%;
+        display: block;
     }
     .nusa-sb-wordmark {
-        font-family: 'Plus Jakarta Sans', sans-serif !important;
-        font-size: var(--fs-lg) !important;
-        font-weight: 700 !important;
-        color: #FFFFFF !important;
-        letter-spacing: 0.02em;
-        line-height: 1.1;
+        display: inline-flex;
+        align-items: center;
+        height: 22px;
+        flex-shrink: 0;
         white-space: nowrap;
+    }
+    .nusa-sb-wordmark svg {
+        height: 22px;
+        width: auto;
+        display: block;
     }
 
     /* Sidebar Navigation — Tier-inspired hierarchy + crisp labels */
@@ -585,8 +607,8 @@ CUSTOM_CSS = """
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"][data-selected="true"],
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"]:has(input:checked) {
         background: linear-gradient(90deg, rgba(47, 184, 183, 0.44) 0%, rgba(34, 115, 140, 0.20) 52%, rgba(15, 44, 64, 0.25) 100%) !important;
-        border: 1px solid rgba(131, 231, 222, 0.44) !important;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px rgba(7, 22, 34, 0.30) !important;
+        border: 1px solid rgba(232, 189, 85, 0.38) !important;
+        box-shadow: inset 0 1px 0 rgba(244, 215, 126, 0.22), 0 0 0 1px rgba(232, 189, 85, 0.10), 0 4px 14px rgba(7, 22, 34, 0.30) !important;
     }
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"][data-selected="true"] p,
     section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) [data-testid="stRadioOption"]:has(input:checked) p {
@@ -701,8 +723,9 @@ CUSTOM_CSS = """
         text-overflow: ellipsis;
         max-width: 126px;
     }
-    .nusa-sb-status-v-accent {
-        color: #83E7DE !important;
+    .nusa-sb-status-v-accent,
+    .nusa-sb-status-plan {
+        color: var(--nusa-gold-sand) !important;
     }
     .nusa-sb-status-compact {
         display: none;
@@ -718,8 +741,8 @@ CUSTOM_CSS = """
         box-shadow: 0 0 6px rgba(131, 231, 222, 0.55);
     }
     .nusa-sb-dot-warn {
-        background: #F59E0B;
-        box-shadow: 0 0 6px rgba(245, 158, 11, 0.55);
+        background: var(--nusa-gold);
+        box-shadow: 0 0 6px rgba(232, 189, 85, 0.55);
     }
 
     /* Buttons */
@@ -875,8 +898,13 @@ CUSTOM_CSS = """
     section[data-testid="stSidebar"][data-collapsed="true"] .nusa-sb-brand,
     section[data-testid="stSidebar"][aria-expanded="false"] .nusa-sb-brand {
         justify-content: center !important;
-        padding: 2px 0 22px 0 !important;
+        padding: 1px 0 22px 0 !important;
         gap: 0 !important;
+    }
+    section[data-testid="stSidebar"][data-collapsed="true"] .nusa-sb-mark,
+    section[data-testid="stSidebar"][aria-expanded="false"] .nusa-sb-mark {
+        width: 32px !important;
+        height: 32px !important;
     }
     section[data-testid="stSidebar"][data-collapsed="true"] .nusa-sb-wordmark,
     section[data-testid="stSidebar"][aria-expanded="false"] .nusa-sb-wordmark {
@@ -1259,9 +1287,9 @@ CUSTOM_CSS = """
         border: 1px solid #FECACA;
     }
     .nusa-ex-warn {
-        background: #FFFBEB;
-        color: var(--status-warn);
-        border: 1px solid #FDE68A;
+        background: var(--nusa-ivory);
+        color: var(--nusa-gold-deep);
+        border: 1px solid var(--nusa-champagne);
     }
 
     /* Reusable Key-Value List & Progress Rows */
@@ -1370,10 +1398,21 @@ CUSTOM_CSS = """
         justify-content: space-between;
     }
     .nusa-dark-banner .banner-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
         font-size: var(--fs-md);
         font-weight: 700;
         color: #FFFFFF;
         margin-bottom: var(--sp-2);
+    }
+    .nusa-gold-diamond {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        background: var(--nusa-gold);
+        transform: rotate(45deg);
+        flex-shrink: 0;
     }
     .nusa-dark-banner .body-txt {
         font-size: var(--fs-md);
@@ -1396,6 +1435,10 @@ CUSTOM_CSS = """
         border: 1px solid rgba(131, 231, 222, 0.16);
         border-radius: var(--rad-sm);
         padding: var(--sp-3);
+    }
+    .nusa-dark-subgrid .nusa-dark-subtile:first-child {
+        border-color: rgba(232, 189, 85, 0.28);
+        box-shadow: inset 0 1px 0 rgba(232, 189, 85, 0.14);
     }
     .nusa-dark-subtile .lbl {
         font-size: var(--fs-sm);
@@ -1880,9 +1923,12 @@ CUSTOM_CSS = """
         line-height: 1.15rem;
         font-variant-numeric: tabular-nums;
     }
-    .nusa-rank-pill-1 {
+    .nusa-rank-pill-1,
+    .nusa-rank-badge-1 {
         background: var(--nusa-night);
         color: #FFFFFF;
+        border: 1.5px solid var(--nusa-gold);
+        box-shadow: 0 0 0 2px rgba(232, 189, 85, 0.16);
     }
     .nusa-rank-pill-top {
         background: #E6F5F6;
@@ -2049,9 +2095,19 @@ CUSTOM_CSS = """
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
     }
-    .nusa-cmp-wins-lead {
-        color: var(--status-pos);
+    .nusa-cmp-wins-lead,
+    .nusa-cmp-head-leader {
+        color: var(--nusa-gold-deep);
         font-weight: 700;
+        background: var(--nusa-ivory);
+        border: 1px solid var(--nusa-champagne);
+        border-radius: var(--rad-pill);
+        padding: 2px 8px;
+        line-height: 1.1rem;
+    }
+    .nusa-cmp-wins-lead svg,
+    .nusa-cmp-leader-star {
+        color: var(--nusa-gold-deep);
     }
     .nusa-cmp-plan-meta {
         margin-top: 6px;
@@ -3023,7 +3079,7 @@ def render_progress_row(
     sub_label: str = "",
 ) -> str:
     """Reusable horizontal progress bar row."""
-    bar_c = "#D97706" if warn else "#2FB8B7"
+    bar_c = DEEP_GOLD if warn else TURQUOISE
     w_pct = max(2.0, min(100.0, pct))
     sub_h = f' <span style="color:#4E6778;font-weight:400;">{sub_label}</span>' if sub_label else ""
     return (

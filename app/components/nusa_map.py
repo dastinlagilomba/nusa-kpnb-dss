@@ -5,7 +5,7 @@ Renders a high-precision nautical-chart SVG inside Streamlit (`components.html`)
   - Detailed multi-layer Indonesian-style archipelago coastlines, bathymetry shelf halos,
     lat/lon nautical graticules, and sea/island typography
   - Smooth Bezier curved shipping lanes with white halo outlines and dashed/solid styles
-  - Minimalist double-ring Hub markers, clean Branch Port pins, and amber 3TP triangles
+  - Minimalist double-ring Hub markers, clean Branch Port pins, and Maritime Gold 3TP triangles
   - Live interactive Layer Peta toggles, Zoom (+/- / Reset), drag-pan, rich hover tooltips,
     and glassmorphic Transshipment per Minggu overlay (Overview mode)
   - Three calibrated modes: 'overview', 'solution_detail', and 'mini' (Config Explorer)
@@ -268,7 +268,7 @@ def build_nusa_cartographic_map_html(
     _ZOOM_PLUS_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>'
     _ZOOM_MINUS_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>'
     _ZOOM_RESET_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>'
-    _TRI_3TP_SVG = '<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,10 1,10" fill="#D97706"/></svg>'
+    _TRI_3TP_SVG = '<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1.2 10.8,9.8 1.2,9.8" fill="#E8BD55" stroke="#B88B28" stroke-width="0.9" stroke-linejoin="round"/></svg>'
 
     # 1. Build Inactive Candidate Route Paths
     inactive_paths_svg: list[str] = []
@@ -424,7 +424,7 @@ def build_nusa_cartographic_map_html(
 
         # Optional subtle Hub Capacity halo ring (toggleable in Layer peta)
         if is_hub and not is_mini:
-            halo_col = "#D97706" if ts_pct >= 92.0 else "#2FB8B7"
+            halo_col = "#B88B28" if ts_pct >= 92.0 else "#2FB8B7"
             halo_r = 13.5 + min(7.0, ts_pct * 0.065)
             hub_halos_svg.append(
                 f'<circle class="layer-hub-halo" cx="{sx}" cy="{sy}" r="{halo_r:.1f}" '
@@ -450,7 +450,7 @@ def build_nusa_cartographic_map_html(
             if is_3tp:
                 t3p_badges_svg.append(
                     f'<polygon class="layer-3tp" points="{sx+10.5:.1f},{sy-5.5:.1f} {sx+16.0:.1f},{sy+4.2:.1f} {sx+5.0:.1f},{sy+4.2:.1f}" '
-                    f'fill="#D97706" stroke="#FFFFFF" stroke-width="1.1" pointer-events="none"/>'
+                    f'fill="#E8BD55" stroke="#B88B28" stroke-width="0.9" stroke-linejoin="round" pointer-events="none"/>'
                 )
         else:
             if is_hub:
@@ -469,7 +469,7 @@ def build_nusa_cartographic_map_html(
             if is_3tp:
                 t3p_badges_svg.append(
                     f'<polygon class="layer-3tp" points="{sx+10.5:.1f},{sy-4.5:.1f} {sx+15.5:.1f},{sy+4.0:.1f} {sx+5.5:.1f},{sy+4.0:.1f}" '
-                    f'fill="#D97706" stroke="#FFFFFF" stroke-width="1.0" pointer-events="none"/>'
+                    f'fill="#E8BD55" stroke="#B88B28" stroke-width="0.9" stroke-linejoin="round" pointer-events="none"/>'
                 )
 
         # Clean crisp typography labels with white halo
@@ -509,7 +509,7 @@ def build_nusa_cartographic_map_html(
             vol = ev.transship_by_port.get(tp, 0.0)
             lim = dataset.ports[tp].transshipment_yard_limit or 1.0
             pct = min(100.0, 100.0 * vol / lim)
-            bar_col = "#D97706" if pct >= 95.0 else "#2FB8B7"
+            bar_col = "linear-gradient(90deg, #B88B28 0%, #E8BD55 100%)" if pct >= 95.0 else "#2FB8B7"
             if pct >= 95.0:
                 ts_full_labels.append(f"{tp} penuh")
             ts_rows.append(
@@ -804,10 +804,10 @@ def build_nusa_cartographic_map_html(
   }}
   .ts-warn {{
     font-size: 12px;
-    font-weight: 600;
-    color: #B45309;
-    background: #FFFBEB;
-    border: 1px solid #FDE68A;
+    font-weight: 700;
+    color: #B88B28;
+    background: #FFF6DB;
+    border: 1px solid #FBE8AD;
     border-radius: 999px;
     padding: 1px 7px;
     white-space: nowrap;
@@ -1940,7 +1940,7 @@ def build_manual_simulator_map_figure(
                 x=t3p_x,
                 y=t3p_y,
                 mode="markers",
-                marker=dict(symbol="triangle-up", size=8, color="#D97706", line=dict(color="#FFFFFF", width=1.0)),
+                marker=dict(symbol="triangle-up", size=8.5, color="#E8BD55", line=dict(color="#B88B28", width=1.0)),
                 customdata=["PORT"] * len(t3p_x),
                 text=t3p_txt,
                 hovertemplate="%{text}<extra></extra>",
@@ -2340,7 +2340,7 @@ def render_manual_simulator_live_map(
 
     n_active = sum(1 for rc in dataset.routes if bool(manual_routes.get(rc, {}).get("active", False)))
     n_total = len(dataset.routes)
-    tri_svg = '<svg width="9" height="9" viewBox="0 0 12 12" style="vertical-align:-1px;" aria-hidden="true"><polygon points="6,1 11,10 1,10" fill="#D97706"/></svg>'
+    tri_svg = '<svg width="10" height="10" viewBox="0 0 12 12" style="vertical-align:-1px;" aria-hidden="true"><polygon points="6,1.2 10.8,9.8 1.2,9.8" fill="#E8BD55" stroke="#B88B28" stroke-width="0.9" stroke-linejoin="round"/></svg>'
     st.markdown(
         '<div data-nusa-manual-map="1" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 12px;'
         'padding:4px 2px 8px 2px;font-size:var(--fs-sm);color:#4E6778;">'

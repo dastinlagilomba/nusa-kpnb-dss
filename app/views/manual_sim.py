@@ -40,7 +40,7 @@ from kpnb import (
 )
 
 _ALERT_ICON_SVG = (
-    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B45309" '
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B88B28" '
     'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">'
     '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>'
     '<line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
@@ -121,11 +121,11 @@ def _render_violations_callout_html(violations_id: list[str]) -> str:
         for item in violations_id
     )
     return (
-        '<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:10px 12px;margin:10px 0 10px 0;">'
+        '<div style="background:#FFF6DB;border:1px solid #FBE8AD;border-radius:10px;padding:10px 12px;margin:10px 0 10px 0;">'
         '<div style="display:flex;align-items:center;gap:6px;font-family:\'Plus Jakarta Sans\',sans-serif;'
-        'font-size:var(--fs-sm);font-weight:700;color:#92400E;margin-bottom:4px;">'
+        'font-size:var(--fs-sm);font-weight:700;color:#B88B28;margin-bottom:4px;">'
         f'{_ALERT_ICON_SVG}<span>Pelanggaran operasional ({n_v})</span></div>'
-        '<ul style="margin:0;padding-left:18px;font-family:\'Inter\',sans-serif;font-size:var(--fs-sm);color:#78350F;">'
+        '<ul style="margin:0;padding-left:18px;font-family:\'Inter\',sans-serif;font-size:var(--fs-sm);color:#0F2C40;">'
         f'{items_html}</ul></div>'
     )
 

@@ -64,7 +64,7 @@ _SENS_SCOPED_CSS = (
     ".nusa-base-same{color:#64748B;font-size:var(--fs-sm);white-space:nowrap;}"
     ".nusa-base-delta{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:var(--fs-sm);font-weight:600;line-height:1.1rem;white-space:nowrap;font-variant-numeric:tabular-nums;}"
     ".nusa-base-delta-info{background:#ECF7F8;color:#165E73;border:1px solid #BFE3E6;}"
-    ".nusa-base-delta-warn{background:#FFFBEB;color:#B45309;border:1px solid #FDE68A;}"
+    ".nusa-base-delta-warn{background:#FFF6DB;color:#B88B28;border:1px solid #FBE8AD;}"
     "div[data-testid='stHorizontalBlock']:has(.nusa-st-card){align-items:stretch !important;}"
     "div[data-testid='stHorizontalBlock'] > div[data-testid='stColumn'] > div[data-testid='stVerticalBlock'] > div[data-testid='stElementContainer']:only-child:has(.nusa-st-card),"
     "div[data-testid='stHorizontalBlock'] > div[data-testid='stColumn'] > div[data-testid='stVerticalBlock'] > div[data-testid='stElementContainer']:only-child:has(.nusa-st-card) > div[data-testid='stMarkdown'],"
@@ -121,7 +121,7 @@ _SENS_SCOPED_CSS = (
     ".nusa-sl-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;min-height:48px;align-content:flex-start;}"
     ".nusa-sl-chip{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;font-size:var(--fs-sm);font-weight:500;line-height:1.1rem;background:#F4F8FA;color:#334E60;border:1px solid #DCE7EC;white-space:nowrap;font-variant-numeric:tabular-nums;}"
     ".nusa-sl-chip-teal{background:#ECF7F8;color:#0F5266;border:1px solid #B7E1E4;font-weight:600;}"
-    ".nusa-sl-chip-amber{background:#FFFBEB;color:#B45309;border:1px solid #FDE68A;font-weight:600;}"
+    ".nusa-sl-chip-amber{background:#FFF6DB;color:#B88B28;border:1px solid #FBE8AD;font-weight:600;}"
     "</style>"
 )
 
@@ -234,7 +234,7 @@ def _render_slider_baseline_rail(
     if not is_default:
         left_p = min(def_pct, cur_pct)
         width_p = max(abs(cur_pct - def_pct), 0.8)
-        col = "#D97706" if is_adverse else "#22738C"
+        col = "#B88B28" if is_adverse else "#22738C"
         shift_html = (
             f'<div class="nusa-base-span" style="left:{left_p:.2f}%;width:{width_p:.2f}%;background:{col};"></div>'
             f'<div class="nusa-base-cur" style="left:{cur_pct:.2f}%;background:{col};box-shadow:0 0 0 1px {col};"></div>'
@@ -1401,28 +1401,28 @@ def render_scenarios() -> None:
 
         # Bottom Summary Banner
         st.markdown(
-            """
-            <div class="nusa-dark-banner" style="margin-top:8px;">
-                <div class="banner-title">Ringkasan ketahanan jaringan</div>
-                <div class="nusa-dark-subgrid-4">
-                    <div class="nusa-dark-subtile">
-                        <div class="lbl">Demand</div>
-                        <div style="font-size:12px;color:#DCECF2;margin-top:4px;line-height:1.4;">Saat demand turun ke 85%, 8/8 KPI tetap terpenuhi. Saat naik ke 115%, jaringan perlu dioptimasi ulang agar kapasitas cukup.</div>
-                    </div>
-                    <div class="nusa-dark-subtile">
-                        <div class="lbl">Harga BBM</div>
-                        <div style="font-size:12px;color:#DCECF2;margin-top:4px;line-height:1.4;">Margin operasi tipis sehingga impas sensitif terhadap BBM, namun target biaya per TEU tetap aman sampai kenaikan sekitar 22%.</div>
-                    </div>
-                    <div class="nusa-dark-subtile">
-                        <div class="lbl">Muatan balik</div>
-                        <div style="font-size:12px;color:#DCECF2;margin-top:4px;line-height:1.4;">Kenaikan +50% langsung mengisi slot kosong arah barat dan menaikkan laba tanpa perlu menambah atau mengubah rute.</div>
-                    </div>
-                    <div class="nusa-dark-subtile">
-                        <div class="lbl">Batas transit</div>
-                        <div style="font-size:12px;color:#DCECF2;margin-top:4px;line-height:1.4;">Masih bisa dicapai hingga 12 hari dengan menaikkan kecepatan R7. Di bawah 12 hari, kecepatan maksimum kapal tidak lagi mencukupi.</div>
-                    </div>
-                </div>
-            </div>
-            """,
+            '<div class="nusa-dark-banner" style="margin-top:8px;">'
+            '<div class="banner-title" style="display:flex;align-items:center;gap:8px;">'
+            '<span aria-hidden="true" style="display:inline-block;width:6px;height:6px;background:#E8BD55;border-radius:1px;transform:rotate(45deg);flex-shrink:0;"></span>'
+            '<span>Ringkasan ketahanan jaringan</span></div>'
+            '<div class="nusa-dark-subgrid-4">'
+            '<div class="nusa-dark-subtile">'
+            '<div class="lbl">Demand</div>'
+            '<div style="font-size:12px;color:#DCECF2;margin-top:4px;line-height:1.4;">Saat demand turun ke 85%, 8/8 KPI tetap terpenuhi. Saat naik ke 115%, jaringan perlu dioptimasi ulang agar kapasitas cukup.</div>'
+            '</div>'
+            '<div class="nusa-dark-subtile">'
+            '<div class="lbl">Harga BBM</div>'
+            '<div style="font-size:12px;color:#DCECF2;margin-top:4px;line-height:1.4;">Margin operasi tipis sehingga impas sensitif terhadap BBM, namun target biaya per TEU tetap aman sampai kenaikan sekitar 22%.</div>'
+            '</div>'
+            '<div class="nusa-dark-subtile">'
+            '<div class="lbl">Muatan balik</div>'
+            '<div style="font-size:12px;color:#DCECF2;margin-top:4px;line-height:1.4;">Kenaikan +50% langsung mengisi slot kosong arah barat dan menaikkan laba tanpa perlu menambah atau mengubah rute.</div>'
+            '</div>'
+            '<div class="nusa-dark-subtile">'
+            '<div class="lbl">Batas transit</div>'
+            '<div style="font-size:12px;color:#DCECF2;margin-top:4px;line-height:1.4;">Masih bisa dicapai hingga 12 hari dengan menaikkan kecepatan R7. Di bawah 12 hari, kecepatan maksimum kapal tidak lagi mencukupi.</div>'
+            '</div>'
+            '</div>'
+            '</div>',
             unsafe_allow_html=True,
         )

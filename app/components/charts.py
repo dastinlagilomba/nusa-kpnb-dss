@@ -278,7 +278,7 @@ def build_network_map(
     role_groups = [
         ("Main / West Hub", lambda p: dataset.ports[p].role in ("hub", "main_hub"), "square", "#0B1F3A", 18),
         ("Central Sub-Hub", lambda p: dataset.ports[p].role == "sub_hub", "diamond", "#0D9488", 20),
-        ("Priority 3TP Spoke", lambda p: dataset.ports[p].is_3tp and dataset.ports[p].role not in ("hub", "main_hub", "sub_hub"), "star", "#D97706", 20),
+        ("Priority 3TP Spoke", lambda p: dataset.ports[p].is_3tp and dataset.ports[p].role not in ("hub", "main_hub", "sub_hub"), "star", "#B88B28", 20),
         ("Spoke / Regional Port", lambda p: dataset.ports[p].role not in ("hub", "main_hub", "sub_hub") and not dataset.ports[p].is_3tp, "circle", "#2563EB", 15),
     ]
     for gname, pred, sym, col, sz in role_groups:
@@ -369,7 +369,7 @@ def build_cost_breakdown_chart(evals: dict[str, NetworkEvaluation]) -> go.Figure
         ("Fleet (365d)", [e.annual_fleet_cost_idr_m / 1000.0 for e in evals.values()], "#0B1F3A"),
         ("Fuel (52wk)", [e.annual_fuel_cost_idr_m / 1000.0 for e in evals.values()], "#0D9488"),
         ("Port Calls", [e.annual_port_call_cost_idr_m / 1000.0 for e in evals.values()], "#38BDF8"),
-        ("OD Handling", [e.annual_od_handling_cost_idr_m / 1000.0 for e in evals.values()], "#F59E0B"),
+        ("OD Handling", [e.annual_od_handling_cost_idr_m / 1000.0 for e in evals.values()], "#E8BD55"),
         ("Transshipment", [e.annual_transshipment_cost_idr_m / 1000.0 for e in evals.values()], "#8B5CF6"),
     ]
     fig = go.Figure()
@@ -519,11 +519,11 @@ def build_comparison_kpi_charts(evals: dict[str, NetworkEvaluation]) -> go.Figur
         row=2, col=1,
     )
     fig.add_trace(
-        go.Bar(x=names, y=[e.return_slot_util_pct for e in evals.values()], marker_color="#F59E0B", name="Return Util %"),
+        go.Bar(x=names, y=[e.return_slot_util_pct for e in evals.values()], marker_color="#B88B28", name="Return Util %"),
         row=2, col=1,
     )
     fig.add_hline(y=38.0, line_dash="dot", line_color="#2563EB", row=2, col=1)
-    fig.add_hline(y=18.0, line_dash="dot", line_color="#F59E0B", row=2, col=1)
+    fig.add_hline(y=18.0, line_dash="dot", line_color="#B88B28", row=2, col=1)
 
     fig.add_trace(
         go.Bar(x=names, y=[e.emission_intensity_kg_per_teu_km for e in evals.values()], marker_color="#7C3AED", name="EI (kg/TEU-km)"),
@@ -547,7 +547,7 @@ def build_scenario_chart(results: list[ScenarioRunResult]) -> go.Figure:
             name="Cost per TEU (Rp M)",
             x=names,
             y=[r.evaluation.cost_per_teu_idr_m for r in valid],
-            marker_color=["#10B981" if r.evaluation.all_kpis_pass else "#F59E0B" for r in valid],
+            marker_color=["#10B981" if r.evaluation.all_kpis_pass else "#B88B28" for r in valid],
             text=[f"Rp {r.evaluation.cost_per_teu_idr_m:.2f}M" for r in valid],
             textposition="outside",
         ),
@@ -643,7 +643,7 @@ def build_fuel_sensitivity_chart(report) -> go.Figure:
         row=1, col=1,
     )
     fig.add_hline(y=489.0, line_dash="dot", line_color="#EF4444", annotation_text="KPI 2 Max (489B)", row=1, col=1)
-    fig.add_vline(x=report.thresholds.max_kpi_compliant_price_low, line_dash="dashdot", line_color="#D97706", annotation_text=f"Max KPI-OK (~{report.thresholds.max_kpi_compliant_price_low:.2f})", row=1, col=1)
+    fig.add_vline(x=report.thresholds.max_kpi_compliant_price_low, line_dash="dashdot", line_color="#B88B28", annotation_text=f"Max KPI-OK (~{report.thresholds.max_kpi_compliant_price_low:.2f})", row=1, col=1)
 
     fig.add_trace(
         go.Scatter(name="Fixed Recommended Config", x=prices, y=fix_cpt, mode="lines+markers", line=dict(color="#64748B", width=2.5, dash="dash"), marker=dict(size=8), showlegend=False),
@@ -825,7 +825,7 @@ def build_sensitivity_profitability_emissions_chart(outcomes: list) -> go.Figure
 def build_kpi_delta_comparison_chart(evals: dict[str, NetworkEvaluation]) -> go.Figure:
     """Multi-metric KPI comparison bar chart across selected, saved, and re-optimized configurations."""
     names = list(evals.keys())
-    palette = ["#0B1F3A", "#0D9488", "#2563EB", "#D97706", "#7C3AED", "#DB2777"]
+    palette = ["#0B1F3A", "#0D9488", "#2563EB", "#B88B28", "#7C3AED", "#DB2777"]
     fig = make_subplots(
         rows=2,
         cols=2,
@@ -959,7 +959,7 @@ def build_topn_tradeoff_scatter(records: list, height: int = 256) -> go.Figure:
     family_colors = {
         "Hybrid": "#0F2C40",
         "Mainline-Feeder": "#2FB8B7",
-        "Lainnya": "#D97706",
+        "Lainnya": "#B88B28",
     }
 
     def _classify_family(rec) -> str:
@@ -1003,8 +1003,8 @@ def build_topn_tradeoff_scatter(records: list, height: int = 256) -> go.Figure:
                 mode="markers",
                 marker=dict(
                     size=22,
-                    color="rgba(47, 184, 183, 0.22)",
-                    line=dict(color="#2FB8B7", width=1.6),
+                    color="rgba(232, 189, 85, 0.24)",
+                    line=dict(color="#E8BD55", width=2.0),
                 ),
                 hoverinfo="skip",
                 showlegend=False,
@@ -1124,7 +1124,14 @@ def build_nusa_leg_grouped_chart(ev: NetworkEvaluation) -> go.Figure:
     fig = go.Figure()
     fig.add_trace(go.Bar(name="Pergi (barat ke timur)", x=x_labels, y=out_vals, marker=dict(color="#22738C", cornerradius=4)))
     fig.add_trace(go.Bar(name="Balik (timur ke barat)", x=x_labels, y=ret_vals, marker=dict(color="#83E7DE", cornerradius=4)))
-    fig.add_hline(y=95.0, line_dash="dot", line_color="#D97706", annotation_text="Batas 95%", annotation_position="top right")
+    fig.add_hline(
+        y=95.0,
+        line_dash="dot",
+        line_color="#B88B28",
+        annotation_text="Batas 95%",
+        annotation_position="top right",
+        annotation_font=dict(color="#B88B28", size=11),
+    )
     fig.update_layout(
         barmode="group",
         height=275,

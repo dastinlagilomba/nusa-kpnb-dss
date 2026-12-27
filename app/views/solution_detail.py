@@ -79,8 +79,8 @@ _SOLUTION_DETAIL_CSS = (
     ".stMarkdown table.nusa-sd-tbl tfoot td,table.nusa-sd-tbl tfoot td{padding:9px 10px!important;border:none!important;border-top:1.5px solid #DCE7EC!important;vertical-align:middle;font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:var(--fs-sm);font-weight:700;color:#0F2C40;background:#F4FAFA!important;}"
     ".stMarkdown table.nusa-sd-tbl th.sd-num,.stMarkdown table.nusa-sd-tbl td.sd-num,table.nusa-sd-tbl th.sd-num,table.nusa-sd-tbl td.sd-num{text-align:right;}"
     ".stMarkdown table.nusa-sd-tbl th.sd-ctr,.stMarkdown table.nusa-sd-tbl td.sd-ctr,table.nusa-sd-tbl th.sd-ctr,table.nusa-sd-tbl td.sd-ctr{text-align:center;}"
-    ".stMarkdown table.nusa-sd-tbl tbody tr.sd-row-warn td,table.nusa-sd-tbl tbody tr.sd-row-warn td{background:#FFFBEB!important;}"
-    ".stMarkdown table.nusa-sd-tbl tbody tr.sd-row-warn:hover td,table.nusa-sd-tbl tbody tr.sd-row-warn:hover td{background:#FEF3C7!important;}"
+    ".stMarkdown table.nusa-sd-tbl tbody tr.sd-row-warn td,table.nusa-sd-tbl tbody tr.sd-row-warn td{background:#FFF6DB!important;}"
+    ".stMarkdown table.nusa-sd-tbl tbody tr.sd-row-warn:hover td,table.nusa-sd-tbl tbody tr.sd-row-warn:hover td{background:#FBE8AD!important;}"
     ".stMarkdown table.nusa-sd-tbl tbody tr.sd-row-total td,table.nusa-sd-tbl tbody tr.sd-row-total td{background:#F4FAFA!important;border-top:1.5px solid #DCE7EC!important;border-bottom:none!important;font-weight:700;}"
     ".stMarkdown table.nusa-sd-tbl.nusa-sd-cmp thead th,table.nusa-sd-tbl.nusa-sd-cmp thead th{border-left:1px solid #E8F0F3!important;padding:11px 12px!important;vertical-align:top;}"
     ".stMarkdown table.nusa-sd-tbl.nusa-sd-cmp thead th:first-child,table.nusa-sd-tbl.nusa-sd-cmp thead th:first-child{border-left:none!important;vertical-align:bottom;}"
@@ -197,9 +197,15 @@ def _build_baseline_comparison_html(ds, ev, base_ev, config_id: str) -> str:
 
     if is_same_as_base:
         tally_html = '<span class="nusa-cmp-wins">Referensi baseline</span>'
+    elif wins >= 4:
+        tally_html = (
+            '<span class="nusa-cmp-wins nusa-cmp-wins-lead" '
+            'style="background:#FFF6DB;color:#B88B28;border:1px solid #FBE8AD;'
+            'border-radius:999px;padding:2px 8px;font-weight:700;">'
+            f'{_SD_STAR_SVG}{wins}/{total_q} membaik</span>'
+        )
     elif wins > 0:
-        tally_cls = "nusa-cmp-wins nusa-cmp-wins-lead" if wins >= 4 else "nusa-cmp-wins"
-        tally_html = f'<span class="{tally_cls}">{_SD_STAR_SVG}{wins}/{total_q} membaik</span>'
+        tally_html = f'<span class="nusa-cmp-wins">{_SD_STAR_SVG}{wins}/{total_q} membaik</span>'
     else:
         tally_html = f'<span class="nusa-cmp-wins">0/{total_q} membaik</span>'
 
@@ -382,7 +388,7 @@ def _build_baseline_comparison_html(ds, ev, base_ev, config_id: str) -> str:
             b_con_w,
             c_con_w,
             "#E5A9A9" if base_con_b < 0 else "#B9CED7",
-            "#2FB8B7" if cur_con_b >= 0 else ("#D97706" if imp_contrib else "#DC2626"),
+            "#2FB8B7" if cur_con_b >= 0 else ("#B88B28" if imp_contrib else "#DC2626"),
             "#047857" if cur_con_b >= 0 else "#B91C1C",
             "#B91C1C" if base_con_b < 0 else "#047857",
             imp_contrib,
@@ -528,8 +534,8 @@ def _build_routes_modes_table_html(ds, ev, active_sorted) -> str:
                 tr_col = "#DC2626"
                 tr_txt_col = "#B91C1C"
             elif tr_pct >= 90.0:
-                tr_col = "#D97706"
-                tr_txt_col = "#B45309"
+                tr_col = "#B88B28"
+                tr_txt_col = "#B88B28"
             else:
                 tr_col = "#2FB8B7"
                 tr_txt_col = "#0F2C40"
@@ -789,8 +795,8 @@ def _build_od_allocation_table_html(ds, ev, active_rec: ConfigurationRecord) -> 
         tr_cls = ' class="sd-row-warn"' if is_partial else ""
         od_chips = render_port_sequence_html((o, d), hubs)
 
-        bar_col = "#D97706" if is_partial else "#2FB8B7"
-        ful_txt_col = "#B45309" if is_partial else "#0F2C40"
+        bar_col = "#B88B28" if is_partial else "#2FB8B7"
+        ful_txt_col = "#B88B28" if is_partial else "#0F2C40"
         ful_w = max(2.0, min(100.0, ful)) if shp > 0 else 0.0
         ful_lbl = "100%" if ful >= 99.95 else f"{fmt_id_num(ful, 1)}%"
 
@@ -1158,8 +1164,8 @@ def render_solution_detail() -> None:
                     be_fuel_pct = 100.0 * ev.annual_contribution_idr_m / ev.annual_fuel_cost_idr_m
                     if be_fuel_pct > 0:
                         st.markdown(
-                            f'<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:8px 10px;font-size:var(--fs-sm);color:#92400E;margin:10px 0;">'
-                            f'Margin tipis: titik impas hilang jika harga BBM naik <b>+{fmt_id_num(be_fuel_pct, 2)}%</b>.</div>',
+                            f'<div style="background:#FFF6DB;border:1px solid #FBE8AD;border-radius:8px;padding:8px 10px;font-size:var(--fs-sm);color:#0F2C40;margin:10px 0;">'
+                            f'<b style="color:#B88B28;">Margin tipis:</b> titik impas hilang jika harga BBM naik <b style="color:#B88B28;">+{fmt_id_num(be_fuel_pct, 2)}%</b>.</div>',
                             unsafe_allow_html=True,
                         )
 
@@ -1184,10 +1190,21 @@ def render_solution_detail() -> None:
                 vol = ev.transship_by_port.get(tp, 0.0)
                 lim = ds.ports[tp].transshipment_yard_limit or 1.0
                 pct_u = min(100.0, 100.0 * vol / lim)
-                warn = pct_u >= 92.0
+                warn = pct_u >= 95.0
+                bar_c = "#B88B28" if warn else "#2FB8B7"
+                val_c = "#B88B28" if warn else "#0F2C40"
+                w_pct = max(2.0, min(100.0, pct_u))
                 hub_cards_html.append(
                     f'<div class="nusa-sd-hub-card">'
-                    f'{render_progress_row(tp, f"{vol:.0f} / {lim:.0f} TEU ({pct_u:.0f}%)", pct_u, warn=warn, sub_label=ds.ports[tp].name)}'
+                    f'<div class="nusa-prog-row">'
+                    f'<div class="nusa-prog-head">'
+                    f'<span><b>{tp}</b> <span style="color:#4E6778;font-weight:400;">{ds.ports[tp].name}</span></span>'
+                    f'<span style="font-weight:700;color:{val_c};font-variant-numeric:tabular-nums;">{vol:.0f} / {lim:.0f} TEU ({pct_u:.0f}%)</span>'
+                    f'</div>'
+                    f'<div class="nusa-prog-track">'
+                    f'<div class="nusa-prog-fill" style="width:{w_pct:.1f}%;background:{bar_c};"></div>'
+                    f'</div>'
+                    f'</div>'
                     f'</div>'
                 )
             n_hubs = max(1, len(ds.transshipment_ports))

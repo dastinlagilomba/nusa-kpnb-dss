@@ -54,6 +54,11 @@ ROUTE_DOT_COLORS = {
     "R8": "#3BC3C2",
 }
 
+_GOLD_DIAMOND_HTML = (
+    '<span aria-hidden="true" style="display:inline-block;width:6px;height:6px;'
+    'background:#E8BD55;border-radius:1px;transform:rotate(45deg);flex-shrink:0;"></span>'
+)
+
 
 def _format_objective_option(obj: ObjectiveMode) -> str:
     meta = OBJECTIVE_METADATA[obj]
@@ -300,8 +305,12 @@ def render_overview() -> None:
                     f'</div>'
                 )
 
+            hero_title_html = (
+                f'<span style="display:inline-flex;align-items:center;gap:7px;">'
+                f'{_GOLD_DIAMOND_HTML}<span>Rencana #1</span></span>'
+            )
             hero_html = (
-                f'{render_card_header("Rencana #1", exception_html=kpi_ex)}'
+                f'{render_card_header(hero_title_html, exception_html=kpi_ex)}'
                 f'<div class="nusa-hero-top">'
                 f'<div>'
                 f'<div><span class="nusa-hero-num">{fmt_id_num(ev.cost_per_teu_idr_m, 2)}</span>'
@@ -504,7 +513,7 @@ def render_overview() -> None:
                 pills = render_port_sequence_html(ds.routes[m.route_code].outbound_sequence, ds.transshipment_ports)
                 ship_badge = render_vessel_class_badge(m.vessel_type, "owned")
                 tr_pct = min(100.0, 100.0 * m.one_way_transit_days / max(t.max_one_way_transit_days, 1e-6))
-                tr_col = "#D97706" if tr_pct >= 90.0 else "#2FB8B7"
+                tr_col = "#B88B28" if tr_pct >= 90.0 else "#2FB8B7"
                 spd_s = fmt_id_num(m.speed_kn, 1).replace(",0", "")
                 rows_html.append(
                     f'<div class="nusa-route-grid nusa-route-row">'
@@ -648,31 +657,29 @@ def render_overview() -> None:
             else ""
         )
         st.markdown(
-            f"""
-            <div class="nusa-dark-banner">
-                <div class="banner-title">Ringkasan rekomendasi</div>
-                <div class="body-txt">
-                    Mengoperasikan {len(active_sorted)} rute ({routes_txt}) dengan {total_ships} kapal menurunkan biaya per TEU dari Rp {fmt_id_num(base_ev.cost_per_teu_idr_m, 2)} jt menjadi Rp {fmt_id_num(ev.cost_per_teu_idr_m, 2)} jt ({fmt_id_num(cost_delta_pct, 1, signed=True)}%). Kontribusi operasi berbalik menjadi {'+' if con_b >= 0 else '-'}Rp {fmt_id_num(abs(con_b), 2)} M/thn dengan emisi CO₂ turun {fmt_id_num(abs(co2_pct), 1)}% dan seluruh pelabuhan 3TP memenuhi target.{hub_note}
-                </div>
-                <div class="nusa-dark-subgrid">
-                    <div class="nusa-dark-subtile">
-                        <div class="lbl">Pendapatan</div>
-                        <div class="val">Rp {fmt_id_num(ev.annual_revenue_idr_m/1000, 1)} M</div>
-                        <div class="sub">{fmt_id_num(rev_diff, 1, signed=True)} M vs baseline</div>
-                    </div>
-                    <div class="nusa-dark-subtile">
-                        <div class="lbl">Intensitas emisi</div>
-                        <div class="val">{fmt_id_num(ev.emission_intensity_kg_per_teu_km, 3)}</div>
-                        <div class="sub">kg CO₂/TEU-km ({fmt_id_num(ei_pct, 1, signed=True)}%)</div>
-                    </div>
-                    <div class="nusa-dark-subtile">
-                        <div class="lbl">Pelanggaran layanan</div>
-                        <div class="val">{ev.total_kpi8_violations}</div>
-                        <div class="sub">Baseline: {base_ev.total_kpi8_violations} pelanggaran</div>
-                    </div>
-                </div>
-            </div>
-            """,
+            f'<div class="nusa-dark-banner">'
+            f'<div class="banner-title" style="display:flex;align-items:center;gap:8px;">{_GOLD_DIAMOND_HTML}<span>Ringkasan rekomendasi</span></div>'
+            f'<div class="body-txt">'
+            f'Mengoperasikan {len(active_sorted)} rute ({routes_txt}) dengan {total_ships} kapal menurunkan biaya per TEU dari Rp {fmt_id_num(base_ev.cost_per_teu_idr_m, 2)} jt menjadi Rp {fmt_id_num(ev.cost_per_teu_idr_m, 2)} jt ({fmt_id_num(cost_delta_pct, 1, signed=True)}%). Kontribusi operasi berbalik menjadi {"+" if con_b >= 0 else "-"}Rp {fmt_id_num(abs(con_b), 2)} M/thn dengan emisi CO₂ turun {fmt_id_num(abs(co2_pct), 1)}% dan seluruh pelabuhan 3TP memenuhi target.{hub_note}'
+            f'</div>'
+            f'<div class="nusa-dark-subgrid">'
+            f'<div class="nusa-dark-subtile">'
+            f'<div class="lbl">Pendapatan</div>'
+            f'<div class="val">Rp {fmt_id_num(ev.annual_revenue_idr_m/1000, 1)} M</div>'
+            f'<div class="sub">{fmt_id_num(rev_diff, 1, signed=True)} M vs baseline</div>'
+            f'</div>'
+            f'<div class="nusa-dark-subtile">'
+            f'<div class="lbl">Intensitas emisi</div>'
+            f'<div class="val">{fmt_id_num(ev.emission_intensity_kg_per_teu_km, 3)}</div>'
+            f'<div class="sub">kg CO₂/TEU-km ({fmt_id_num(ei_pct, 1, signed=True)}%)</div>'
+            f'</div>'
+            f'<div class="nusa-dark-subtile">'
+            f'<div class="lbl">Pelanggaran layanan</div>'
+            f'<div class="val">{ev.total_kpi8_violations}</div>'
+            f'<div class="sub">Baseline: {base_ev.total_kpi8_violations} pelanggaran</div>'
+            f'</div>'
+            f'</div>'
+            f'</div>',
             unsafe_allow_html=True,
         )
 
