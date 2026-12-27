@@ -19,7 +19,11 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-from app.components.kpi_cards import inject_custom_css
+from app.components.kpi_cards import (
+    bump_anim_token,
+    inject_animation_runtime,
+    inject_custom_css,
+)
 from app.state import (
     init_session_state,
     is_active_dataset_modified,
@@ -105,6 +109,11 @@ with st.sidebar:
         label_visibility="collapsed",
     )
 
+    _prev_nav_page = st.session_state.get("_nusa_prev_nav_page")
+    if _prev_nav_page is not None and _prev_nav_page != page:
+        bump_anim_token("nav")
+    st.session_state["_nusa_prev_nav_page"] = page
+
     is_modified = is_active_dataset_modified()
     ds_name = st.session_state.active_dataset_name
     ds_label = f"{ds_name} (Custom)" if is_modified else "Casebook LNC 2027"
@@ -159,6 +168,8 @@ with st.sidebar:
         key="btn_sidebar_reset",
     ):
         reset_to_original_case()
+        bump_anim_token("reset")
         st.rerun()
 
 NAV_SECTIONS[page]()
+inject_animation_runtime(page)
