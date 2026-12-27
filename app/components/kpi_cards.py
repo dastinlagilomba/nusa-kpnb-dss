@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import re
 from typing import Optional
 
 import pandas as pd
@@ -680,46 +682,49 @@ CUSTOM_CSS = """
         line-height: 1rem;
     }
 
-    /* Visual progress track with target marker & baseline dot */
+    /* Visual progress track with safe/unsafe zone split, target marker & baseline dot */
     .nusa-track-wrap {
         position: relative;
-        height: 14px;
+        height: 18px;
         margin: var(--sp-2) 0 var(--sp-2) 0;
         display: flex;
         align-items: center;
     }
     .nusa-track-bg {
         width: 100%;
-        height: 6px;
+        height: 12px;
         background: #E6F0F3;
-        border-radius: var(--rad-pill);
+        border-radius: 6px;
         position: relative;
         overflow: visible;
     }
     .nusa-track-fill {
-        height: 6px;
+        height: 5px;
         border-radius: var(--rad-pill);
         position: absolute;
         left: 0;
-        top: 0;
+        top: 3.5px;
+        z-index: 2;
     }
     .nusa-track-target {
         position: absolute;
-        top: -4px;
+        top: -3px;
         width: 2px;
-        height: 14px;
+        height: 18px;
         background: var(--nusa-night);
         border-radius: 2px;
+        z-index: 3;
     }
     .nusa-track-base {
         position: absolute;
-        top: -2px;
+        top: 1px;
         width: 10px;
         height: 10px;
         border-radius: 50%;
         background: #FFFFFF;
-        border: 2px solid #94A3B8;
+        border: 2px solid #64748B;
         transform: translateX(-50%);
+        z-index: 4;
     }
 
     /* Exception-Only Badges (strictly for errors, failures, warnings, or custom overrides) */
@@ -1055,14 +1060,18 @@ CUSTOM_CSS = """
     }
     .nusa-hero-bar-track {
         position: relative;
-        height: 10px;
+        height: 12px;
         background: #E6F0F3;
-        border-radius: var(--rad-pill);
+        border-radius: 6px;
         overflow: visible;
     }
     .nusa-hero-bar-fill {
-        height: 10px;
+        position: absolute;
+        left: 0;
+        top: 3px;
+        height: 6px;
         border-radius: var(--rad-pill);
+        z-index: 2;
     }
     .nusa-hero-bar-tgt {
         position: absolute;
@@ -1071,7 +1080,7 @@ CUSTOM_CSS = """
         width: 2px;
         background: var(--nusa-night);
         border-radius: 2px;
-        z-index: 2;
+        z-index: 3;
     }
     .nusa-hero-gauges {
         display: grid;
@@ -1166,10 +1175,13 @@ CUSTOM_CSS = """
         border-top: 1px solid #EEF5F7;
     }
 
-    /* KPI Scorecard Visual Attainment Bars */
+    /* KPI Scorecard Visual Attainment Bars with Safe-Zone Split */
     .nusa-sc-row {
         padding: 6px 0;
         border-bottom: 1px solid #F1F6F8;
+    }
+    .nusa-sc-row-compact {
+        padding: 4px 0;
     }
     .nusa-sc-row:last-child {
         border-bottom: none;
@@ -1184,14 +1196,18 @@ CUSTOM_CSS = """
     }
     .nusa-sc-track {
         position: relative;
-        height: 6px;
+        height: 11px;
         background: #E6F0F3;
-        border-radius: var(--rad-pill);
+        border-radius: 6px;
         overflow: visible;
     }
     .nusa-sc-fill {
-        height: 6px;
+        position: absolute;
+        left: 0;
+        top: 3px;
+        height: 5px;
         border-radius: var(--rad-pill);
+        z-index: 2;
     }
     .nusa-sc-tgt {
         position: absolute;
@@ -1200,7 +1216,24 @@ CUSTOM_CSS = """
         width: 2px;
         background: var(--nusa-night);
         border-radius: 2px;
-        z-index: 2;
+        z-index: 3;
+    }
+    .nusa-sc-legend {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        margin-top: 8px;
+    }
+    .nusa-sc-swatch {
+        display: inline-block;
+        width: 10px;
+        height: 8px;
+        border-radius: 2px;
+        vertical-align: middle;
+        margin-right: 4px;
     }
 
     /* =====================================================================
@@ -1792,6 +1825,15 @@ def render_port_sequence_html(ports: tuple[str, ...], hub_ports: set[str] | tupl
     return "".join(parts)
 
 
+def _safe_zone_gradient(target_pct: float, higher_is_better: bool) -> str:
+    """Two-zone track background split at target_pct: mint-teal safe zone vs subtle rose unsafe zone."""
+    safe_col = "rgba(47, 184, 183, 0.22)"
+    unsafe_col = "rgba(220, 38, 38, 0.10)"
+    left_col, right_col = (unsafe_col, safe_col) if higher_is_better else (safe_col, unsafe_col)
+    tx = max(0.0, min(100.0, float(target_pct)))
+    return f"linear-gradient(90deg, {left_col} 0%, {left_col} {tx:.1f}%, {right_col} {tx:.1f}%, {right_col} 100%)"
+
+
 def render_nusa_kpi_track_card(
     title: str,
     value_str: str,
@@ -1803,16 +1845,35 @@ def render_nusa_kpi_track_card(
     target_pct: float,
     baseline_pct: Optional[float] = None,
     passed: bool = True,
+    higher_is_better: Optional[bool] = None,
 ) -> str:
-    """Monochrome-first KPI track card. Badges appear strictly when a KPI fails."""
+    """Monochrome-first KPI track card with explicit safe/unsafe zone shading split at target_pct."""
+    if higher_is_better is None:
+        combined = f"{target_line} {unit_str} {title}".lower()
+        if "≥" in combined or ">=" in combined or "impas" in combined or "defisit" in combined or "kontribusi" in combined:
+            higher_is_better = True
+        elif "≤" in combined or "<=" in combined:
+            higher_is_better = False
+        else:
+            higher_is_better = any(w in combined for w in ("util", "pemenuhan", "fulfill"))
+
     fill_color = "#2FB8B7" if passed else "#DC2626"
-    act_w = max(4.0, min(98.0, actual_pct))
-    tgt_x = max(5.0, min(95.0, target_pct))
-    base_html = (
-        f'<div class="nusa-track-base" style="left:{max(4.0, min(96.0, baseline_pct)):.1f}%;"></div>'
-        if baseline_pct is not None
-        else ""
+    act_val = float(actual_pct) if math.isfinite(actual_pct) else 100.0
+    tgt_val = float(target_pct) if math.isfinite(target_pct) else 50.0
+    act_w = max(3.0, min(98.0, act_val))
+    tgt_x = max(5.0, min(95.0, tgt_val))
+    bg_grad = _safe_zone_gradient(tgt_x, higher_is_better)
+    zone_tip = (
+        "Zona aman di kanan garis target (semakin tinggi semakin baik)"
+        if higher_is_better
+        else "Zona aman di kiri garis target (semakin rendah semakin baik)"
     )
+
+    if baseline_pct is not None and math.isfinite(baseline_pct):
+        base_html = f'<div class="nusa-track-base" style="left:{max(4.0, min(96.0, float(baseline_pct))):.1f}%;"></div>'
+    else:
+        base_html = ""
+
     fail_pill = render_exception_badge("Gagal", level="error") if not passed else ""
     delta_col = "#047857" if delta_positive else "#B91C1C"
     # Hide routine "Lolos" label since passing is the quiet baseline state
@@ -1830,7 +1891,7 @@ def render_nusa_kpi_track_card(
         f'</div>'
         f'<div class="nusa-kpi-num">{value_str}</div>'
         f'<div class="nusa-kpi-sub">{unit_str}</div>'
-        f'<div class="nusa-track-wrap"><div class="nusa-track-bg">'
+        f'<div class="nusa-track-wrap"><div class="nusa-track-bg" style="background:{bg_grad};" title="{zone_tip}">'
         f'<div class="nusa-track-fill" style="width:{act_w:.1f}%;background:{fill_color};"></div>'
         f'<div class="nusa-track-target" style="left:{tgt_x:.1f}%;"></div>'
         f'{base_html}'
@@ -1840,6 +1901,428 @@ def render_nusa_kpi_track_card(
         f'</div>'
         f'</div>'
     )
+
+
+def render_kpi_donut_ring_svg(
+    n_pass: int,
+    total: int = 8,
+    size: int = 54,
+    sw: int = 5,
+    sub_txt: str = "KPI",
+) -> str:
+    """Crisp SVG circular KPI compliance donut (#2FB8B7 when all pass, #DC2626 otherwise)."""
+    tot = max(1, int(total))
+    passed_cnt = max(0, min(tot, int(n_pass)))
+    all_pass = passed_cnt >= tot
+    stroke_col = "#2FB8B7" if all_pass else "#DC2626"
+    pct = 100.0 * passed_cnt / tot
+
+    r = max(4.0, (float(size) - float(sw)) / 2.0)
+    c = 2.0 * math.pi * r
+    dash = c * pct / 100.0
+    cx = float(size) / 2.0
+    main_txt = f"{passed_cnt}/{tot}"
+    main_fs = 14 if size >= 58 else (13 if size >= 48 else 12)
+    sub_fs = 11 if size >= 58 else 10
+
+    if sub_txt:
+        text_els = (
+            f'<text x="{cx:.1f}" y="{cx - (4.5 if size >= 54 else 3.5):.1f}" text-anchor="middle" dominant-baseline="central" '
+            f'font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="{main_fs}" font-weight="800" fill="#0F2C40">{main_txt}</text>'
+            f'<text x="{cx:.1f}" y="{cx + (10.0 if size >= 54 else 8.5):.1f}" text-anchor="middle" dominant-baseline="central" '
+            f'font-family="Inter, sans-serif" font-size="{sub_fs}" font-weight="600" fill="#4E6778">{sub_txt}</text>'
+        )
+    else:
+        text_els = (
+            f'<text x="{cx:.1f}" y="{cx:.1f}" text-anchor="middle" dominant-baseline="central" '
+            f'font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="{main_fs}" font-weight="800" fill="#0F2C40">{main_txt}</text>'
+        )
+
+    prog_circle = (
+        f'<circle cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="{stroke_col}" stroke-width="{sw}" '
+        f'stroke-linecap="round" stroke-dasharray="{dash:.1f} {c:.1f}" transform="rotate(-90 {cx:.1f} {cx:.1f})"/>'
+        if dash > 0.1
+        else ""
+    )
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 {size} {size}" style="display:block;flex-shrink:0;">'
+        f'<circle cx="{cx:.1f}" cy="{cx:.1f}" r="{r:.1f}" fill="none" stroke="#E2EEF2" stroke-width="{sw}"/>'
+        f'{prog_circle}{text_els}</svg>'
+    )
+
+
+def render_kpi_scorecard_bars_html(
+    ev: NetworkEvaluation,
+    ds,
+    base_ev: Optional[NetworkEvaluation] = None,
+    compact: bool = False,
+) -> str:
+    """Render all 8 KPI horizontal bars with safe-zone shading, dark target tick, and 1-line legend."""
+    t = ds.kpi_targets
+
+    def _safe_num(val: float, fallback: float = 0.0) -> float:
+        return float(val) if math.isfinite(val) else fallback
+
+    b_cost = _safe_num(base_ev.cost_per_teu_idr_m, 0.0) if base_ev is not None else 0.0
+    b_ann = _safe_num(base_ev.annual_total_cost_idr_m, 0.0) if base_ev is not None else 0.0
+    b_co2 = _safe_num(base_ev.annual_co2_ton, 0.0) if base_ev is not None else 0.0
+    b_ei = _safe_num(base_ev.emission_intensity_kg_per_teu_km, 0.0) if base_ev is not None else 0.0
+
+    c_fin = math.isfinite(ev.cost_per_teu_idr_m)
+    cost_sc = max(_safe_num(ev.cost_per_teu_idr_m, 0.0), t.max_cost_per_teu_idr_m, b_cost, 1.0) * 1.10
+    cost_act_pct = (100.0 * ev.cost_per_teu_idr_m / cost_sc) if c_fin else 100.0
+    cost_act_str = fmt_id_num(ev.cost_per_teu_idr_m, 2) if c_fin else "∞"
+
+    ann_sc = max(_safe_num(ev.annual_total_cost_idr_m, 0.0), t.max_annual_cost_idr_m, b_ann, 1.0) * 1.10
+    tot_u_sc = max(80.0, _safe_num(ev.total_slot_util_pct, 0.0) * 1.12, 100.0 * t.min_total_slot_util * 1.35)
+    ret_u_sc = max(45.0, _safe_num(ev.return_slot_util_pct, 0.0) * 1.15, 100.0 * t.min_return_slot_util * 1.45)
+    ful_sc = max(106.0, _safe_num(ev.total_demand_fulfillment_pct, 0.0) * 1.06)
+    co2_sc = max(_safe_num(ev.annual_co2_ton, 0.0), t.max_annual_co2_ton, b_co2, 1.0) * 1.10
+
+    ei_fin = math.isfinite(ev.emission_intensity_kg_per_teu_km)
+    ei_sc = max(_safe_num(ev.emission_intensity_kg_per_teu_km, 0.0), t.max_emission_intensity_kg_per_teu_km, b_ei, 0.05) * 1.10
+    ei_act_pct = (100.0 * ev.emission_intensity_kg_per_teu_km / ei_sc) if ei_fin else 100.0
+    ei_act_str = fmt_id_num(ev.emission_intensity_kg_per_teu_km, 3) if ei_fin else "∞"
+
+    kpi8_tgt_pct = 12.0
+    kpi8_act_pct = 9.0 if ev.total_kpi8_violations == 0 else min(98.0, 14.0 + 18.0 * ev.total_kpi8_violations)
+
+    # (label, target_str, actual_str, actual_bar_pct, target_tick_pct, passed, higher_is_better)
+    kpi_bars = [
+        (
+            "Cost per TEU",
+            f"≤ {fmt_id_num(t.max_cost_per_teu_idr_m, 2)}",
+            cost_act_str,
+            cost_act_pct,
+            100.0 * t.max_cost_per_teu_idr_m / cost_sc,
+            ev.kpi_pass["KPI_1_cost_per_teu"],
+            False,
+        ),
+        (
+            "Biaya operasi tahunan",
+            f"≤ {fmt_id_num(t.max_annual_cost_idr_m / 1000.0, 1)}",
+            fmt_id_num(ev.annual_total_cost_idr_m / 1000.0, 1),
+            100.0 * _safe_num(ev.annual_total_cost_idr_m, 0.0) / ann_sc,
+            100.0 * t.max_annual_cost_idr_m / ann_sc,
+            ev.kpi_pass["KPI_2_annual_cost"],
+            False,
+        ),
+        (
+            "Slot util total",
+            f"≥ {fmt_id_num(100.0 * t.min_total_slot_util, 1)}%",
+            f"{fmt_id_num(ev.total_slot_util_pct, 1)}%",
+            100.0 * _safe_num(ev.total_slot_util_pct, 0.0) / tot_u_sc,
+            100.0 * (100.0 * t.min_total_slot_util) / tot_u_sc,
+            ev.kpi_pass["KPI_3_total_slot_util"],
+            True,
+        ),
+        (
+            "Slot util arah balik",
+            f"≥ {fmt_id_num(100.0 * t.min_return_slot_util, 1)}%",
+            f"{fmt_id_num(ev.return_slot_util_pct, 1)}%",
+            100.0 * _safe_num(ev.return_slot_util_pct, 0.0) / ret_u_sc,
+            100.0 * (100.0 * t.min_return_slot_util) / ret_u_sc,
+            ev.kpi_pass["KPI_4_return_slot_util"],
+            True,
+        ),
+        (
+            "Pemenuhan permintaan",
+            f"≥ {100.0 * t.min_total_demand_fulfillment:.0f}%",
+            f"{fmt_id_num(ev.total_demand_fulfillment_pct, 1)}%",
+            100.0 * _safe_num(ev.total_demand_fulfillment_pct, 0.0) / ful_sc,
+            100.0 * (100.0 * t.min_total_demand_fulfillment) / ful_sc,
+            ev.kpi_pass["KPI_5_demand_fulfillment"],
+            True,
+        ),
+        (
+            "Emisi CO₂",
+            f"≤ {fmt_id_num(t.max_annual_co2_ton, 0)}",
+            fmt_id_num(ev.annual_co2_ton, 0),
+            100.0 * _safe_num(ev.annual_co2_ton, 0.0) / co2_sc,
+            100.0 * t.max_annual_co2_ton / co2_sc,
+            ev.kpi_pass["KPI_6_co2_emissions"],
+            False,
+        ),
+        (
+            "Intensitas emisi",
+            f"≤ {fmt_id_num(t.max_emission_intensity_kg_per_teu_km, 3)}",
+            ei_act_str,
+            ei_act_pct,
+            100.0 * t.max_emission_intensity_kg_per_teu_km / ei_sc,
+            ev.kpi_pass["KPI_7_emission_intensity"],
+            False,
+        ),
+        (
+            "Frekuensi & transit",
+            f"≤ 0 (≤{fmt_id_num(t.max_one_way_transit_days, 1)} hr)",
+            f"{ev.total_kpi8_violations}",
+            kpi8_act_pct,
+            kpi8_tgt_pct,
+            ev.kpi_pass["KPI_8_compliance"],
+            False,
+        ),
+    ]
+
+    row_cls = "nusa-sc-row nusa-sc-row-compact" if compact else "nusa-sc-row"
+    bar_rows_html: list[str] = []
+    for lbl, tgt_s, act_s, act_w, tgt_x, ok, hib in kpi_bars:
+        bar_c = "#2FB8B7" if ok else "#DC2626"
+        val_c = "#0F2C40" if ok else "#B91C1C"
+        aw = max(2.5, min(100.0, float(act_w)))
+        tx = max(4.0, min(96.0, float(tgt_x)))
+        bg_grad = _safe_zone_gradient(tx, hib)
+        zone_tip = (
+            "Zona aman di kanan garis target (semakin tinggi semakin baik)"
+            if hib
+            else "Zona aman di kiri garis target (semakin rendah semakin baik)"
+        )
+        bar_rows_html.append(
+            f'<div class="{row_cls}">'
+            f'<div class="nusa-sc-head">'
+            f'<span style="color:#0F2C40;font-weight:500;">{lbl}</span>'
+            f'<span><span style="color:#4E6778;margin-right:6px;">{tgt_s}</span>'
+            f'<b style="font-family:\'Plus Jakarta Sans\',sans-serif;color:{val_c};font-variant-numeric:tabular-nums;">{act_s}</b></span>'
+            f'</div>'
+            f'<div class="nusa-sc-track" style="background:{bg_grad};" title="{zone_tip}">'
+            f'<div class="nusa-sc-fill" style="width:{aw:.1f}%;background:{bar_c};"></div>'
+            f'<div class="nusa-sc-tgt" style="left:{tx:.1f}%;"></div>'
+            f'</div></div>'
+        )
+
+    legend_html = (
+        '<div class="nusa-sc-legend">'
+        '<span><span class="nusa-sc-swatch" style="background:rgba(47,184,183,0.32);border:1px solid rgba(47,184,183,0.55);"></span>Arsir hijau = zona aman</span>'
+        '<span>·</span>'
+        '<span><span style="display:inline-block;width:2px;height:10px;background:#0F2C40;vertical-align:middle;margin-right:4px;border-radius:1px;"></span>garis gelap = batas target Tabel C.1</span>'
+        '</div>'
+    )
+    return f'<div>{"".join(bar_rows_html)}{legend_html}</div>'
+
+
+def _translate_raw_violation_id(msg: str) -> str:
+    """Fallback Bahasa Indonesia translator for raw English operational violation strings."""
+    s = msg.strip()
+
+    m = re.match(
+        r"Requires (\d+) chartered Type (\w+) vessels \(total needed (\d+)\), exceeding charter market cap of (\d+)\.",
+        s,
+    )
+    if m:
+        ch, vt, tot, cap = m.groups()
+        return f"Kebutuhan sewa kapal Kelas {vt} mencapai {ch} kapal (total butuh {tot} kapal), melebihi batas sewa pasar ({cap} kapal)."
+
+    m = re.match(
+        r"Assigned (\d+) owned Type (\w+) vessels, exceeding KPNB's owned fleet of (\d+)\.",
+        s,
+    )
+    if m:
+        used, vt, avail = m.groups()
+        return f"Armada milik Kelas {vt} dipakai {used} kapal, melebihi jumlah kapal milik yang tersedia ({avail} kapal)."
+
+    m = re.match(
+        r"Assigned (\d+) Type (\w+) vessels, short by (\d+) vessels required to maintain route schedules\.",
+        s,
+    )
+    if m:
+        used, vt, short = m.groups()
+        return f"Armada Kelas {vt} yang dialokasikan hanya {used} kapal, masih kurang {short} kapal untuk menjaga jadwal rute."
+
+    m = re.match(
+        r"Route (\w+) \((\w+) @ ([\d.]+) kn\) has one-way transit time ([\d.]+) d > ([\d.]+) d limit\.",
+        s,
+    )
+    if m:
+        rc, vt, spd, act, lim = m.groups()
+        spd_s = fmt_id_num(float(spd), 1).replace(",0", "")
+        return (
+            f"Waktu transit satu arah Rute {rc} (Kelas {vt}, {spd_s} kn) mencapai {fmt_id_num(float(act), 1)} hari, "
+            f"melampaui batas {fmt_id_num(float(lim), 1)} hari. Naikkan kecepatan atau ganti kelas kapal."
+        )
+
+    m = re.match(
+        r"Leg (\w+)->(\w+) on (\w+) \((out|ret)\) carries ([\d.]+) TEU/wk, exceeding 95% effective slot limit \(([\d.]+) TEU/wk\)\.",
+        s,
+    )
+    if m:
+        u, w, rc, direction, ld, cap = m.groups()
+        dir_id = "arah berangkat" if direction == "out" else "arah balik"
+        return (
+            f"Muatan segmen {u} → {w} di Rute {rc} ({dir_id}) mencapai {fmt_id_num(float(ld), 1)} TEU/minggu, "
+            f"melebihi kapasitas efektif 95% ({fmt_id_num(float(cap), 1)} TEU/minggu)."
+        )
+
+    m = re.match(
+        r"Port (\w+) fulfills ([\d.]+)% \(([\d.]+)/([\d.]+) TEU/wk\) below its (3TP )?minimum of ([\d.]+)%\.",
+        s,
+    )
+    if m:
+        p, pct, srv, dem, is_3tp, lim = m.groups()
+        tag = " (prioritas 3TP)" if is_3tp else ""
+        return (
+            f"Pemenuhan permintaan Pelabuhan {p}{tag} baru {fmt_id_num(float(pct), 1)}% "
+            f"({fmt_id_num(float(srv), 0)}/{fmt_id_num(float(dem), 0)} TEU/minggu), di bawah batas minimum {fmt_id_num(float(lim), 0)}%."
+        )
+
+    m = re.match(
+        r"Port (\w+) receives (\d+) calls/wk, below the required minimum of (\d+) calls/wk\.",
+        s,
+    )
+    if m:
+        p, calls, lim = m.groups()
+        if int(calls) == 0:
+            return f"Pelabuhan {p} belum disinggahi kapal sama sekali (minimum {lim}x/minggu). Aktifkan rute yang singgah di {p}."
+        return (
+            f"Pelabuhan {p} hanya disinggahi {calls}x/minggu, di bawah batas minimum {lim}x/minggu. "
+            f"Tambah rute yang melewati {p} atau naikkan frekuensi menjadi 2x/minggu."
+        )
+
+    m = re.match(
+        r"Port (\w+) transships ([\d.]+) TEU/wk vs permitted limit ([\d.]+) TEU/wk\.",
+        s,
+    )
+    if m:
+        p, vol, lim = m.groups()
+        if float(lim) <= 1e-6:
+            return f"Pelabuhan {p} tercatat menangani alih muat {fmt_id_num(float(vol), 1)} TEU/minggu, padahal pelabuhan ini bukan hub transshipment."
+        return (
+            f"Volume alih muat di Hub {p} mencapai {fmt_id_num(float(vol), 1)} TEU/minggu, "
+            f"melebihi kapasitas lapangan ({fmt_id_num(float(lim), 1)} TEU/minggu)."
+        )
+
+    m = re.match(
+        r"Route (\w+) is activated more than once;",
+        s,
+    )
+    if m:
+        return f"Rute {m.group(1)} diaktifkan lebih dari satu kali. Setiap rute hanya boleh memakai satu jenis kapal, kecepatan, dan frekuensi."
+
+    m = re.match(
+        r"Allocated ([-\d.]+) TEU/wk on (\w+)->(\w+), outside valid demand \[0, ([\d.]+)\]\.",
+        s,
+    )
+    if m:
+        vol, o, d, lim = m.groups()
+        return (
+            f"Alokasi muatan {o} → {d} sebesar {fmt_id_num(float(vol), 1)} TEU/minggu "
+            f"berada di luar batas permintaan yang tersedia (maksimum {fmt_id_num(float(lim), 1)} TEU/minggu)."
+        )
+
+    return s
+
+
+def format_violations_id(ev: NetworkEvaluation) -> list[str]:
+    """Translate all operational violations on NetworkEvaluation into plain, clear Bahasa Indonesia."""
+    ops = ev.diagnostics.operational_violations if getattr(ev, "diagnostics", None) is not None else ()
+    if not ops:
+        raw = getattr(ev, "constraint_violations", ()) or ()
+        return [_translate_raw_violation_id(str(item)) for item in raw]
+
+    mode_by_route = {m.route_code: m for m in ev.active_modes}
+    bullets: list[str] = []
+
+    for v in ops:
+        cid = v.constraint_id
+        if cid.startswith("OPS_DUPLICATE_ROUTE_"):
+            rc = cid.removeprefix("OPS_DUPLICATE_ROUTE_")
+            bullets.append(
+                f"Rute {rc} diaktifkan lebih dari satu kali. Setiap rute hanya boleh memakai satu jenis kapal, kecepatan, dan frekuensi."
+            )
+        elif cid.startswith("OPS_OWNED_LIMIT_"):
+            vt = cid.removeprefix("OPS_OWNED_LIMIT_")
+            bullets.append(
+                f"Armada milik Kelas {vt} dipakai {int(round(v.actual_value))} kapal, "
+                f"melebihi jumlah kapal milik yang tersedia ({int(round(v.required_limit))} kapal)."
+            )
+        elif cid.startswith("OPS_CHARTER_LIMIT_"):
+            vt = cid.removeprefix("OPS_CHARTER_LIMIT_")
+            fb = ev.fleet.by_type.get(vt) if getattr(ev, "fleet", None) else None
+            tot_txt = f" (total butuh {fb.required} kapal)" if fb is not None else ""
+            bullets.append(
+                f"Kebutuhan sewa kapal Kelas {vt} mencapai {int(round(v.actual_value))} kapal{tot_txt}, "
+                f"melebihi batas sewa pasar ({int(round(v.required_limit))} kapal)."
+            )
+        elif cid.startswith("OPS_FLEET_SHORTAGE_"):
+            vt = cid.removeprefix("OPS_FLEET_SHORTAGE_")
+            bullets.append(
+                f"Armada Kelas {vt} yang dialokasikan hanya {int(round(v.actual_value))} kapal, "
+                f"kurang {int(round(v.deviation))} kapal dari kebutuhan jadwal ({int(round(v.required_limit))} kapal)."
+            )
+        elif cid.startswith("OPS_TRANSIT_"):
+            rc = cid.removeprefix("OPS_TRANSIT_")
+            m = mode_by_route.get(rc)
+            if m is not None:
+                spd_s = fmt_id_num(m.speed_kn, 1).replace(",0", "")
+                mode_info = f" (Kelas {m.vessel_type}, {spd_s} kn)"
+            else:
+                mode_info = ""
+            bullets.append(
+                f"Waktu transit satu arah Rute {rc}{mode_info} mencapai {fmt_id_num(v.actual_value, 1)} hari, "
+                f"melampaui batas {fmt_id_num(v.required_limit, 1)} hari. Naikkan kecepatan atau ganti kelas kapal."
+            )
+        elif cid.startswith("OPS_LEG_CAP_"):
+            parts = cid.removeprefix("OPS_LEG_CAP_").split("_")
+            if len(parts) >= 4:
+                rc, direction, u, w = parts[0], parts[1], parts[2], parts[3]
+                dir_id = "arah berangkat" if direction == "out" else "arah balik"
+                bullets.append(
+                    f"Muatan segmen {u} → {w} di Rute {rc} ({dir_id}) mencapai {fmt_id_num(v.actual_value, 1)} TEU/minggu, "
+                    f"melebihi kapasitas efektif 95% ({fmt_id_num(v.required_limit, 1)} TEU/minggu)."
+                )
+            else:
+                bullets.append(_translate_raw_violation_id(v.explanation))
+        elif cid.startswith("OPS_PORT_FULFILLMENT_"):
+            p = cid.removeprefix("OPS_PORT_FULFILLMENT_")
+            pp = ev.port_performance.get(p) if getattr(ev, "port_performance", None) else None
+            tag = " (prioritas 3TP)" if (pp is not None and pp.is_3tp) else ""
+            if pp is not None:
+                srv = pp.served_in_teu_wk + pp.served_out_teu_wk
+                dem = pp.demand_in_teu_wk + pp.demand_out_teu_wk
+                vol_txt = f" ({fmt_id_num(srv, 0)}/{fmt_id_num(dem, 0)} TEU/minggu)"
+            else:
+                vol_txt = ""
+            bullets.append(
+                f"Pemenuhan permintaan Pelabuhan {p}{tag} baru {fmt_id_num(v.actual_value, 1)}%{vol_txt}, "
+                f"di bawah batas minimum {fmt_id_num(v.required_limit, 0)}%."
+            )
+        elif cid.startswith("OPS_PORT_CALLS_"):
+            p = cid.removeprefix("OPS_PORT_CALLS_")
+            calls = int(round(v.actual_value))
+            req = int(round(v.required_limit))
+            if calls == 0:
+                bullets.append(
+                    f"Pelabuhan {p} belum disinggahi kapal sama sekali (minimum {req}x/minggu). Aktifkan rute yang singgah di {p}."
+                )
+            else:
+                bullets.append(
+                    f"Pelabuhan {p} hanya disinggahi {calls}x/minggu, di bawah batas minimum {req}x/minggu. "
+                    f"Tambah rute yang melewati {p} atau naikkan frekuensi menjadi 2x/minggu."
+                )
+        elif cid.startswith("OPS_TRANSSHIP_YARD_"):
+            p = cid.removeprefix("OPS_TRANSSHIP_YARD_")
+            if v.required_limit <= 1e-6:
+                bullets.append(
+                    f"Pelabuhan {p} tercatat menangani alih muat {fmt_id_num(v.actual_value, 1)} TEU/minggu, "
+                    f"padahal pelabuhan ini bukan hub transshipment."
+                )
+            else:
+                bullets.append(
+                    f"Volume alih muat di Hub {p} mencapai {fmt_id_num(v.actual_value, 1)} TEU/minggu, "
+                    f"melebihi kapasitas lapangan ({fmt_id_num(v.required_limit, 1)} TEU/minggu)."
+                )
+        elif cid.startswith("OPS_OD_BOUND_"):
+            parts = cid.removeprefix("OPS_OD_BOUND_").split("_")
+            if len(parts) >= 2:
+                o, d = parts[0], parts[1]
+                bullets.append(
+                    f"Alokasi muatan {o} → {d} sebesar {fmt_id_num(v.actual_value, 1)} TEU/minggu "
+                    f"berada di luar batas permintaan yang tersedia (maksimum {fmt_id_num(v.required_limit, 1)} TEU/minggu)."
+                )
+            else:
+                bullets.append(_translate_raw_violation_id(v.explanation))
+        else:
+            bullets.append(_translate_raw_violation_id(v.explanation))
+
+    return bullets
 
 
 def _vessel_class_svg(vclass: str, status: str) -> str:

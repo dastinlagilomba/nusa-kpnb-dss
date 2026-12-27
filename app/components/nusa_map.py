@@ -16,8 +16,12 @@ from __future__ import annotations
 import html
 import json
 import math
+import re
 from typing import Optional
 
+import numpy as np
+import plotly.graph_objects as go
+import streamlit as st
 import streamlit.components.v1 as components
 
 from app.components.charts import compute_distance_mds_coords
@@ -1275,3 +1279,591 @@ def render_nusa_network_map(
         height_px=height_px,
     )
     components.html(map_html, height=height_px, scrolling=False)
+
+
+# Calibrated non-overlapping route toggle badge anchors (leg_u, leg_w, bezier_t)
+_MANUAL_BADGE_ANCHORS: dict[str, tuple[str, str, float]] = {
+    "R1": ("BNR", "KRT", 0.50),
+    "R2": ("TKU", "TSM", 0.50),
+    "R3": ("TSM", "PGD", 0.50),
+    "R4": ("BNR", "TRB", 0.50),
+    "R5": ("BNR", "TMT", 0.62),
+    "R6": ("TSM", "TMT", 0.34),
+    "R7": ("LSJ", "KRT", 0.50),
+    "R8": ("TKU", "BNR", 0.50),
+}
+
+# Clean label offsets (dx, dy) in SVG units for the compact interactive Plotly map
+_MANUAL_PORT_LABEL_SHIFT: dict[str, tuple[float, float, str]] = {
+    "TKU": (0.0, -19.0, "center"),
+    "TSM": (-2.0, 21.0, "center"),
+    "BNR": (-20.0, -14.0, "right"),
+    "TRB": (18.0, -14.0, "left"),
+    "PGD": (-14.0, 19.0, "right"),
+    "LSJ": (14.0, 19.0, "left"),
+    "KRT": (21.0, 3.0, "left"),
+    "TMT": (18.0, -14.0, "left"),
+    "SRD": (-4.0, -19.0, "center"),
+}
+
+
+def _extract_svg_group_paths(group_id: str) -> list[str]:
+    """Extract normalized SVG path `d` strings from a named group in `_ARCHIPELAGO_ISLANDS_SVG`."""
+    m = re.search(rf'<g id="{re.escape(group_id)}"[^>]*>(.*?)</g>', _ARCHIPELAGO_ISLANDS_SVG, flags=re.S)
+    if not m:
+        return []
+    return [" ".join(d.split()) for d in re.findall(r'd="([^"]+)"', m.group(1))]
+
+
+def _bezier_point_svg(
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+    curve: float,
+    t: float = 0.5,
+) -> tuple[float, float]:
+    """Evaluate a point along the quadratic Bezier curve in SVG viewBox coordinates."""
+    mx, my = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    dx, dy = x1 - x0, y1 - y0
+    norm = math.hypot(dx, dy) or 1.0
+    cx = mx + (-dy / norm) * curve
+    cy = my + (dx / norm) * curve
+    px = (1.0 - t) ** 2 * x0 + 2.0 * (1.0 - t) * t * cx + t**2 * x1
+    py = (1.0 - t) ** 2 * y0 + 2.0 * (1.0 - t) * t * cy + t**2 * y1
+    return round(px, 2), round(py, 2)
+
+
+def _sample_quad_bezier_svg(
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+    curve: float,
+    n: int = 18,
+) -> tuple[list[float], list[float]]:
+    """Sample `n` points along the quadratic Bezier curve between two SVG coordinates."""
+    mx, my = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    dx, dy = x1 - x0, y1 - y0
+    norm = math.hypot(dx, dy) or 1.0
+    cx = mx + (-dy / norm) * curve
+    cy = my + (dx / norm) * curve
+    ts = np.linspace(0.0, 1.0, n)
+    xs = ((1.0 - ts) ** 2 * x0 + 2.0 * (1.0 - ts) * ts * cx + ts**2 * x1).tolist()
+    ys = ((1.0 - ts) ** 2 * y0 + 2.0 * (1.0 - ts) * ts * cy + ts**2 * y1).tolist()
+    return xs, ys
+
+
+def build_manual_simulator_map_figure(
+    dataset: KPNBDataset,
+    manual_routes: dict[str, dict],
+    *,
+    height_px: int = 290,
+) -> go.Figure:
+    """
+    Build a crisp Ocean-styled Plotly archipelago map for the Manual Simulator.
+    Reuses the exact MDS port coordinates, archipelago island polygons, and Bezier route curves
+    from `nusa_map.py`, and attaches clickable route badges (`R1`–`R8`) plus clickable route lines
+    so clicking any route toggles it active/inactive via native `st.plotly_chart(..., on_select="rerun")`.
+    """
+    port_coords_nm, _ = compute_distance_mds_coords(dataset)
+    svg_coords = {p: _nm_to_svg(x, y) for p, (x, y) in port_coords_nm.items()}
+    ts_set = set(dataset.transshipment_ports)
+
+    fig = go.Figure()
+
+    # 1. Archipelago backdrop shapes (graticules, bathymetry shelves, white Indonesian-style islands)
+    shapes: list[dict] = []
+    for gx in (140, 340, 540, 740, 940):
+        shapes.append(
+            dict(
+                type="line",
+                x0=gx,
+                x1=gx,
+                y0=36,
+                y1=524,
+                line=dict(color="rgba(133, 181, 194, 0.24)", width=0.8),
+                layer="below",
+            )
+        )
+    for gy in (120, 280, 440):
+        shapes.append(
+            dict(
+                type="line",
+                x0=0,
+                x1=1000,
+                y0=gy,
+                y1=gy,
+                line=dict(color="rgba(133, 181, 194, 0.24)", width=0.8),
+                layer="below",
+            )
+        )
+    for d_path in _extract_svg_group_paths("bathymetry-shelves"):
+        shapes.append(
+            dict(
+                type="path",
+                path=d_path,
+                fillcolor="rgba(198, 228, 234, 0.62)",
+                line=dict(width=0),
+                layer="below",
+            )
+        )
+    for d_path in _extract_svg_group_paths("bathymetry-inner"):
+        shapes.append(
+            dict(
+                type="path",
+                path=d_path,
+                fillcolor="rgba(216, 239, 243, 0.60)",
+                line=dict(width=0),
+                layer="below",
+            )
+        )
+    for d_path in _extract_svg_group_paths("archipelago-land"):
+        shapes.append(
+            dict(
+                type="path",
+                path=d_path,
+                fillcolor="#FFFFFF",
+                line=dict(color="#A7CFD9", width=1.15),
+                layer="below",
+            )
+        )
+
+    # Subtle outer nautical frame
+    shapes.append(
+        dict(
+            type="rect",
+            x0=0,
+            x1=1000,
+            y0=36,
+            y1=524,
+            line=dict(color="#B7D2DC", width=1.5),
+            fillcolor="rgba(0,0,0,0)",
+            layer="above",
+        )
+    )
+
+    # 2. Inactive candidate routes underneath (dashed slate lines, clickable to activate)
+    route_codes = sorted(dataset.routes.keys())
+    for rcode in route_codes:
+        rstate = manual_routes.get(rcode, {})
+        if bool(rstate.get("active", False)):
+            continue
+        rspec = dataset.routes[rcode]
+        curve = _SVG_ROUTE_CURVE.get(rcode, 0.0)
+        seq_str = " → ".join(rspec.outbound_sequence)
+        xs_all: list[Optional[float]] = []
+        ys_all: list[Optional[float]] = []
+        for idx_leg, (u, w) in enumerate(rspec.outbound_legs):
+            if u not in svg_coords or w not in svg_coords:
+                continue
+            lx, ly = _sample_quad_bezier_svg(*svg_coords[u], *svg_coords[w], curve, n=18)
+            if idx_leg > 0:
+                xs_all.append(None)
+                ys_all.append(None)
+            xs_all.extend(lx)
+            ys_all.extend(ly)
+        if xs_all:
+            fig.add_trace(
+                go.Scatter(
+                    x=xs_all,
+                    y=ys_all,
+                    mode="lines",
+                    line=dict(color="rgba(122, 151, 166, 0.56)", width=1.8, dash="dot"),
+                    customdata=[rcode if v is not None else "" for v in xs_all],
+                    hovertemplate=(
+                        f"<b>{rcode} · Tidak aktif</b><br>"
+                        f"{seq_str}<br>"
+                        f"<span style='color:#83E7DE'>Klik untuk mengaktifkan</span><extra></extra>"
+                    ),
+                    showlegend=False,
+                )
+            )
+
+    # 3. Active routes on top (white halo + crisp Ocean curve, clickable to deactivate)
+    for rcode in route_codes:
+        rstate = manual_routes.get(rcode, {})
+        if not bool(rstate.get("active", False)):
+            continue
+        rspec = dataset.routes[rcode]
+        st_cfg = _MAP_ROUTE_STYLE.get(rcode, {"color": "#22738C", "dash": "", "width": 2.6})
+        color = st_cfg["color"]
+        dash_mode = "dash" if st_cfg.get("dash") else "solid"
+        base_w = float(st_cfg.get("width", 2.6)) + 0.5
+        curve = _SVG_ROUTE_CURVE.get(rcode, 10.0)
+        seq_str = " → ".join(rspec.outbound_sequence)
+        vtype = rstate.get("vessel", rspec.allowed_vessel_types[0])
+        spd = float(rstate.get("speed", 12.0))
+        freq = int(rstate.get("freq", 1))
+        spd_txt = f"{spd:g}".replace(".", ",")
+        cap_teu = dataset.vessels[vtype].capacity_teu if vtype in dataset.vessels else 0
+
+        xs_all = []
+        ys_all = []
+        for idx_leg, (u, w) in enumerate(rspec.outbound_legs):
+            if u not in svg_coords or w not in svg_coords:
+                continue
+            lx, ly = _sample_quad_bezier_svg(*svg_coords[u], *svg_coords[w], curve, n=20)
+            if idx_leg > 0:
+                xs_all.append(None)
+                ys_all.append(None)
+            xs_all.extend(lx)
+            ys_all.extend(ly)
+        if xs_all:
+            # Crisp white halo
+            fig.add_trace(
+                go.Scatter(
+                    x=xs_all,
+                    y=ys_all,
+                    mode="lines",
+                    line=dict(color="rgba(255, 255, 255, 0.80)", width=base_w + 3.0),
+                    hoverinfo="skip",
+                    showlegend=False,
+                )
+            )
+            # Active shipping lane
+            fig.add_trace(
+                go.Scatter(
+                    x=xs_all,
+                    y=ys_all,
+                    mode="lines",
+                    line=dict(color=color, width=base_w, dash=dash_mode),
+                    customdata=[rcode if v is not None else "" for v in xs_all],
+                    hovertemplate=(
+                        f"<b>{rcode} · Aktif</b> ({vtype} · {cap_teu} TEU · {spd_txt} kn · {freq}x/mgg)<br>"
+                        f"{seq_str}<br>"
+                        f"<span style='color:#83E7DE'>Klik untuk menonaktifkan</span><extra></extra>"
+                    ),
+                    showlegend=False,
+                )
+            )
+
+    # 4. Port Pins (Hubs, Branch Ports, 3TP Triangles) — customdata="PORT" so clicks don't toggle routes
+    hub_x, hub_y, hub_txt = [], [], []
+    br_x, br_y, br_txt = [], [], []
+    t3p_x, t3p_y, t3p_txt = [], [], []
+    annotations: list[dict] = [
+        dict(
+            x=152,
+            y=254,
+            text="<i>Selat Semeru</i>",
+            showarrow=False,
+            captureevents=False,
+            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=9.5, color="rgba(109, 155, 170, 0.78)"),
+        ),
+        dict(
+            x=456,
+            y=342,
+            text="<i>LAUT BAHARI</i>",
+            showarrow=False,
+            captureevents=False,
+            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=10.5, color="rgba(93, 143, 158, 0.65)"),
+        ),
+        dict(
+            x=812,
+            y=372,
+            text="<i>LAUT TIMUR RAYA</i>",
+            showarrow=False,
+            captureevents=False,
+            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=9.5, color="rgba(93, 143, 158, 0.65)"),
+        ),
+        dict(
+            x=632,
+            y=466,
+            text="<i>SAMUDRA SELATAN</i>",
+            showarrow=False,
+            captureevents=False,
+            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=9.5, color="rgba(93, 143, 158, 0.62)"),
+        ),
+        dict(
+            x=392,
+            y=110,
+            text="P. BONE",
+            showarrow=False,
+            captureevents=False,
+            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=8.5, color="#8DAAB5"),
+        ),
+        dict(
+            x=706,
+            y=316,
+            text="P. TIMUR",
+            showarrow=False,
+            captureevents=False,
+            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=8.5, color="#8DAAB5"),
+        ),
+        dict(
+            x=956,
+            y=346,
+            text="P. SORINDO",
+            showarrow=False,
+            captureevents=False,
+            font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=8.5, color="#8DAAB5"),
+        ),
+    ]
+
+    for pcode in dataset.port_order:
+        if pcode not in svg_coords:
+            continue
+        port = dataset.ports[pcode]
+        sx, sy = svg_coords[pcode]
+        is_hub = pcode in ts_set
+        is_3tp = bool(port.is_3tp)
+        role_lbl = "Hub transshipment" if is_hub else ("Prioritas 3TP" if is_3tp else "Pelabuhan cabang")
+        hover_txt = f"<b>{pcode}: {port.name}</b><br>{role_lbl}"
+        if is_hub:
+            hub_x.append(sx)
+            hub_y.append(sy)
+            hub_txt.append(hover_txt)
+        else:
+            br_x.append(sx)
+            br_y.append(sy)
+            br_txt.append(hover_txt)
+        if is_3tp:
+            t3p_x.append(sx + 13.0)
+            t3p_y.append(sy + 2.0)
+            t3p_txt.append(f"<b>{pcode}</b> · Pelabuhan prioritas 3TP")
+
+        dx, dy, align = _MANUAL_PORT_LABEL_SHIFT.get(pcode, (0.0, -18.0, "center"))
+        annotations.append(
+            dict(
+                x=sx + dx,
+                y=sy + dy,
+                text=f"<b>{pcode}</b>",
+                showarrow=False,
+                captureevents=False,
+                xanchor=align,
+                yanchor="middle",
+                font=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=10.5, color="#0F2C40"),
+                bgcolor="rgba(255, 255, 255, 0.80)",
+                borderpad=1.5,
+            )
+        )
+
+    if br_x:
+        fig.add_trace(
+            go.Scatter(
+                x=br_x,
+                y=br_y,
+                mode="markers",
+                marker=dict(size=9.5, color="#FFFFFF", line=dict(color="#22738C", width=2.2)),
+                customdata=["PORT"] * len(br_x),
+                text=br_txt,
+                hovertemplate="%{text}<extra></extra>",
+                selected=dict(marker=dict(opacity=1.0)),
+                unselected=dict(marker=dict(opacity=1.0)),
+                showlegend=False,
+            )
+        )
+    if hub_x:
+        fig.add_trace(
+            go.Scatter(
+                x=hub_x,
+                y=hub_y,
+                mode="markers",
+                marker=dict(size=13.5, color="#FFFFFF", line=dict(color="#0F2C40", width=2.6)),
+                customdata=["PORT"] * len(hub_x),
+                text=hub_txt,
+                hovertemplate="%{text}<extra></extra>",
+                selected=dict(marker=dict(opacity=1.0)),
+                unselected=dict(marker=dict(opacity=1.0)),
+                showlegend=False,
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=hub_x,
+                y=hub_y,
+                mode="markers",
+                marker=dict(size=4.8, color="#0F2C40"),
+                hoverinfo="skip",
+                selected=dict(marker=dict(opacity=1.0)),
+                unselected=dict(marker=dict(opacity=1.0)),
+                showlegend=False,
+            )
+        )
+    if t3p_x:
+        fig.add_trace(
+            go.Scatter(
+                x=t3p_x,
+                y=t3p_y,
+                mode="markers",
+                marker=dict(symbol="triangle-up", size=8, color="#D97706", line=dict(color="#FFFFFF", width=1.0)),
+                customdata=["PORT"] * len(t3p_x),
+                text=t3p_txt,
+                hovertemplate="%{text}<extra></extra>",
+                selected=dict(marker=dict(opacity=1.0)),
+                unselected=dict(marker=dict(opacity=1.0)),
+                showlegend=False,
+            )
+        )
+
+    # 5. Interactive Clickable Route Toggle Badges (R1–R8) on the topmost layer
+    act_bx, act_by, act_lbl, act_col, act_cd, act_hov = [], [], [], [], [], []
+    inact_bx, inact_by, inact_lbl, inact_cd, inact_hov = [], [], [], [], []
+
+    for rcode in route_codes:
+        rspec = dataset.routes[rcode]
+        rstate = manual_routes.get(rcode, {})
+        is_act = bool(rstate.get("active", False))
+        curve = _SVG_ROUTE_CURVE.get(rcode, 0.0)
+
+        anchor = _MANUAL_BADGE_ANCHORS.get(rcode)
+        if anchor and (anchor[0], anchor[1]) in rspec.outbound_legs and anchor[0] in svg_coords and anchor[1] in svg_coords:
+            u, w, t_val = anchor
+        elif rspec.outbound_legs:
+            u, w = rspec.outbound_legs[0]
+            t_val = 0.50
+        else:
+            continue
+        bx, by = _bezier_point_svg(*svg_coords[u], *svg_coords[w], curve, t=t_val)
+        seq_str = " → ".join(rspec.outbound_sequence)
+
+        if is_act:
+            vtype = rstate.get("vessel", rspec.allowed_vessel_types[0])
+            spd = float(rstate.get("speed", 12.0))
+            freq = int(rstate.get("freq", 1))
+            spd_txt = f"{spd:g}".replace(".", ",")
+            st_cfg = _MAP_ROUTE_STYLE.get(rcode, {"color": "#22738C"})
+            act_bx.append(bx)
+            act_by.append(by)
+            act_lbl.append(f"<b>{rcode}</b>")
+            act_col.append(st_cfg["color"])
+            act_cd.append(rcode)
+            act_hov.append(
+                f"<b>{rcode} · Aktif</b> (klik untuk nonaktifkan)<br>"
+                f"Kelas {vtype} · {spd_txt} kn · {freq}x/mgg<br>{seq_str}"
+            )
+        else:
+            inact_bx.append(bx)
+            inact_by.append(by)
+            inact_lbl.append(f"<b>{rcode}</b>")
+            inact_cd.append(rcode)
+            inact_hov.append(
+                f"<b>{rcode} · Tidak aktif</b> (klik untuk aktifkan)<br>{seq_str}"
+            )
+
+    if inact_bx:
+        fig.add_trace(
+            go.Scatter(
+                x=inact_bx,
+                y=inact_by,
+                mode="markers+text",
+                text=inact_lbl,
+                textposition="middle center",
+                textfont=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=9.5, color="#4E6778"),
+                marker=dict(
+                    symbol="circle",
+                    size=24,
+                    color="rgba(255, 255, 255, 0.94)",
+                    line=dict(color="#8FAAB8", width=1.6),
+                ),
+                customdata=inact_cd,
+                hovertext=inact_hov,
+                hovertemplate="%{hovertext}<extra></extra>",
+                selected=dict(marker=dict(opacity=1.0)),
+                unselected=dict(marker=dict(opacity=1.0)),
+                showlegend=False,
+            )
+        )
+
+    if act_bx:
+        fig.add_trace(
+            go.Scatter(
+                x=act_bx,
+                y=act_by,
+                mode="markers+text",
+                text=act_lbl,
+                textposition="middle center",
+                textfont=dict(family="Plus Jakarta Sans, Inter, sans-serif", size=10, color="#FFFFFF"),
+                marker=dict(
+                    symbol="circle",
+                    size=27,
+                    color=act_col,
+                    line=dict(color="#FFFFFF", width=2.2),
+                ),
+                customdata=act_cd,
+                hovertext=act_hov,
+                hovertemplate="%{hovertext}<extra></extra>",
+                selected=dict(marker=dict(opacity=1.0)),
+                unselected=dict(marker=dict(opacity=1.0)),
+                showlegend=False,
+            )
+        )
+
+    fig.update_layout(
+        height=height_px,
+        margin=dict(l=0, r=0, t=0, b=0),
+        plot_bgcolor="#DDF0F4",
+        paper_bgcolor="#DDF0F4",
+        shapes=shapes,
+        annotations=annotations,
+        xaxis=dict(range=[0, 1000], visible=False, fixedrange=True, showgrid=False, zeroline=False),
+        yaxis=dict(range=[524, 36], visible=False, fixedrange=True, showgrid=False, zeroline=False),
+        clickmode="event+select",
+        dragmode=False,
+        hovermode="closest",
+        hoverlabel=dict(
+            bgcolor="rgba(15, 44, 64, 0.96)",
+            bordercolor="rgba(131, 231, 222, 0.35)",
+            font=dict(family="Inter, Plus Jakarta Sans, sans-serif", size=12, color="#FFFFFF"),
+        ),
+        showlegend=False,
+    )
+    return fig
+
+
+def render_manual_simulator_live_map(
+    dataset: KPNBDataset,
+    manual_routes: dict[str, dict],
+    *,
+    chart_key: str,
+    height_px: int = 290,
+) -> Optional[str]:
+    """
+    Render the live interactive archipelago map for the Manual Simulator using native
+    Streamlit `st.plotly_chart(..., on_select="rerun", selection_mode="points")`.
+    Returns the clicked route code (`R1`–`R8`) if a route badge or lane was clicked, else `None`.
+    """
+    fig = build_manual_simulator_map_figure(dataset, manual_routes, height_px=height_px)
+    evt = st.plotly_chart(
+        fig,
+        width="stretch",
+        theme=None,
+        key=chart_key,
+        on_select="rerun",
+        selection_mode="points",
+        config={"displayModeBar": False, "scrollZoom": False, "doubleClick": False},
+    )
+
+    n_active = sum(1 for rc in dataset.routes if bool(manual_routes.get(rc, {}).get("active", False)))
+    n_total = len(dataset.routes)
+    tri_svg = '<svg width="9" height="9" viewBox="0 0 12 12" style="vertical-align:-1px;" aria-hidden="true"><polygon points="6,1 11,10 1,10" fill="#D97706"/></svg>'
+    st.markdown(
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 12px;'
+        'padding:4px 2px 8px 2px;font-size:var(--fs-sm);color:#4E6778;">'
+        '<span>Klik label rute (R1–R8) di peta atau centang di bawah untuk mengaktifkan/menonaktifkan rute.</span>'
+        '<span style="display:inline-flex;align-items:center;gap:10px;white-space:nowrap;">'
+        f'<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;border-radius:50%;background:#0F2C40;display:inline-block;"></span>Aktif ({n_active}/{n_total})</span>'
+        '<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;border-radius:50%;background:#FFFFFF;border:1.5px solid #8FAAB8;display:inline-block;"></span>Nonaktif</span>'
+        '<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:9px;height:9px;border-radius:50%;border:2px solid #0F2C40;background:#FFFFFF;display:inline-block;"></span>Hub</span>'
+        f'<span style="display:inline-flex;align-items:center;gap:3px;">{tri_svg} 3TP</span>'
+        '</span></div>',
+        unsafe_allow_html=True,
+    )
+
+    if evt is None:
+        return None
+    sel = evt.get("selection") if isinstance(evt, dict) else getattr(evt, "selection", None)
+    if not sel:
+        return None
+    points = sel.get("points") if isinstance(sel, dict) else getattr(sel, "points", None)
+    if not points:
+        return None
+    for pt in points:
+        cd = pt.get("customdata") if isinstance(pt, dict) else getattr(pt, "customdata", None)
+        if isinstance(cd, (list, tuple)) and cd:
+            cd = cd[0]
+        if isinstance(cd, str) and cd in dataset.routes:
+            return cd
+    return None
+
