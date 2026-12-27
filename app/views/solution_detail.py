@@ -110,6 +110,14 @@ _SOLUTION_DETAIL_CSS = (
     ".nusa-sd-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;background:#F6FAFB;border-top:1px solid #E4EEF2;font-size:var(--fs-sm);color:#4E6778;}"
     ".nusa-sd-legend{display:inline-flex;flex-wrap:wrap;align-items:center;gap:12px;}"
     ".nusa-sd-route-tbl .nusa-port-chip{padding:2px 5px;}"
+    ".nusa-sd-var-list{margin:0;padding:0;}"
+    ".nusa-sd-hub-grid{display:grid;gap:12px;margin:2px 0 0 0;padding:0;width:100%;box-sizing:border-box;}"
+    ".nusa-sd-hub-card{background:#F6FAFB;border:1px solid #DCE7EC;border-radius:10px;padding:12px 14px;min-width:0;box-sizing:border-box;}"
+    "@media (max-width:839px){.nusa-sd-hub-grid{grid-template-columns:1fr!important;}}"
+    "div[data-testid=\"stMarkdownContainer\"]:has(.nusa-sd-var-list),"
+    "div[data-testid=\"stMarkdownContainer\"]:has(.nusa-sd-hub-grid),"
+    "div[data-testid=\"stMarkdownContainer\"]:has(.nusa-sd-wrap),"
+    "div[data-testid=\"stMarkdownContainer\"]:has(.nusa-sd-scroll){margin-bottom:0!important;}"
     "</style>"
 )
 
@@ -1158,24 +1166,28 @@ def render_solution_detail() -> None:
                     )
                     for m in active_sorted
                 )
-                st.markdown(var_h, unsafe_allow_html=True)
+                st.markdown(f'<div class="nusa-sd-var-list">{var_h}</div>', unsafe_allow_html=True)
 
         # Hub transshipment
         with st.container(border=True):
             tot_ts = sum(ev.transship_by_port.values())
             st.markdown(render_card_header("Transshipment di hub", meta=f"{tot_ts:.0f} TEU/mgg dipindah kapal"), unsafe_allow_html=True)
-            h_cols = st.columns(max(1, len(ds.transshipment_ports)))
-            for col, tp in zip(h_cols, ds.transshipment_ports):
+            hub_cards_html: list[str] = []
+            for tp in ds.transshipment_ports:
                 vol = ev.transship_by_port.get(tp, 0.0)
                 lim = ds.ports[tp].transshipment_yard_limit or 1.0
                 pct_u = min(100.0, 100.0 * vol / lim)
                 warn = pct_u >= 92.0
-                col.markdown(
-                    f'<div style="background:#F6FAFB;border:1px solid #DCE7EC;border-radius:10px;padding:12px;">'
+                hub_cards_html.append(
+                    f'<div class="nusa-sd-hub-card">'
                     f'{render_progress_row(tp, f"{vol:.0f} / {lim:.0f} TEU ({pct_u:.0f}%)", pct_u, warn=warn, sub_label=ds.ports[tp].name)}'
-                    f'</div>',
-                    unsafe_allow_html=True,
+                    f'</div>'
                 )
+            n_hubs = max(1, len(ds.transshipment_ports))
+            st.markdown(
+                f'<div class="nusa-sd-hub-grid" style="grid-template-columns:repeat({n_hubs},minmax(0,1fr));">{"".join(hub_cards_html)}</div>',
+                unsafe_allow_html=True,
+            )
 
         # OD Allocation
         with st.container(border=True):
