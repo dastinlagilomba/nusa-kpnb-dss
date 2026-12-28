@@ -535,220 +535,978 @@ def build_comparison_kpi_charts(evals: dict[str, NetworkEvaluation]) -> go.Figur
     return fig
 
 
+_NUSA_FONT = "Plus Jakarta Sans, Inter, sans-serif"
+_NUSA_HOVER = dict(
+    bgcolor="rgba(15, 44, 64, 0.95)",
+    bordercolor="#2FB8B7",
+    align="left",
+    namelength=-1,
+    font=dict(family=_NUSA_FONT, size=11, color="#FFFFFF"),
+)
+
+
+def _fmt_id_chart(val: float, decimals: int = 2) -> str:
+    """Format numeric value with Indonesian thousands (.) and decimal (,) separators."""
+    return f"{val:,.{decimals}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def _empty_nusa_figure(height: int, message: str = "Belum ada data untuk ditampilkan") -> go.Figure:
+    fig = go.Figure()
+    fig.add_annotation(
+        text=message,
+        x=0.5,
+        y=0.5,
+        xref="paper",
+        yref="paper",
+        showarrow=False,
+        font=dict(family=_NUSA_FONT, size=12, color="#64748B"),
+    )
+    fig.update_layout(
+        height=height,
+        margin=dict(l=20, r=20, t=20, b=20),
+        plot_bgcolor="#FFFFFF",
+        paper_bgcolor="#FFFFFF",
+        font=dict(family=_NUSA_FONT, size=11, color="#0F2C40"),
+        xaxis=dict(visible=False),
+        yaxis=dict(visible=False),
+    )
+    return fig
+
+
+def _style_nusa_subplot_titles(fig: go.Figure, size: int = 11) -> None:
+    for ann in fig.layout.annotations:
+        ann.font = dict(family=_NUSA_FONT, size=size, color="#0F2C40")
+
+
+def _short_demand_label(label: str, demand_teu: float) -> str:
+    low = label.lower()
+    if "low" in low or "85" in low:
+        head = "Rendah (85%)"
+    elif "peak" in low or "115" in low:
+        head = "Puncak (115%)"
+    elif "base" in low or "100" in low:
+        head = "Normal (100%)"
+    else:
+        head = label
+    return f"{head}<br>({_fmt_id_chart(demand_teu, 0)} TEU)"
+
+
 def build_scenario_chart(results: list[ScenarioRunResult]) -> go.Figure:
-    """Plot Cost/TEU and Operating Contribution across evaluated scenarios."""
-    valid = [r for r in results if r.evaluation is not None]
+    """Plot Cost/TEU and Kontribusi across evaluated scenarios (Ocean Teal × Golden Sand)."""
+    valid = [r for r in (results or []) if r is not None and r.evaluation is not None]
     if not valid:
-        return go.Figure()
-    names = [f"{r.spec.name}\n({r.mode.replace('_', ' ')})" for r in valid]
+        return _empty_nusa_figure(320, "Belum ada hasil evaluasi skenario")
+
+    def _status_color_and_label(r: ScenarioRunResult) -> tuple[str, str]:
+        ev = r.evaluation
+        if ev.all_kpis_pass:
+            return "#2FB8B7", "Lolos 8/8 KPI"
+        if not r.feasible or not ev.diagnostics.operationally_feasible:
+            return "#B91C1C", "Tak layak"
+        return "#B88B28", "Peringatan KPI"
+
+    names: list[str] = []
+    bar_colors: list[str] = []
+    hover_data: list[list[str]] = []
+    cpts: list[float] = []
+    contribs: list[float] = []
+
+    for r in valid:
+        ev = r.evaluation
+        col, status_lbl = _status_color_and_label(r)
+        short_name = r.spec.name.split(" [")[0]
+        mode_lbl = "Fixed" if r.mode == "fixed_network" else "Re-opt"
+        names.append(f"{short_name}<br>({mode_lbl})")
+        bar_colors.append(col)
+        cpts.append(ev.cost_per_teu_idr_m)
+        con_b = ev.annual_contribution_idr_m / 1000.0
+        contribs.append(con_b)
+        hover_data.append(
+            [
+                r.spec.name,
+                mode_lbl,
+                status_lbl,
+                _fmt_id_chart(ev.cost_per_teu_idr_m, 2),
+                f"{'+' if con_b >= 0 else ''}{_fmt_id_chart(con_b, 2)}",
+            ]
+        )
+
+    bar_text_colors = ["#0F2C40" if col == "#2FB8B7" else "#FFFFFF" for col in bar_colors]
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_trace(
         go.Bar(
-            name="Cost per TEU (Rp M)",
+            name="Cost/TEU (Rp jt)",
             x=names,
-            y=[r.evaluation.cost_per_teu_idr_m for r in valid],
-            marker_color=["#10B981" if r.evaluation.all_kpis_pass else "#B88B28" for r in valid],
-            text=[f"Rp {r.evaluation.cost_per_teu_idr_m:.2f}M" for r in valid],
-            textposition="outside",
+            y=cpts,
+            marker=dict(color=bar_colors, cornerradius=4),
+            text=[_fmt_id_chart(v, 2) for v in cpts],
+            textposition="inside",
+            insidetextanchor="end",
+            textfont=dict(family=_NUSA_FONT, size=10.5, color=bar_text_colors),
+            customdata=hover_data,
+            hovertemplate=(
+                "<b>%{customdata[0]}</b> (%{customdata[1]})<br>"
+                "Status: %{customdata[2]}<br>"
+                "Cost/TEU: <b>Rp %{customdata[3]} jt</b><br>"
+                "Kontribusi: <b>Rp %{customdata[4]} M/thn</b>"
+                "<extra></extra>"
+            ),
+            showlegend=False,
         ),
         secondary_y=False,
     )
+    for lbl, col in (("Lolos 8/8", "#2FB8B7"), ("Peringatan", "#B88B28"), ("Tak layak", "#B91C1C")):
+        fig.add_trace(
+            go.Scatter(
+                x=[None],
+                y=[None],
+                mode="markers",
+                name=lbl,
+                marker=dict(symbol="square", size=9, color=col),
+                hoverinfo="skip",
+            ),
+            secondary_y=False,
+        )
     fig.add_trace(
         go.Scatter(
-            name="Operating Contribution (Rp B)",
+            name="Kontribusi (Rp M/thn)",
             x=names,
-            y=[r.evaluation.annual_contribution_idr_m / 1000.0 for r in valid],
+            y=contribs,
             mode="lines+markers",
-            marker=dict(size=10, color="#0B1F3A"),
-            line=dict(color="#0B1F3A", width=2.5),
+            marker=dict(size=8, color="#0F2C40", line=dict(color="#FFFFFF", width=1.4)),
+            line=dict(color="#0F2C40", width=2.4),
+            customdata=hover_data,
+            hovertemplate=(
+                "<b>%{customdata[0]}</b><br>"
+                "Kontribusi: <b>Rp %{customdata[4]} M/thn</b>"
+                "<extra></extra>"
+            ),
         ),
         secondary_y=True,
     )
-    fig.add_hline(y=12.2, line_dash="dot", line_color="#EF4444", annotation_text="KPI 1 Target (Rp 12.2M)", secondary_y=False)
-    fig.update_yaxes(title_text="Cost per TEU (Rp M/TEU)", secondary_y=False)
-    fig.update_yaxes(title_text="Operating Contribution (Rp B/yr)", secondary_y=True)
+    fig.add_hline(
+        y=12.2,
+        line_dash="dash",
+        line_color="#B91C1C",
+        line_width=1.4,
+        annotation_text="Target KPI 1 (12,2)",
+        annotation_position="top right",
+        annotation_font=dict(family=_NUSA_FONT, size=10, color="#B91C1C"),
+        annotation_bgcolor="rgba(255,255,255,0.88)",
+        secondary_y=False,
+    )
+
+    y1_max = max(max(cpts), 12.2) * 1.24
+    c_min, c_max = min(contribs), max(contribs)
+    c_span = max(c_max - c_min, 20.0)
+    fig.update_yaxes(
+        title_text="Cost/TEU (Rp jt)",
+        title_font=dict(family=_NUSA_FONT, size=11, color="#64748B"),
+        range=[0, y1_max],
+        showgrid=True,
+        gridcolor="#EEF5F7",
+        zeroline=False,
+        tickfont=dict(size=10.5, color="#64748B"),
+        secondary_y=False,
+    )
+    fig.update_yaxes(
+        title_text="Kontribusi (Rp M/thn)",
+        title_font=dict(family=_NUSA_FONT, size=11, color="#64748B"),
+        range=[min(c_min - c_span * 0.22, -5.0 if c_min < 0 else c_min - c_span * 0.18), c_max + c_span * 0.24],
+        showgrid=False,
+        zeroline=c_min < 0,
+        zerolinecolor="#94A3B8",
+        zerolinewidth=1.0,
+        tickfont=dict(size=10.5, color="#64748B"),
+        secondary_y=True,
+    )
+    fig.update_xaxes(showgrid=False, tickfont=dict(size=10, color="#0F2C40"))
     fig.update_layout(
-        height=400,
-        margin=dict(l=30, r=30, t=35, b=60),
+        height=320,
+        margin=dict(l=46, r=48, t=46, b=52),
         plot_bgcolor="#FFFFFF",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        paper_bgcolor="#FFFFFF",
+        font=dict(family=_NUSA_FONT, size=11, color="#0F2C40"),
+        hoverlabel=_NUSA_HOVER,
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.06,
+            xanchor="center",
+            x=0.5,
+            font=dict(family=_NUSA_FONT, size=10.5, color="#0F2C40"),
+            bgcolor="rgba(255,255,255,0)",
+        ),
     )
     return fig
 
 
 def build_demand_scenario_chart(entries) -> go.Figure:
-    """Compare Fixed-Configuration vs Re-Optimized Alt 1 & Alt 2 across Low (85%), Base (100%), Peak (115%)."""
-    labels = [f"{e.label}\n({int(e.total_weekly_demand_teu)} TEU/wk)" for e in entries]
+    """Compare Fixed vs Re-opt #1 & #2 across Low (85%), Base (100%), Peak (115%)."""
+    valid_entries = [e for e in (entries or []) if e is not None]
+    if not valid_entries:
+        return _empty_nusa_figure(250, "Belum ada hasil uji demand")
+
+    labels = [_short_demand_label(e.label, e.total_weekly_demand_teu) for e in valid_entries]
+
+    def _pick_reopt(entry, idx: int):
+        strict = getattr(entry, "reopt_strict_kpi", None)
+        if strict is not None and getattr(strict, "found_count", 0) > idx and len(strict.solutions) > idx:
+            ev = strict.solutions[idx].evaluation
+            if ev is not None:
+                return ev
+        fb = getattr(entry, "reopt_ops_fallback", None)
+        if fb is not None and getattr(fb, "found_count", 0) > idx and len(fb.solutions) > idx:
+            return fb.solutions[idx].evaluation
+        return None
+
+    fixed_evs = [getattr(e, "fixed_eval", None) for e in valid_entries]
+    alt1_evs = [_pick_reopt(e, 0) for e in valid_entries]
+    alt2_evs = [_pick_reopt(e, 1) for e in valid_entries]
+
+    fixed_cpt = [ev.cost_per_teu_idr_m if ev is not None else None for ev in fixed_evs]
+    alt1_cpt = [ev.cost_per_teu_idr_m if ev is not None else None for ev in alt1_evs]
+    alt2_cpt = [ev.cost_per_teu_idr_m if ev is not None else None for ev in alt2_evs]
+
+    fixed_con = [ev.annual_contribution_idr_m / 1000.0 if ev is not None else None for ev in fixed_evs]
+    alt1_con = [ev.annual_contribution_idr_m / 1000.0 if ev is not None else None for ev in alt1_evs]
+    alt2_con = [ev.annual_contribution_idr_m / 1000.0 if ev is not None else None for ev in alt2_evs]
+
     fig = make_subplots(
         rows=1,
         cols=2,
-        subplot_titles=("Cost per TEU (Rp M/TEU, ≤ 12.2)", "Operating Contribution (Rp B/yr)"),
-        horizontal_spacing=0.12,
+        subplot_titles=("Cost/TEU (Rp jt, ≤ 12,20)", "Kontribusi (Rp M/thn)"),
+        horizontal_spacing=0.13,
     )
 
-    fixed_cpt = [e.fixed_eval.cost_per_teu_idr_m for e in entries]
-    fixed_con = [e.fixed_eval.annual_contribution_idr_m / 1000.0 for e in entries]
+    series_spec = (
+        ("Fixed", "#94A3B8", fixed_cpt, fixed_con),
+        ("Re-opt #1", "#2FB8B7", alt1_cpt, alt1_con),
+        ("Re-opt #2", "#0F2C40", alt2_cpt, alt2_con),
+    )
+    for idx, (s_name, col, cpt_vals, con_vals) in enumerate(series_spec):
+        fig.add_trace(
+            go.Bar(
+                name=s_name,
+                x=labels,
+                y=cpt_vals,
+                marker=dict(color=col, cornerradius=3),
+                legendgroup=s_name,
+                hovertemplate=f"<b>%{{x}}</b><br>{s_name}: Rp %{{y:.2f}} jt/TEU<extra></extra>",
+            ),
+            row=1,
+            col=1,
+        )
+        fig.add_trace(
+            go.Bar(
+                name=s_name,
+                x=labels,
+                y=con_vals,
+                marker=dict(color=col, cornerradius=3),
+                legendgroup=s_name,
+                showlegend=False,
+                hovertemplate=f"<b>%{{x}}</b><br>{s_name}: Rp %{{y:.2f}} M/thn<extra></extra>",
+            ),
+            row=1,
+            col=2,
+        )
 
-    alt1_ev = [
-        (e.reopt_strict_kpi.solutions[0].evaluation if e.reopt_strict_kpi.found_count >= 1
-         else (e.reopt_ops_fallback.solutions[0].evaluation if e.reopt_ops_fallback and e.reopt_ops_fallback.found_count >= 1 else None))
-        for e in entries
-    ]
-    alt2_ev = [
-        (e.reopt_strict_kpi.solutions[1].evaluation if e.reopt_strict_kpi.found_count >= 2
-         else (e.reopt_ops_fallback.solutions[1].evaluation if e.reopt_ops_fallback and e.reopt_ops_fallback.found_count >= 2 else None))
-        for e in entries
-    ]
+    fig.add_hline(
+        y=12.2,
+        line_dash="dot",
+        line_color="#B91C1C",
+        line_width=1.4,
+        annotation_text="12,20",
+        annotation_position="top right",
+        annotation_font=dict(family=_NUSA_FONT, size=10, color="#B91C1C"),
+        annotation_bgcolor="rgba(255,255,255,0.88)",
+        row=1,
+        col=1,
+    )
+    fig.add_hline(y=0.0, line_dash="solid", line_color="#64748B", line_width=1.0, row=1, col=2)
 
-    fig.add_trace(go.Bar(name="Fixed Base Config", x=labels, y=fixed_cpt, marker_color="#94A3B8"), row=1, col=1)
-    fig.add_trace(go.Bar(name="Re-Optimized Alt 1", x=labels, y=[x.cost_per_teu_idr_m if x else None for x in alt1_ev], marker_color="#0D9488"), row=1, col=1)
-    fig.add_trace(go.Bar(name="Re-Optimized Alt 2", x=labels, y=[x.cost_per_teu_idr_m if x else None for x in alt2_ev], marker_color="#0B1F3A"), row=1, col=1)
-    fig.add_hline(y=12.2, line_dash="dot", line_color="#EF4444", row=1, col=1)
+    all_cpt = [v for v in (fixed_cpt + alt1_cpt + alt2_cpt) if v is not None]
+    y1_max = max(max(all_cpt) if all_cpt else 12.2, 12.2) * 1.24
 
-    fig.add_trace(go.Bar(name="Fixed Base Config", x=labels, y=fixed_con, marker_color="#94A3B8", showlegend=False), row=1, col=2)
-    fig.add_trace(go.Bar(name="Re-Optimized Alt 1", x=labels, y=[x.annual_contribution_idr_m / 1000.0 if x else None for x in alt1_ev], marker_color="#0D9488", showlegend=False), row=1, col=2)
-    fig.add_trace(go.Bar(name="Re-Optimized Alt 2", x=labels, y=[x.annual_contribution_idr_m / 1000.0 if x else None for x in alt2_ev], marker_color="#0B1F3A", showlegend=False), row=1, col=2)
-    fig.add_hline(y=0.0, line_dash="solid", line_color="#64748B", line_width=1, row=1, col=2)
-
+    fig.update_yaxes(
+        title_text="Rp jt/TEU",
+        title_font=dict(size=10.5, color="#64748B"),
+        range=[0, y1_max],
+        showgrid=True,
+        gridcolor="#EEF5F7",
+        zeroline=False,
+        tickfont=dict(size=10, color="#64748B"),
+        row=1,
+        col=1,
+    )
+    fig.update_yaxes(
+        title_text="Rp M/thn",
+        title_font=dict(size=10.5, color="#64748B"),
+        showgrid=True,
+        gridcolor="#EEF5F7",
+        zeroline=False,
+        tickfont=dict(size=10, color="#64748B"),
+        row=1,
+        col=2,
+    )
+    fig.update_xaxes(showgrid=False, tickfont=dict(size=10, color="#0F2C40"))
+    _style_nusa_subplot_titles(fig, size=11)
     fig.update_layout(
         barmode="group",
-        height=390,
-        margin=dict(l=30, r=20, t=45, b=40),
+        height=250,
+        margin=dict(l=44, r=14, t=58, b=38),
         plot_bgcolor="#FFFFFF",
-        legend=dict(orientation="h", yanchor="bottom", y=1.08, xanchor="left", x=0),
+        paper_bgcolor="#FFFFFF",
+        font=dict(family=_NUSA_FONT, size=11, color="#0F2C40"),
+        hoverlabel=_NUSA_HOVER,
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.18,
+            xanchor="center",
+            x=0.5,
+            font=dict(family=_NUSA_FONT, size=10.5, color="#0F2C40"),
+            bgcolor="rgba(255,255,255,0)",
+        ),
     )
     return fig
 
 
 def build_fuel_sensitivity_chart(report) -> go.Figure:
-    """Plot Fixed-Configuration vs Re-Optimized Annual Cost and Cost/TEU with exact threshold lines."""
-    prices = [pt.fuel_price_idr_m for pt in report.points]
-    fix_cost = [pt.fixed_eval.annual_total_cost_idr_m / 1000.0 for pt in report.points]
-    re_cost = [pt.reopt_result.evaluation.annual_total_cost_idr_m / 1000.0 if pt.reopt_result.evaluation else None for pt in report.points]
-    fix_cpt = [pt.fixed_eval.cost_per_teu_idr_m for pt in report.points]
-    re_cpt = [pt.reopt_result.evaluation.cost_per_teu_idr_m if pt.reopt_result.evaluation else None for pt in report.points]
+    """Plot Fixed vs Re-opt Biaya Tahunan and Cost/TEU with exact threshold markers."""
+    points = list(getattr(report, "points", ()) or ()) if report is not None else []
+    if not points:
+        return _empty_nusa_figure(265, "Belum ada data sensitivitas harga BBM")
+
+    prices = [pt.fuel_price_idr_m for pt in points]
+    fix_cost = [
+        pt.fixed_eval.annual_total_cost_idr_m / 1000.0 if getattr(pt, "fixed_eval", None) is not None else None
+        for pt in points
+    ]
+    re_cost = [
+        pt.reopt_result.evaluation.annual_total_cost_idr_m / 1000.0
+        if getattr(pt, "reopt_result", None) is not None and pt.reopt_result.evaluation is not None
+        else None
+        for pt in points
+    ]
+    fix_cpt = [
+        pt.fixed_eval.cost_per_teu_idr_m if getattr(pt, "fixed_eval", None) is not None else None
+        for pt in points
+    ]
+    re_cpt = [
+        pt.reopt_result.evaluation.cost_per_teu_idr_m
+        if getattr(pt, "reopt_result", None) is not None and pt.reopt_result.evaluation is not None
+        else None
+        for pt in points
+    ]
 
     fig = make_subplots(
         rows=1,
         cols=2,
-        subplot_titles=("Annual Operating Cost (Rp B, ≤ 489B)", "Cost per TEU (Rp M/TEU, ≤ 12.2M)"),
-        horizontal_spacing=0.12,
+        subplot_titles=("Biaya Tahunan (Rp M, ≤ 489)", "Cost/TEU (Rp jt, ≤ 12,2)"),
+        horizontal_spacing=0.13,
     )
     fig.add_trace(
-        go.Scatter(name="Fixed Recommended Config", x=prices, y=fix_cost, mode="lines+markers", line=dict(color="#64748B", width=2.5, dash="dash"), marker=dict(size=8)),
-        row=1, col=1,
+        go.Scatter(
+            name="Fixed",
+            x=prices,
+            y=fix_cost,
+            mode="lines+markers",
+            line=dict(color="#64748B", width=2.2, dash="dash"),
+            marker=dict(size=6, color="#64748B"),
+            legendgroup="fixed",
+            hovertemplate="Fixed: Rp %{y:.1f} M/thn<extra></extra>",
+        ),
+        row=1,
+        col=1,
     )
     fig.add_trace(
-        go.Scatter(name="Re-Optimized MILP", x=prices, y=re_cost, mode="lines+markers", line=dict(color="#0D9488", width=3), marker=dict(size=8, symbol="diamond")),
-        row=1, col=1,
+        go.Scatter(
+            name="Re-opt",
+            x=prices,
+            y=re_cost,
+            mode="lines+markers",
+            line=dict(color="#2FB8B7", width=2.6),
+            marker=dict(size=7, symbol="diamond", color="#2FB8B7", line=dict(color="#FFFFFF", width=1.0)),
+            legendgroup="reopt",
+            hovertemplate="Re-opt: Rp %{y:.1f} M/thn<extra></extra>",
+        ),
+        row=1,
+        col=1,
     )
-    fig.add_hline(y=489.0, line_dash="dot", line_color="#EF4444", annotation_text="KPI 2 Max (489B)", row=1, col=1)
-    fig.add_vline(x=report.thresholds.max_kpi_compliant_price_low, line_dash="dashdot", line_color="#B88B28", annotation_text=f"Max KPI-OK (~{report.thresholds.max_kpi_compliant_price_low:.2f})", row=1, col=1)
+    fig.add_hline(
+        y=489.0,
+        line_dash="dot",
+        line_color="#B91C1C",
+        line_width=1.4,
+        annotation_text="Batas 489",
+        annotation_position="top left",
+        annotation_font=dict(family=_NUSA_FONT, size=9.5, color="#B91C1C"),
+        annotation_bgcolor="rgba(255,255,255,0.88)",
+        row=1,
+        col=1,
+    )
+
+    th = getattr(report, "thresholds", None)
+    max_ok_p = getattr(th, "max_kpi_compliant_price_low", None) if th is not None else None
+    if max_ok_p is not None:
+        fig.add_vline(
+            x=max_ok_p,
+            line_dash="dashdot",
+            line_color="#B88B28",
+            line_width=1.5,
+            annotation_text=f"Batas 8 KPI ({_fmt_id_chart(max_ok_p, 2)})",
+            annotation_position="bottom right",
+            annotation_font=dict(family=_NUSA_FONT, size=9.5, color="#B88B28"),
+            annotation_bgcolor="rgba(255,255,255,0.90)",
+            row=1,
+            col=1,
+        )
 
     fig.add_trace(
-        go.Scatter(name="Fixed Recommended Config", x=prices, y=fix_cpt, mode="lines+markers", line=dict(color="#64748B", width=2.5, dash="dash"), marker=dict(size=8), showlegend=False),
-        row=1, col=2,
+        go.Scatter(
+            name="Fixed",
+            x=prices,
+            y=fix_cpt,
+            mode="lines+markers",
+            line=dict(color="#64748B", width=2.2, dash="dash"),
+            marker=dict(size=6, color="#64748B"),
+            legendgroup="fixed",
+            showlegend=False,
+            hovertemplate="Fixed: Rp %{y:.2f} jt/TEU<extra></extra>",
+        ),
+        row=1,
+        col=2,
     )
     fig.add_trace(
-        go.Scatter(name="Re-Optimized MILP", x=prices, y=re_cpt, mode="lines+markers", line=dict(color="#0D9488", width=3), marker=dict(size=8, symbol="diamond"), showlegend=False),
-        row=1, col=2,
+        go.Scatter(
+            name="Re-opt",
+            x=prices,
+            y=re_cpt,
+            mode="lines+markers",
+            line=dict(color="#2FB8B7", width=2.6),
+            marker=dict(size=7, symbol="diamond", color="#2FB8B7", line=dict(color="#FFFFFF", width=1.0)),
+            legendgroup="reopt",
+            showlegend=False,
+            hovertemplate="Re-opt: Rp %{y:.2f} jt/TEU<extra></extra>",
+        ),
+        row=1,
+        col=2,
     )
-    fig.add_hline(y=12.2, line_dash="dot", line_color="#EF4444", annotation_text="KPI 1 Max (12.2M)", row=1, col=2)
-    fig.add_vline(x=report.thresholds.fixed_violates_kpi2_price, line_dash="dot", line_color="#DC2626", annotation_text=f"Fixed KPI2 Breach ({report.thresholds.fixed_violates_kpi2_price:.2f})", row=1, col=2)
+    fig.add_hline(
+        y=12.2,
+        line_dash="dot",
+        line_color="#B91C1C",
+        line_width=1.4,
+        annotation_text="Batas 12,2",
+        annotation_position="top left",
+        annotation_font=dict(family=_NUSA_FONT, size=9.5, color="#B91C1C"),
+        annotation_bgcolor="rgba(255,255,255,0.88)",
+        row=1,
+        col=2,
+    )
 
-    fig.update_xaxes(title_text="Fuel Price (Rp M / ton)", row=1, col=1)
-    fig.update_xaxes(title_text="Fuel Price (Rp M / ton)", row=1, col=2)
+    fix_kpi2_p = getattr(th, "fixed_violates_kpi2_price", None) if th is not None else None
+    if fix_kpi2_p is not None:
+        fig.add_vline(
+            x=fix_kpi2_p,
+            line_dash="dot",
+            line_color="#B91C1C",
+            line_width=1.5,
+            annotation_text=f"KPI 2 gagal ({_fmt_id_chart(fix_kpi2_p, 2)})",
+            annotation_position="bottom left",
+            annotation_font=dict(family=_NUSA_FONT, size=9.5, color="#B91C1C"),
+            annotation_bgcolor="rgba(255,255,255,0.90)",
+            row=1,
+            col=2,
+        )
+
+    fig.update_xaxes(
+        title_text="Harga BBM (Rp jt/t)",
+        title_font=dict(size=10.5, color="#64748B"),
+        showgrid=False,
+        tickfont=dict(size=10, color="#64748B"),
+        row=1,
+        col=1,
+    )
+    fig.update_xaxes(
+        title_text="Harga BBM (Rp jt/t)",
+        title_font=dict(size=10.5, color="#64748B"),
+        showgrid=False,
+        tickfont=dict(size=10, color="#64748B"),
+        row=1,
+        col=2,
+    )
+    fig.update_yaxes(
+        title_text="Rp M/thn",
+        title_font=dict(size=10.5, color="#64748B"),
+        showgrid=True,
+        gridcolor="#EEF5F7",
+        tickfont=dict(size=10, color="#64748B"),
+        row=1,
+        col=1,
+    )
+    fig.update_yaxes(
+        title_text="Rp jt/TEU",
+        title_font=dict(size=10.5, color="#64748B"),
+        showgrid=True,
+        gridcolor="#EEF5F7",
+        tickfont=dict(size=10, color="#64748B"),
+        row=1,
+        col=2,
+    )
+    _style_nusa_subplot_titles(fig, size=11)
     fig.update_layout(
-        height=400,
-        margin=dict(l=30, r=20, t=45, b=45),
+        height=265,
+        margin=dict(l=46, r=16, t=58, b=44),
         plot_bgcolor="#FFFFFF",
-        legend=dict(orientation="h", yanchor="bottom", y=1.08, xanchor="left", x=0),
+        paper_bgcolor="#FFFFFF",
+        font=dict(family=_NUSA_FONT, size=11, color="#0F2C40"),
+        hovermode="x unified",
+        hoverlabel=_NUSA_HOVER,
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.18,
+            xanchor="center",
+            x=0.5,
+            font=dict(family=_NUSA_FONT, size=10.5, color="#0F2C40"),
+            bgcolor="rgba(255,255,255,0)",
+        ),
     )
     return fig
 
 
 def build_return_cargo_chart(report) -> go.Figure:
-    """Compare Base vs Fixed (+50% Return) vs Re-Optimized Alt 1 & Alt 2 (+50% Return)."""
-    series = [
-        ("Base Case (100%)", report.base_recommended_eval),
-        ("Fixed Config (+50% Return)", report.fixed_under_return_plus50_eval),
-    ]
-    if report.reopt_top2.found_count >= 1 and report.reopt_top2.solutions[0].evaluation:
-        series.append(("Re-Opt Alt 1 (+50% Return)", report.reopt_top2.solutions[0].evaluation))
-    if report.reopt_top2.found_count >= 2 and report.reopt_top2.solutions[1].evaluation:
-        series.append(("Re-Opt Alt 2 (+50% Return)", report.reopt_top2.solutions[1].evaluation))
+    """Compare Dasar vs Fixed (+50%) vs Re-opt #1 & #2 (+50%) untuk muatan arah balik."""
+    if report is None:
+        return _empty_nusa_figure(250, "Belum ada hasil uji muatan arah balik")
+
+    series: list[tuple[str, NetworkEvaluation]] = []
+    base_ev = getattr(report, "base_recommended_eval", None)
+    if base_ev is not None:
+        series.append(("Dasar<br>(100%)", base_ev))
+    fix_ev = getattr(report, "fixed_under_return_plus50_eval", None)
+    if fix_ev is not None:
+        series.append(("Fixed<br>(+50%)", fix_ev))
+    reopt_top2 = getattr(report, "reopt_top2", None)
+    if reopt_top2 is not None and getattr(reopt_top2, "solutions", None):
+        for idx, lbl in ((0, "Re-opt #1<br>(+50%)"), (1, "Re-opt #2<br>(+50%)")):
+            if getattr(reopt_top2, "found_count", 0) > idx and len(reopt_top2.solutions) > idx:
+                ev_s = reopt_top2.solutions[idx].evaluation
+                if ev_s is not None:
+                    series.append((lbl, ev_s))
+
+    if not series:
+        return _empty_nusa_figure(250, "Belum ada hasil evaluasi muatan balik")
 
     names = [s[0] for s in series]
+    tot_util = [e.total_slot_util_pct for _, e in series]
+    ret_util = [e.return_slot_util_pct for _, e in series]
+    cpts = [e.cost_per_teu_idr_m for _, e in series]
+    cons = [e.annual_contribution_idr_m / 1000.0 for _, e in series]
+
     fig = make_subplots(
         rows=1,
         cols=2,
-        subplot_titles=("Slot Utilization: Total & Return (%)", "Cost/TEU (Rp M) & Operating Contribution (Rp B)"),
+        subplot_titles=("Utilisasi Slot (%)", "Cost/TEU & Kontribusi"),
         specs=[[{"secondary_y": False}, {"secondary_y": True}]],
         horizontal_spacing=0.14,
     )
-    fig.add_trace(go.Bar(name="Total Slot Util %", x=names, y=[e.total_slot_util_pct for _, e in series], marker_color="#0B1F3A"), row=1, col=1)
-    fig.add_trace(go.Bar(name="Return Slot Util %", x=names, y=[e.return_slot_util_pct for _, e in series], marker_color="#0D9488"), row=1, col=1)
-
-    fig.add_trace(go.Bar(name="Cost/TEU (Rp M)", x=names, y=[e.cost_per_teu_idr_m for _, e in series], marker_color="#2563EB"), row=1, col=2, secondary_y=False)
     fig.add_trace(
-        go.Scatter(name="Contribution (Rp B)", x=names, y=[e.annual_contribution_idr_m / 1000.0 for _, e in series], mode="lines+markers+text", text=[f"+Rp {e.annual_contribution_idr_m/1000:.1f}B" for _, e in series], textposition="top center", line=dict(color="#10B981", width=3), marker=dict(size=10)),
-        row=1, col=2, secondary_y=True,
+        go.Bar(
+            name="Slot total",
+            x=names,
+            y=tot_util,
+            marker=dict(color="#0F2C40", cornerradius=3),
+            hovertemplate="<b>%{x}</b><br>Slot total: %{y:.1f}%<extra></extra>",
+        ),
+        row=1,
+        col=1,
     )
-    fig.update_yaxes(title_text="% Utilization", row=1, col=1)
-    fig.update_yaxes(title_text="Cost / TEU (Rp M)", row=1, col=2, secondary_y=False)
-    fig.update_yaxes(title_text="Contribution (Rp B/yr)", row=1, col=2, secondary_y=True)
+    fig.add_trace(
+        go.Bar(
+            name="Arah balik",
+            x=names,
+            y=ret_util,
+            marker=dict(color="#2FB8B7", cornerradius=3),
+            hovertemplate="<b>%{x}</b><br>Arah balik: %{y:.1f}%<extra></extra>",
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Bar(
+            name="Cost/TEU (Rp jt)",
+            x=names,
+            y=cpts,
+            marker=dict(color="#22738C", cornerradius=3),
+            hovertemplate="<b>%{x}</b><br>Cost/TEU: Rp %{y:.2f} jt<extra></extra>",
+        ),
+        row=1,
+        col=2,
+        secondary_y=False,
+    )
+    fig.add_trace(
+        go.Scatter(
+            name="Kontribusi (Rp M)",
+            x=names,
+            y=cons,
+            mode="lines+markers+text",
+            text=[f"{'+' if v >= 0 else ''}{_fmt_id_chart(v, 1)}" for v in cons],
+            textposition="top center",
+            textfont=dict(family=_NUSA_FONT, size=9.5, color="#B88B28"),
+            line=dict(color="#B88B28", width=2.5),
+            marker=dict(size=8, color="#B88B28", line=dict(color="#FFFFFF", width=1.4)),
+            hovertemplate="<b>%{x}</b><br>Kontribusi: Rp %{y:.2f} M/thn<extra></extra>",
+        ),
+        row=1,
+        col=2,
+        secondary_y=True,
+    )
+
+    u_max = max(max(tot_util + ret_util), 45.0) * 1.20
+    c_min, c_max = min(cons), max(cons)
+    c_span = max(c_max - c_min, 20.0)
+    fig.update_yaxes(
+        range=[0, u_max],
+        ticksuffix="%",
+        showgrid=True,
+        gridcolor="#EEF5F7",
+        tickfont=dict(size=10, color="#64748B"),
+        row=1,
+        col=1,
+    )
+    fig.update_yaxes(
+        title_text="Rp jt/TEU",
+        title_font=dict(size=10, color="#64748B"),
+        range=[0, max(max(cpts), 12.2) * 1.24],
+        showgrid=True,
+        gridcolor="#EEF5F7",
+        tickfont=dict(size=10, color="#64748B"),
+        row=1,
+        col=2,
+        secondary_y=False,
+    )
+    fig.update_yaxes(
+        title_text="Rp M/thn",
+        title_font=dict(size=10, color="#64748B"),
+        range=[min(c_min - c_span * 0.25, 0.0), c_max + c_span * 0.35],
+        showgrid=False,
+        tickfont=dict(size=10, color="#64748B"),
+        row=1,
+        col=2,
+        secondary_y=True,
+    )
+    fig.update_xaxes(showgrid=False, tickfont=dict(size=9.5, color="#0F2C40"))
+    _style_nusa_subplot_titles(fig, size=11)
     fig.update_layout(
         barmode="group",
-        height=390,
-        margin=dict(l=30, r=30, t=45, b=50),
+        height=250,
+        margin=dict(l=40, r=44, t=58, b=38),
         plot_bgcolor="#FFFFFF",
-        legend=dict(orientation="h", yanchor="bottom", y=1.08, xanchor="left", x=0),
+        paper_bgcolor="#FFFFFF",
+        font=dict(family=_NUSA_FONT, size=11, color="#0F2C40"),
+        hoverlabel=_NUSA_HOVER,
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.18,
+            xanchor="center",
+            x=0.5,
+            font=dict(family=_NUSA_FONT, size=10, color="#0F2C40"),
+            bgcolor="rgba(255,255,255,0)",
+        ),
     )
     return fig
 
 
 def build_transit_sensitivity_chart(report) -> go.Figure:
-    """Plot Re-Optimized Cost/TEU, Annual Cost, and CO2 escalation across 14.5 -> 13 -> 12 -> 11 days."""
-    labels = [f"≤ {e.max_transit_days:.1f} d" for e in report.entries]
-    re_cpt = [e.reopt_result.evaluation.cost_per_teu_idr_m if e.reopt_result.evaluation else None for e in report.entries]
-    re_co2 = [e.reopt_result.evaluation.annual_co2_ton if e.reopt_result.evaluation else None for e in report.entries]
-    bar_cols = ["#0D9488" if e.reopt_strict_feasible else "#EF4444" for e in report.entries]
+    """Plot Re-opt Cost/TEU dan emisi CO2 pada batas transit 14,5 -> 13 -> 12 -> 11 hari."""
+    entries = list(getattr(report, "entries", ()) or ()) if report is not None else []
+    if not entries:
+        return _empty_nusa_figure(250, "Belum ada hasil uji batas transit")
 
+    labels = [f"≤ {_fmt_id_chart(e.max_transit_days, 1)} hr" for e in entries]
+    re_cpt: list[Optional[float]] = []
+    re_co2: list[Optional[float]] = []
+    bar_cols: list[str] = []
+    bar_texts: list[str] = []
+    status_notes: list[str] = []
+
+    for e in entries:
+        ev = e.reopt_result.evaluation if getattr(e, "reopt_result", None) is not None else None
+        cpt = ev.cost_per_teu_idr_m if ev is not None else None
+        co2 = ev.annual_co2_ton if ev is not None else None
+        re_cpt.append(cpt)
+        re_co2.append(co2)
+        if not e.reopt_strict_feasible or ev is None:
+            bar_cols.append("#B91C1C")
+            status_notes.append("Tak layak (KPI/fisik)")
+        elif e.speed_changed_vs_base:
+            bar_cols.append("#B88B28")
+            status_notes.append("Layak ketat (naik laju)")
+        else:
+            bar_cols.append("#2FB8B7")
+            status_notes.append("Layak (laju sama)")
+        bar_texts.append(_fmt_id_chart(cpt, 2) if cpt is not None else "")
+
+    bar_text_colors = ["#0F2C40" if col == "#2FB8B7" else "#FFFFFF" for col in bar_cols]
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_trace(
         go.Bar(
-            name="Re-Optimized Cost/TEU (Rp M)",
+            name="Cost/TEU Re-opt",
             x=labels,
             y=re_cpt,
-            marker_color=bar_cols,
-            text=[f"Rp {v:.2f}M" if v else "Infeas" for v in re_cpt],
-            textposition="outside",
+            marker=dict(color=bar_cols, cornerradius=4),
+            text=bar_texts,
+            textposition="inside",
+            insidetextanchor="end",
+            textfont=dict(family=_NUSA_FONT, size=10, color=bar_text_colors),
+            customdata=status_notes,
+            hovertemplate=(
+                "<b>%{x}</b><br>"
+                "Status: %{customdata}<br>"
+                "Cost/TEU: <b>Rp %{y:.2f} jt</b>"
+                "<extra></extra>"
+            ),
+            showlegend=False,
         ),
         secondary_y=False,
     )
-    fig.add_trace(
-        go.Scatter(
-            name="Annual CO₂ Emissions (ton/yr)",
-            x=labels,
-            y=re_co2,
-            mode="lines+markers+text",
-            text=[f"{v:,.0f} t" if v else "" for v in re_co2],
-            textposition="top center",
-            line=dict(color="#0B1F3A", width=3),
-            marker=dict(size=10, symbol="diamond"),
-        ),
-        secondary_y=True,
+    for lbl, col in (("Layak", "#2FB8B7"), ("Naik laju", "#B88B28"), ("Tak layak", "#B91C1C")):
+        fig.add_trace(
+            go.Scatter(
+                x=[None],
+                y=[None],
+                mode="markers",
+                name=lbl,
+                marker=dict(symbol="square", size=9, color=col),
+                hoverinfo="skip",
+            ),
+            secondary_y=False,
+        )
+
+    valid_co2 = [v for v in re_co2 if v is not None]
+    y2_low: Optional[float] = None
+    y2_high: Optional[float] = None
+    if valid_co2:
+        co2_min, co2_max = min(valid_co2), max(valid_co2)
+        co2_span = max(co2_max - co2_min, 8000.0)
+        y2_low = max(0.0, co2_min - co2_span * 0.42)
+        y2_high = co2_max + co2_span * 1.25
+        y2_range = max(y2_high - y2_low, 1.0)
+        fig.add_trace(
+            go.Scatter(
+                name="Emisi CO₂ (t/thn)",
+                x=labels,
+                y=re_co2,
+                mode="lines+markers",
+                line=dict(color="#0F2C40", width=2.4),
+                marker=dict(size=7.5, symbol="diamond", color="#0F2C40", line=dict(color="#FFFFFF", width=1.2)),
+                hovertemplate="<b>%{x}</b><br>Emisi CO₂: <b>%{y:,.0f} ton/thn</b><extra></extra>",
+            ),
+            secondary_y=True,
+        )
+        for lbl, v in zip(labels, re_co2):
+            if v is None:
+                continue
+            norm_y = (v - y2_low) / y2_range
+            fig.add_annotation(
+                x=lbl,
+                y=v,
+                yref="y2",
+                text=f"{_fmt_id_chart(v / 1000.0, 1)} rb",
+                showarrow=False,
+                yshift=-18 if norm_y > 0.35 else 18,
+                font=dict(family=_NUSA_FONT, size=9.5, color="#0F2C40"),
+                bgcolor="rgba(255,255,255,0.92)",
+                bordercolor="rgba(15,44,64,0.18)",
+                borderwidth=1,
+                borderpad=2,
+            )
+
+    fig.add_hline(
+        y=12.2,
+        line_dash="dot",
+        line_color="#B91C1C",
+        line_width=1.4,
+        annotation_text="KPI 1: 12,2",
+        annotation_position="top left",
+        annotation_font=dict(family=_NUSA_FONT, size=9.5, color="#B91C1C"),
+        annotation_bgcolor="rgba(255,255,255,0.88)",
+        secondary_y=False,
     )
-    fig.add_hline(y=12.2, line_dash="dot", line_color="#EF4444", annotation_text="KPI 1 Target (Rp 12.2M)", secondary_y=False)
-    fig.update_yaxes(title_text="Cost per TEU (Rp M/TEU)", secondary_y=False)
-    fig.update_yaxes(title_text="Annual CO₂ Emissions (ton/yr)", secondary_y=True)
+
+    valid_cpt = [v for v in re_cpt if v is not None]
+    y1_max = max(max(valid_cpt) if valid_cpt else 12.2, 12.2) * 1.24
+    for lbl, cpt in zip(labels, re_cpt):
+        if cpt is None:
+            fig.add_annotation(
+                x=lbl,
+                y=y1_max * 0.14,
+                text="Tak layak",
+                showarrow=False,
+                font=dict(family=_NUSA_FONT, size=10, color="#B91C1C"),
+                bgcolor="rgba(185,28,28,0.08)",
+                bordercolor="#B91C1C",
+                borderwidth=1,
+                borderpad=3,
+            )
+
+    fig.update_yaxes(
+        title_text="Cost/TEU (Rp jt)",
+        title_font=dict(size=10.5, color="#64748B"),
+        range=[0, y1_max],
+        showgrid=True,
+        gridcolor="#EEF5F7",
+        zeroline=False,
+        tickfont=dict(size=10, color="#64748B"),
+        secondary_y=False,
+    )
+    if valid_co2 and y2_low is not None and y2_high is not None:
+        fig.update_yaxes(
+            title_text="Emisi CO₂ (t/thn)",
+            title_font=dict(size=10.5, color="#64748B"),
+            range=[y2_low, y2_high],
+            showgrid=False,
+            tickfont=dict(size=10, color="#64748B"),
+            secondary_y=True,
+        )
+    else:
+        fig.update_yaxes(showgrid=False, showticklabels=False, secondary_y=True)
+
+    fig.update_xaxes(showgrid=False, tickfont=dict(size=10, color="#0F2C40"))
     fig.update_layout(
-        height=400,
-        margin=dict(l=30, r=30, t=35, b=40),
+        height=250,
+        margin=dict(l=46, r=52, t=44, b=34),
         plot_bgcolor="#FFFFFF",
-        legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="left", x=0),
+        paper_bgcolor="#FFFFFF",
+        font=dict(family=_NUSA_FONT, size=11, color="#0F2C40"),
+        hoverlabel=_NUSA_HOVER,
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.06,
+            xanchor="center",
+            x=0.5,
+            font=dict(family=_NUSA_FONT, size=10, color="#0F2C40"),
+            bgcolor="rgba(255,255,255,0)",
+        ),
     )
     return fig
+
+
+def build_vessel_fuel_curve_chart(
+    dataset: KPNBDataset,
+    show_co2: bool = False,
+    height: int = 260,
+) -> go.Figure:
+    """Plot kurva konsumsi BBM laut (atau emisi CO2) terhadap kecepatan kapal per kelas S/M/L."""
+    if dataset is None or not getattr(dataset, "vessels", None):
+        return _empty_nusa_figure(height, "Data armada tidak tersedia")
+
+    alpha = dataset.params.speed_fuel_exponent
+    factor = dataset.params.co2_emission_factor_ton_per_ton if show_co2 else 1.0
+    unit_short = "t CO₂/hr" if show_co2 else "t/hr"
+    y_title = "Emisi CO₂ di Laut (ton CO₂/hari)" if show_co2 else "Konsumsi BBM di Laut (ton/hari)"
+
+    vessel_palette = (("S", "#2FB8B7"), ("M", "#22738C"), ("L", "#0F2C40"))
+    fig = go.Figure()
+    first_ref = True
+
+    for code, col in vessel_palette:
+        vessel = dataset.vessels.get(code)
+        if vessel is None or not vessel.speed_options:
+            continue
+
+        opt_speeds = [opt.speed_kn for opt in vessel.speed_options]
+        opt_vals = [opt.fuel_at_sea_powerlaw_tpd * factor for opt in vessel.speed_options]
+        v_ref = vessel.reference_speed_kn
+        f_ref = vessel.reference_fuel_tpd
+        v_min = min(min(opt_speeds), v_ref)
+        v_max = max(max(opt_speeds), v_ref)
+
+        # Include exact discrete speed options & reference speed so unified hover aligns cleanly
+        v_grid = np.unique(np.concatenate([np.linspace(v_min, v_max, 41), opt_speeds, [v_ref]]))
+        y_grid = (f_ref * (v_grid / v_ref) ** alpha) * factor
+
+        fig.add_trace(
+            go.Scatter(
+                x=v_grid,
+                y=y_grid,
+                mode="lines",
+                name=f"Kurva {code}",
+                legendgroup=code,
+                showlegend=False,
+                line=dict(color=col, width=2.0, dash="dash"),
+                hovertemplate=f"<b>Kelas {code}</b> (pangkat): %{{y:.2f}} {unit_short}<extra></extra>",
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=opt_speeds,
+                y=opt_vals,
+                mode="markers",
+                name=f"Kelas {code} ({vessel.capacity_teu} TEU)",
+                legendgroup=code,
+                marker=dict(size=9, color=col, line=dict(color="#FFFFFF", width=1.6)),
+                hovertemplate=f"<b>Opsi {code}</b> (%{{x:.1f}} kn): %{{y:.2f}} {unit_short}<extra></extra>",
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=[v_ref],
+                y=[f_ref * factor],
+                mode="markers",
+                name="Titik referensi",
+                legendgroup="ref",
+                showlegend=first_ref,
+                marker=dict(
+                    size=16,
+                    color="rgba(232, 189, 85, 0.20)",
+                    line=dict(color="#B88B28", width=2.2),
+                ),
+                hoverinfo="skip",
+            )
+        )
+        first_ref = False
+
+    fig.update_layout(
+        height=height,
+        margin=dict(l=50, r=18, t=42, b=40),
+        plot_bgcolor="#FFFFFF",
+        paper_bgcolor="#FFFFFF",
+        font=dict(family=_NUSA_FONT, size=11, color="#0F2C40"),
+        hovermode="x unified",
+        hoverlabel=_NUSA_HOVER,
+        xaxis=dict(
+            title=dict(text="Kecepatan Layanan (kn)", font=dict(size=10.5, color="#64748B")),
+            showgrid=True,
+            gridcolor="#EEF5F7",
+            zeroline=False,
+            ticksuffix=" kn",
+            tickfont=dict(size=10, color="#64748B"),
+        ),
+        yaxis=dict(
+            title=dict(text=y_title, font=dict(size=10.5, color="#64748B")),
+            showgrid=True,
+            gridcolor="#EEF5F7",
+            zeroline=False,
+            tickfont=dict(size=10, color="#64748B"),
+        ),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.06,
+            xanchor="center",
+            x=0.5,
+            font=dict(family=_NUSA_FONT, size=10.5, color="#0F2C40"),
+            bgcolor="rgba(255,255,255,0)",
+        ),
+    )
+    return fig
+
 
 
 def build_sensitivity_profitability_emissions_chart(outcomes: list) -> go.Figure:

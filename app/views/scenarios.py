@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from html import escape as _html_escape
+import math
 
-import pandas as pd
 import streamlit as st
 
 from app.components.charts import (
+    build_demand_scenario_chart,
     build_fuel_sensitivity_chart,
+    build_return_cargo_chart,
     build_scenario_chart,
     build_transit_sensitivity_chart,
     build_whatif_cost_bar_chart,
@@ -18,7 +20,6 @@ from app.components.kpi_cards import (
     bump_anim_token,
     render_card_header,
     render_nusa_skeleton,
-    render_nusa_stat_strip,
     render_page_banner,
 )
 from app.state import (
@@ -63,13 +64,18 @@ _SENS_SCOPED_CSS = (
     ".nusa-base-pin-ico{display:inline-block;width:3px;height:10px;border-radius:2px;background:#0F2C40;flex-shrink:0;}"
     ".nusa-base-same{color:#64748B;font-size:var(--fs-sm);white-space:nowrap;}"
     ".nusa-base-delta{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:var(--fs-sm);font-weight:600;line-height:1.1rem;white-space:nowrap;font-variant-numeric:tabular-nums;}"
-    ".nusa-base-delta-info{background:#ECF7F8;color:#165E73;border:1px solid #BFE3E6;}"
+    ".nusa-base-delta-info{background:#DCF1F3;color:#22738C;border:1px solid #83E7DE;}"
     ".nusa-base-delta-warn{background:#FFF6DB;color:#B88B28;border:1px solid #FBE8AD;}"
     "div[data-testid='stHorizontalBlock']:has(.nusa-st-card){align-items:stretch !important;}"
     "div[data-testid='stHorizontalBlock'] > div[data-testid='stColumn'] > div[data-testid='stVerticalBlock'] > div[data-testid='stElementContainer']:only-child:has(.nusa-st-card),"
     "div[data-testid='stHorizontalBlock'] > div[data-testid='stColumn'] > div[data-testid='stVerticalBlock'] > div[data-testid='stElementContainer']:only-child:has(.nusa-st-card) > div[data-testid='stMarkdown'],"
     "div[data-testid='stHorizontalBlock'] > div[data-testid='stColumn'] > div[data-testid='stVerticalBlock'] > div[data-testid='stElementContainer']:only-child:has(.nusa-st-card) > div[data-testid='stMarkdown'] > div,"
     "div[data-testid='stHorizontalBlock'] > div[data-testid='stColumn'] > div[data-testid='stVerticalBlock'] > div[data-testid='stElementContainer']:only-child:has(.nusa-st-card) div[data-testid='stMarkdownContainer']{flex:1 1 auto !important;height:100% !important;width:100% !important;margin:0 !important;padding:0 !important;display:flex !important;flex-direction:column !important;align-items:stretch !important;}"
+    "div[data-testid='stElementContainer']:has(.nusa-sens-tbl-wrap,.nusa-scope-box,.nusa-th-grid,.nusa-st2-strip,.nusa-ps-strip,.nusa-dark-banner) div[data-testid='stMarkdownContainer']{margin:0 !important;}"
+    "div[data-testid='stElementContainer']:has(.nusa-sl-grid-marker),div[data-testid='stElementContainer']:has(.nusa-st2-card-anchor){display:none !important;}"
+    "div[data-testid='stHorizontalBlock']:has(.nusa-st2-card-anchor){align-items:stretch !important;}"
+    "div[data-testid='stHorizontalBlock']:has(.nusa-st2-card-anchor) > div[data-testid='stColumn'] > div[data-testid='stVerticalBlock'] > div[data-testid='stLayoutWrapper'],"
+    "div[data-testid='stHorizontalBlock']:has(.nusa-st2-card-anchor) > div[data-testid='stColumn'] > div[data-testid='stVerticalBlock'] > div[data-testid='stLayoutWrapper'] > div[data-testid='stVerticalBlock']{flex:1 1 auto !important;height:100% !important;display:flex !important;flex-direction:column !important;}"
     ".nusa-st-card{flex:1 1 auto !important;height:100% !important;width:100% !important;margin:0 !important;display:flex;flex-direction:column;justify-content:space-between;min-height:134px;padding:14px 16px !important;box-sizing:border-box;}"
     ".nusa-st-pass{background:#F2FBF7 !important;border:1px solid #BBE7D4 !important;}"
     ".nusa-st-fail{background:#FEF2F2 !important;border:1px solid #FECACA !important;}"
@@ -77,51 +83,109 @@ _SENS_SCOPED_CSS = (
     ".nusa-st-lbl{font-size:var(--fs-sm);font-weight:600;color:#334E60;line-height:1.1rem;}"
     ".nusa-st-ico{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}"
     ".nusa-st-ico-pass{background:#047857;}"
-    ".nusa-st-ico-fail{background:#DC2626;}"
+    ".nusa-st-ico-fail{background:#B91C1C;}"
     ".nusa-st-val{font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:var(--fs-lg);font-weight:700;line-height:1.5rem;margin:6px 0 8px 0;font-variant-numeric:tabular-nums;}"
     ".nusa-st-foot{display:flex;flex-direction:column;gap:5px;}"
     ".nusa-st-pill-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}"
     ".nusa-st-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:var(--fs-sm);font-weight:600;line-height:1.1rem;white-space:nowrap;font-variant-numeric:tabular-nums;}"
-    ".nusa-st-pill-pass{background:#DCFCE7;color:#047857;border:1px solid #A7F3D0;}"
-    ".nusa-st-pill-fail{background:#FEE2E2;color:#B91C1C;border:1px solid #FCA5A5;}"
+    ".nusa-st-pill-pass{background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;}"
+    ".nusa-st-pill-fail{background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;}"
     ".nusa-st-sub{font-size:var(--fs-sm);color:#4E6778;line-height:1.15rem;}"
     ".nusa-st-dots{display:inline-flex;align-items:center;gap:4px;}"
     ".nusa-st-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0;}"
-    ".nusa-st-dot-ok{background:#059669;}"
-    ".nusa-st-dot-bad{background:#DC2626;box-shadow:0 0 0 2px #FECACA;}"
-    ".nusa-sens-tbl-wrap{border:1px solid #E4EEF2;border-radius:10px;overflow:hidden;background:#FFFFFF;margin:4px 0 6px 0;}"
+    ".nusa-st-dot-ok{background:#047857;}"
+    ".nusa-st-dot-bad{background:#B91C1C;box-shadow:0 0 0 2px #FECACA;}"
+    ".nusa-sens-tbl-wrap{border:1px solid #DCE7EC;border-radius:10px;overflow:hidden;background:#FFFFFF;margin:4px 0 2px 0;width:100%;box-sizing:border-box;}"
     ".stMarkdown table.nusa-sens-tbl,table.nusa-sens-tbl{width:100% !important;margin:0 !important;border-collapse:collapse !important;border:none !important;table-layout:fixed;}"
-    ".stMarkdown table.nusa-sens-tbl thead th,table.nusa-sens-tbl thead th{background:#F6FAFB !important;border:none !important;border-bottom:1.5px solid #DCE7EC !important;padding:9px 8px !important;font-family:'Inter','Plus Jakarta Sans',sans-serif;font-size:var(--fs-sm);font-weight:600;color:#4E6778;text-align:left;white-space:nowrap;}"
-    ".stMarkdown table.nusa-sens-tbl tbody td,table.nusa-sens-tbl tbody td{padding:9px 8px !important;border:none !important;border-bottom:1px solid #EEF5F7 !important;vertical-align:middle;font-size:var(--fs-sm);color:#0F2C40;background:#FFFFFF;overflow:hidden;}"
+    ".stMarkdown table.nusa-sens-tbl thead th,table.nusa-sens-tbl thead th{background:#F6FAFB !important;border:none !important;border-bottom:1.5px solid #DCE7EC !important;padding:8px 7px !important;font-family:'Inter','Plus Jakarta Sans',sans-serif;font-size:var(--fs-sm);font-weight:600;color:#4E6778;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}"
+    ".stMarkdown table.nusa-sens-tbl tbody td,table.nusa-sens-tbl tbody td{padding:8px 7px !important;border:none !important;border-bottom:1px solid #EEF5F7 !important;vertical-align:middle;font-size:var(--fs-sm);color:#0F2C40;background:#FFFFFF;overflow:hidden;}"
     ".stMarkdown table.nusa-sens-tbl tbody tr:last-child td,table.nusa-sens-tbl tbody tr:last-child td{border-bottom:none !important;}"
     ".stMarkdown table.nusa-sens-tbl tbody tr:hover td,table.nusa-sens-tbl tbody tr:hover td{background:#F8FCFD;}"
-    ".stMarkdown table.nusa-sens-tbl tbody tr.nusa-sens-best td,table.nusa-sens-tbl tbody tr.nusa-sens-best td{background:#F4FAFA;}"
+    ".stMarkdown table.nusa-sens-tbl tbody tr.nusa-sens-best td,table.nusa-sens-tbl tbody tr.nusa-sens-best td{background:#F4FAFB;}"
     ".stMarkdown table.nusa-sens-tbl th.s-num,.stMarkdown table.nusa-sens-tbl td.s-num,table.nusa-sens-tbl th.s-num,table.nusa-sens-tbl td.s-num{text-align:right;}"
     ".stMarkdown table.nusa-sens-tbl th.s-ctr,.stMarkdown table.nusa-sens-tbl td.s-ctr,table.nusa-sens-tbl th.s-ctr,table.nusa-sens-tbl td.s-ctr{text-align:center;}"
     ".nusa-sens-mname{font-family:'Plus Jakarta Sans','Inter',sans-serif;font-weight:600;color:#0F2C40;font-size:var(--fs-sm);line-height:1.2rem;}"
     ".nusa-sens-munit{font-size:var(--fs-sm);color:#64748B;line-height:1.05rem;}"
     ".nusa-sens-val-row{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:var(--fs-sm);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}"
     ".nusa-sens-ref{font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:var(--fs-sm);font-weight:500;color:#4E6778;font-variant-numeric:tabular-nums;white-space:nowrap;}"
-    ".nusa-sens-bar{position:relative;height:5px;background:#E6F0F3;border-radius:999px;margin-top:4px;overflow:visible;}"
+    ".nusa-sens-bar{position:relative;height:5px;background:#EEF5F7;border-radius:999px;margin-top:4px;overflow:visible;}"
     ".nusa-sens-bar-fill{position:absolute;top:0;height:5px;border-radius:999px;}"
     ".nusa-sens-bar-ref{position:absolute;top:-2px;width:2px;height:9px;background:#64748B;border-radius:2px;transform:translateX(-50%);z-index:2;}"
     ".nusa-sens-bar-tgt{position:absolute;top:-2px;width:2px;height:9px;background:#0F2C40;border-radius:2px;transform:translateX(-50%);z-index:2;}"
     ".nusa-sens-bar-zero{position:absolute;left:50%;top:-2px;width:1.5px;height:9px;background:#94A3B8;transform:translateX(-50%);z-index:2;}"
-    ".nusa-sens-dpill{display:inline-flex;align-items:center;justify-content:center;padding:2px 8px;border-radius:999px;font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:var(--fs-sm);font-weight:600;line-height:1.1rem;white-space:nowrap;font-variant-numeric:tabular-nums;}"
+    ".nusa-sens-dpill{display:inline-flex;align-items:center;justify-content:center;padding:2px 7px;border-radius:999px;font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:var(--fs-sm);font-weight:600;line-height:1.1rem;white-space:nowrap;font-variant-numeric:tabular-nums;}"
     ".nusa-sens-dpill-good{background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;}"
     ".nusa-sens-dpill-bad{background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;}"
-    ".nusa-sens-dpill-flat{background:#F1F5F9;color:#64748B;border:1px solid #E2E8F0;}"
-    ".nusa-sens-legend{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:7px 10px;background:#F8FBFC;border-top:1px solid #EEF5F7;font-size:var(--fs-sm);color:#4E6778;}"
-    ".nusa-sl-helper{font-size:var(--fs-sm);color:#4E6778;margin:-4px 0 12px 0;line-height:1.25rem;}"
-    ".nusa-sl-head{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:8px;}"
-    ".nusa-sl-name{font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:var(--fs-sm);font-weight:700;color:#0F2C40;line-height:1.25rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}"
-    ".nusa-sl-tags{display:inline-flex;align-items:center;gap:4px;flex-shrink:0;}"
-    ".nusa-sl-tag-act{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:var(--fs-sm);font-weight:700;background:#E0F5F5;color:#0F5266;border:1px solid #99DCE0;line-height:1.1rem;}"
-    ".nusa-sl-tag-src{font-size:var(--fs-sm);color:#64748B;font-weight:500;line-height:1.1rem;}"
-    ".nusa-sl-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;min-height:48px;align-content:flex-start;}"
-    ".nusa-sl-chip{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;font-size:var(--fs-sm);font-weight:500;line-height:1.1rem;background:#F4F8FA;color:#334E60;border:1px solid #DCE7EC;white-space:nowrap;font-variant-numeric:tabular-nums;}"
-    ".nusa-sl-chip-teal{background:#ECF7F8;color:#0F5266;border:1px solid #B7E1E4;font-weight:600;}"
-    ".nusa-sl-chip-amber{background:#FFF6DB;color:#B88B28;border:1px solid #FBE8AD;font-weight:600;}"
+    ".nusa-sens-dpill-gold{background:#FFF6DB;color:#B88B28;border:1px solid #FBE8AD;}"
+    ".nusa-sens-dpill-teal{background:#DCF1F3;color:#22738C;border:1px solid #83E7DE;}"
+    ".nusa-sens-dpill-flat{background:#F6FAFB;color:#64748B;border:1px solid #DCE7EC;}"
+    ".nusa-sens-legend{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:7px 10px;background:#F8FCFD;border-top:1px solid #EEF5F7;font-size:var(--fs-sm);color:#4E6778;}"
+    "div[data-testid='stVerticalBlock']:has(> div[data-testid='stElementContainer'] .nusa-sl-grid-marker){gap:8px !important;}"
+    "div[class*='st-key-btn_load_lib_sc_'] button{min-height:54px !important;height:auto !important;padding:8px 12px !important;border-radius:10px !important;justify-content:flex-start !important;align-items:center !important;text-align:left !important;box-shadow:none !important;transition:background-color 0.14s ease,border-color 0.14s ease !important;}"
+    "div[class*='st-key-btn_load_lib_sc_'] button > div{width:100% !important;display:flex !important;justify-content:flex-start !important;align-items:center !important;}"
+    "div[class*='st-key-btn_load_lib_sc_'] button p{margin:0 !important;width:100% !important;text-align:left !important;white-space:pre-line !important;line-height:1.35 !important;font-family:'Plus Jakarta Sans','Inter',sans-serif !important;font-size:var(--fs-sm) !important;font-weight:500 !important;overflow:hidden !important;text-overflow:ellipsis !important;}"
+    "div[class*='st-key-btn_load_lib_sc_'] button p::first-line{font-weight:700 !important;font-size:var(--fs-sm) !important;}"
+    "div[class*='st-key-btn_load_lib_sc_'] button[kind='secondary'],div[class*='st-key-btn_load_lib_sc_'] button[data-testid='stBaseButton-secondary']{background:#FFFFFF !important;border:1px solid #DCE7EC !important;color:#4E6778 !important;}"
+    "div[class*='st-key-btn_load_lib_sc_'] button[kind='secondary'] p::first-line,div[class*='st-key-btn_load_lib_sc_'] button[data-testid='stBaseButton-secondary'] p::first-line{color:#0F2C40 !important;}"
+    "div[class*='st-key-btn_load_lib_sc_'] button[kind='secondary']:hover,div[class*='st-key-btn_load_lib_sc_'] button[data-testid='stBaseButton-secondary']:hover{background:#F4FAFB !important;border-color:#2FB8B7 !important;}"
+    "div[class*='st-key-btn_load_lib_sc_'] button[kind='primary'],div[class*='st-key-btn_load_lib_sc_'] button[data-testid='stBaseButton-primary']{background:#0F2C40 !important;border:1.5px solid #E8BD55 !important;color:#DCF1F3 !important;}"
+    "div[class*='st-key-btn_load_lib_sc_'] button[kind='primary'] p::first-line,div[class*='st-key-btn_load_lib_sc_'] button[data-testid='stBaseButton-primary'] p::first-line{color:#FFFFFF !important;}"
+    "div[class*='st-key-btn_load_lib_sc_'] button[kind='primary'] p::before,div[class*='st-key-btn_load_lib_sc_'] button[data-testid='stBaseButton-primary'] p::before{content:'\\25C6\\00a0';color:#E8BD55 !important;font-size:var(--fs-sm) !important;}"
+    "div[class*='st-key-btn_load_lib_sc_'] button[kind='primary']:hover,div[class*='st-key-btn_load_lib_sc_'] button[data-testid='stBaseButton-primary']:hover{background:#164059 !important;border-color:#F4D77E !important;}"
+    ".nusa-st2-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;padding-top:10px;border-top:1px solid #EEF5F7;}"
+    "@media (max-width:960px){.nusa-st2-strip{grid-template-columns:repeat(2,1fr);}}"
+    ".nusa-st2-chip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:#FFFFFF;border:1px solid #DCE7EC;font-size:var(--fs-sm);}"
+    ".nusa-st2-chip-lbl{color:#0F2C40;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}"
+    ".nusa-st2-state{display:inline-flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap;padding:1px 7px;border-radius:999px;font-size:var(--fs-sm);}"
+    ".nusa-st2-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}"
+    ".nusa-st2-idle{background:#F6FAFB;color:#64748B;border:1px solid #DCE7EC;}"
+    ".nusa-st2-idle .nusa-st2-dot{background:#94A3B8;}"
+    ".nusa-st2-ok{background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;}"
+    ".nusa-st2-ok .nusa-st2-dot{background:#047857;}"
+    ".nusa-st2-warn{background:#FFF6DB;color:#B88B28;border:1px solid #FBE8AD;}"
+    ".nusa-st2-warn .nusa-st2-dot{background:#B88B28;}"
+    ".nusa-st2-fail{background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA;}"
+    ".nusa-st2-fail .nusa-st2-dot{background:#B91C1C;}"
+    ".nusa-scope-box{background:#F8FCFD;border:1px solid #DCE7EC;border-radius:10px;padding:14px 16px 12px 16px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;box-sizing:border-box;width:100%;}"
+    ".nusa-scope-foot{font-size:var(--fs-sm);color:#4E6778;line-height:1.25rem;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}"
+    ".nusa-sc-ladder{display:flex;align-items:flex-end;justify-content:center;gap:22px;height:68px;padding-bottom:2px;border-bottom:1.5px solid #DCE7EC;}"
+    ".nusa-sc-bar-col{display:flex;flex-direction:column;align-items:center;gap:4px;}"
+    ".nusa-sc-bar-lbl{font-size:var(--fs-sm);font-weight:700;color:#0F2C40;font-variant-numeric:tabular-nums;}"
+    ".nusa-sc-bar{width:44px;border-radius:6px 6px 0 0;}"
+    ".nusa-sc-ramp-wrap{position:relative;padding:22px 6px 18px 6px;}"
+    ".nusa-sc-ramp{position:relative;height:10px;border-radius:999px;background:linear-gradient(90deg,#83E7DE 0%,#2FB8B7 26%,#E8BD55 58%,#B88B28 74%,#B91C1C 100%);}"
+    ".nusa-sc-pin{position:absolute;top:-5px;width:3px;height:20px;background:#0F2C40;border-radius:2px;transform:translateX(-50%);}"
+    ".nusa-sc-pin-tag{position:absolute;top:-22px;transform:translateX(-50%);background:#0F2C40;color:#FFFFFF;padding:1px 6px;border-radius:4px;font-size:var(--fs-sm);font-weight:600;white-space:nowrap;}"
+    ".nusa-sc-ticks{display:flex;justify-content:space-between;margin-top:6px;font-size:var(--fs-sm);color:#64748B;font-variant-numeric:tabular-nums;}"
+    ".nusa-sc-gauge-list{display:flex;flex-direction:column;gap:10px;padding:4px 0;}"
+    ".nusa-sc-gauge-row{display:grid;grid-template-columns:72px 1fr 48px;align-items:center;gap:8px;font-size:var(--fs-sm);}"
+    ".nusa-sc-gauge-track{height:12px;border-radius:999px;background:#EEF5F7;display:flex;overflow:hidden;border:1px solid #DCE7EC;}"
+    ".nusa-sc-rail{position:relative;display:flex;justify-content:space-between;align-items:flex-start;padding:10px 10px 2px 10px;}"
+    ".nusa-sc-rail::before{content:'';position:absolute;left:28px;right:28px;top:17px;height:3px;background:linear-gradient(90deg,#2FB8B7 0%,#22738C 34%,#E8BD55 68%,#B91C1C 100%);border-radius:999px;}"
+    ".nusa-sc-node{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:var(--fs-sm);}"
+    ".nusa-sc-ndot{width:16px;height:16px;border-radius:50%;border:2.5px solid #FFFFFF;box-shadow:0 0 0 1px #DCE7EC;}"
+    ".nusa-rchips{display:flex;flex-wrap:wrap;gap:3px;align-items:center;}"
+    ".nusa-rchip{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:5px;background:#F6FAFB;border:1px solid #DCE7EC;color:#0F2C40;font-size:var(--fs-sm);font-weight:600;line-height:1.1rem;white-space:nowrap;}"
+    ".nusa-rdot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}"
+    ".nusa-th-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px;}"
+    "@media (max-width:720px){.nusa-th-grid{grid-template-columns:1fr;}}"
+    ".nusa-th-card{background:#FFFFFF;border:1px solid #DCE7EC;border-radius:10px;padding:10px 11px;display:flex;flex-direction:column;gap:6px;min-width:0;}"
+    ".nusa-th-top{display:flex;justify-content:space-between;align-items:center;gap:4px;}"
+    ".nusa-th-lbl{font-size:var(--fs-sm);font-weight:600;color:#4E6778;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}"
+    ".nusa-th-val{font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:var(--fs-md);font-weight:700;color:#0F2C40;font-variant-numeric:tabular-nums;white-space:nowrap;}"
+    ".nusa-th-ramp{position:relative;height:6px;border-radius:999px;background:#EEF5F7;margin-top:2px;}"
+    ".nusa-th-span{position:absolute;top:0;height:6px;border-radius:999px;}"
+    ".nusa-th-base{position:absolute;top:-3px;width:2px;height:12px;background:#0F2C40;border-radius:2px;transform:translateX(-50%);z-index:2;}"
+    ".nusa-th-pin{position:absolute;top:-3px;width:10px;height:10px;border-radius:50%;border:1.5px solid #FFFFFF;transform:translate(-50%,1px);z-index:3;}"
+    ".nusa-th-scale{display:flex;justify-content:space-between;font-size:var(--fs-sm);color:#64748B;font-variant-numeric:tabular-nums;}"
+    ".nusa-ps-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:8px;background:#F6FAFB;border:1px solid #DCE7EC;margin-bottom:6px;font-size:var(--fs-sm);}"
+    ".nusa-ps-left{display:flex;align-items:center;gap:8px;font-weight:700;color:#0F2C40;}"
+    ".nusa-ps-dots{display:inline-flex;align-items:center;gap:4px;}"
+    ".nusa-ps-dot{width:10px;height:10px;border-radius:50%;display:inline-block;}"
+    ".nusa-dr-bar{height:4px;border-radius:999px;background:rgba(255,255,255,0.14);margin:8px 0 6px 0;overflow:hidden;}"
+    ".nusa-dr-fill{height:4px;border-radius:999px;}"
+    ".nusa-dr-note{font-size:var(--fs-sm);color:#DCECF2;line-height:1.25rem;margin-top:2px;}"
+    ".nusa-dr-tag{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,0.10);border:1px solid rgba(131,231,222,0.28);color:#83E7DE;font-size:var(--fs-sm);font-weight:600;margin-left:auto;white-space:nowrap;}"
     "</style>"
 )
 
@@ -141,7 +205,7 @@ _SVG_MINI_CHECK = (
     '<polyline points="20 6 9 17 4 12"/></svg>'
 )
 _SVG_MINI_ALERT = (
-    '<svg width="13" height="13" viewBox="0 0 24 24" fill="#DC2626" style="flex-shrink:0;">'
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="#B91C1C" style="flex-shrink:0;">'
     '<circle cx="12" cy="12" r="9"/><path d="M12 7v6" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>'
     '<circle cx="12" cy="16.5" r="1.2" fill="#FFFFFF"/></svg>'
 )
@@ -390,7 +454,7 @@ def _build_before_after_table_html(ref_ev, fe, re, t) -> str:
             abs_max = max(scale_max, 5.0)
             bar_w = min(48.0, abs(val) / abs_max * 48.0)
             bar_left = 50.0 if val >= 0 else (50.0 - bar_w)
-            bar_col = "#059669" if val >= -1e-6 else "#DC2626"
+            bar_col = "#047857" if val >= -1e-6 else "#B91C1C"
             ref_pos = max(4.0, min(96.0, 50.0 + (ref_val / abs_max) * 48.0))
             bar_html = (
                 f'<div class="nusa-sens-bar">'
@@ -403,7 +467,7 @@ def _build_before_after_table_html(ref_ev, fe, re, t) -> str:
             denom = 100.0 if mode == "pct" else max(scale_max, 1e-6)
             fill_w = max(3.0, min(100.0, val / denom * 100.0))
             ref_pos = max(2.0, min(98.0, ref_val / denom * 100.0))
-            bar_col = "#DC2626" if ok_flag is False else "#2FB8B7"
+            bar_col = "#B91C1C" if ok_flag is False else "#2FB8B7"
             tgt_tick = ""
             if tgt_val is not None and tgt_val > 0:
                 t_pos = max(2.0, min(98.0, tgt_val / denom * 100.0))
@@ -476,57 +540,672 @@ def _build_before_after_table_html(ref_ev, fe, re, t) -> str:
     )
 
 
-def _build_scenario_chips_html(sc_item: SavedScenarioRecord, ds) -> str:
-    """Build clean Bahasa Indonesia visual parameter chips for a Scenario library card."""
+_ROUTE_COLORS: dict[str, str] = {
+    "R1": "#0F2C40",
+    "R2": "#0F2C40",
+    "R3": "#22738C",
+    "R4": "#2FB8B7",
+    "R5": "#22738C",
+    "R6": "#2FB8B7",
+    "R7": "#22738C",
+    "R8": "#2FB8B7",
+}
+
+
+def _is_finite_num(val) -> bool:
+    return val is not None and isinstance(val, (int, float)) and not math.isnan(val) and not math.isinf(val)
+
+
+def _scenario_delta_subtitle(sc_item: SavedScenarioRecord, ds) -> str:
+    """Return ONLY parameter(s) differing from active dataset defaults in concise Bahasa Indonesia."""
     eff_dem, eff_fuel, eff_ret, eff_tr = _extract_effective_scenario_params(sc_item, ds)
     def_fuel = float(ds.params.fuel_price_idr_m_per_ton)
     def_tr = float(ds.kpi_targets.max_one_way_transit_days)
+    def_slot = float(ds.params.max_slot_utilization_fraction)
+    def_ts_sur = float(ds.params.transshipment_surcharge_idr_m)
+    def_co2 = float(ds.params.co2_emission_factor_ton_per_ton)
 
-    chips: list[tuple[str, str]] = []
-    # Demand chip
-    if eff_dem > 100:
-        chips.append((f"Demand {eff_dem}%", "nusa-sl-chip nusa-sl-chip-amber"))
-    elif eff_dem < 100:
-        chips.append((f"Demand {eff_dem}%", "nusa-sl-chip nusa-sl-chip-teal"))
-    else:
-        chips.append(("Demand 100%", "nusa-sl-chip"))
-
-    # Fuel chip
-    fuel_lbl = f"BBM Rp {_fmt_compact_dec(eff_fuel, 2)} jt"
-    if eff_fuel > def_fuel + 1e-6:
-        chips.append((fuel_lbl, "nusa-sl-chip nusa-sl-chip-amber"))
-    elif eff_fuel < def_fuel - 1e-6:
-        chips.append((fuel_lbl, "nusa-sl-chip nusa-sl-chip-teal"))
-    else:
-        chips.append((fuel_lbl, "nusa-sl-chip"))
-
-    # Return cargo chip
+    diffs: list[str] = []
+    if eff_dem != 100:
+        diffs.append(f"Demand {eff_dem}%")
+    if abs(eff_fuel - def_fuel) > 1e-6:
+        diffs.append(f"BBM Rp {_fmt_compact_dec(eff_fuel, 2)} jt")
     if eff_ret > 100:
-        chips.append((f"Balik +{eff_ret - 100}%", "nusa-sl-chip nusa-sl-chip-teal"))
+        diffs.append(f"Muatan balik +{eff_ret - 100}%")
     elif eff_ret < 100:
-        chips.append((f"Balik {eff_ret}%", "nusa-sl-chip nusa-sl-chip-amber"))
-    else:
-        chips.append(("Balik 100%", "nusa-sl-chip"))
-
-    # Transit limit chip
-    tr_lbl = f"Transit ≤ {_fmt_compact_dec(eff_tr, 1)} hr"
-    if eff_tr < def_tr - 1e-6:
-        chips.append((tr_lbl, "nusa-sl-chip nusa-sl-chip-amber"))
-    elif eff_tr > def_tr + 1e-6:
-        chips.append((tr_lbl, "nusa-sl-chip nusa-sl-chip-teal"))
-    else:
-        chips.append((tr_lbl, "nusa-sl-chip"))
-
-    # Optional non-default advanced overrides
+        diffs.append(f"Muatan balik {eff_ret}%")
+    if abs(eff_tr - def_tr) > 1e-6:
+        diffs.append(f"Transit ≤ {_fmt_compact_dec(eff_tr, 1)} hr")
     if abs(float(sc_item.tariff_multiplier) - 1.0) > 1e-6:
-        chips.append((f"Tarif {int(round(100.0 * sc_item.tariff_multiplier))}%", "nusa-sl-chip nusa-sl-chip-teal"))
+        diffs.append(f"Tarif {int(round(100.0 * float(sc_item.tariff_multiplier)))}%")
     if (
         sc_item.max_slot_utilization_fraction is not None
-        and abs(float(sc_item.max_slot_utilization_fraction) - float(ds.params.max_slot_utilization_fraction)) > 1e-6
+        and abs(float(sc_item.max_slot_utilization_fraction) - def_slot) > 1e-6
     ):
-        chips.append((f"Slot ≤ {int(round(100.0 * sc_item.max_slot_utilization_fraction))}%", "nusa-sl-chip nusa-sl-chip-amber"))
+        diffs.append(f"Slot ≤ {int(round(100.0 * float(sc_item.max_slot_utilization_fraction)))}%")
+    if (
+        sc_item.transshipment_surcharge_idr_m is not None
+        and abs(float(sc_item.transshipment_surcharge_idr_m) - def_ts_sur) > 1e-6
+    ):
+        diffs.append(f"Surcharge Rp {fmt_id_num(sc_item.transshipment_surcharge_idr_m, 2)} jt")
+    if (
+        sc_item.co2_factor_ton_per_ton_fuel is not None
+        and abs(float(sc_item.co2_factor_ton_per_ton_fuel) - def_co2) > 1e-6
+    ):
+        diffs.append(f"CO₂ {fmt_id_num(sc_item.co2_factor_ton_per_ton_fuel, 2)}")
+    if sc_item.yard_limit_overrides:
+        diffs.append(f"Hub {len(sc_item.yard_limit_overrides)} ubah")
 
-    return "".join(f'<span class="{cls}">{_html_escape(lbl)}</span>' for lbl, cls in chips)
+    return " · ".join(diffs) if diffs else "Standar default"
+
+
+def _render_route_chips_html(ev) -> str:
+    """Render compact Ocean Teal route chips matching map colors."""
+    if ev is None or not getattr(ev, "active_modes", None):
+        return '<span class="nusa-sens-dpill nusa-sens-dpill-bad">Tak layak</span>'
+    codes = sorted(m.route_code for m in ev.active_modes)
+    chips = "".join(
+        f'<span class="nusa-rchip"><span class="nusa-rdot" style="background:{_ROUTE_COLORS.get(rc, "#22738C")};"></span>{_html_escape(rc)}</span>'
+        for rc in codes
+    )
+    return f'<div class="nusa-rchips">{chips}</div>'
+
+
+def _render_kpi_pill_html(ev, *, fallback_label: str = "Tak layak", gold_if_ok: bool = False) -> str:
+    if ev is None:
+        return f'<span class="nusa-sens-dpill nusa-sens-dpill-bad">{_html_escape(fallback_label)}</span>'
+    n_pass = sum(ev.kpi_pass.values())
+    all_ok = bool(ev.all_kpis_pass and ev.all_operational_constraints_pass)
+    if all_ok:
+        cls = "nusa-sens-dpill-gold" if gold_if_ok else "nusa-sens-dpill-good"
+        return f'<span class="nusa-sens-dpill {cls}">8/8</span>'
+    return f'<span class="nusa-sens-dpill nusa-sens-dpill-bad">{n_pass}/8</span>'
+
+
+def _render_cost_micro_bar_html(cost_v: float | None, max_cost: float, scale_max: float, ok: bool) -> str:
+    if not _is_finite_num(cost_v):
+        return '<span class="nusa-sens-ref">—</span>'
+    denom = max(scale_max, max_cost, 1.0)
+    fill_w = max(4.0, min(100.0, float(cost_v) / denom * 100.0))
+    t_pos = max(4.0, min(96.0, max_cost / denom * 100.0))
+    bar_col = "#2FB8B7" if ok else "#B91C1C"
+    txt_col = "#0F2C40" if ok else "#B91C1C"
+    return (
+        f'<div class="nusa-sens-val-row" style="color:{txt_col};">Rp {fmt_id_num(float(cost_v), 2)}</div>'
+        f'<div class="nusa-sens-bar" title="Target ≤ {fmt_id_num(max_cost, 2)} jt/TEU">'
+        f'<div class="nusa-sens-bar-fill" style="left:0;width:{fill_w:.1f}%;background:{bar_col};"></div>'
+        f'<div class="nusa-sens-bar-tgt" style="left:{t_pos:.1f}%;"></div>'
+        f'</div>'
+    )
+
+
+def _render_stress_status_strip_html(dem_rep, fuel_rep, ret_rep, tr_rep) -> str:
+    """Render live 4-test status indicator strip inside Tab 2 top toolbar."""
+    # Tes 1: Demand
+    if not dem_rep:
+        s1 = ("Belum diuji", "nusa-st2-idle")
+    else:
+        fixed_all_ok = all(
+            e.fixed_eval is not None and e.fixed_eval.all_kpis_pass and e.fixed_eval.all_operational_constraints_pass
+            for e in dem_rep
+        )
+        reopt_all_ok = all(
+            (e.reopt_strict_kpi is not None and e.reopt_strict_kpi.found_count > 0)
+            for e in dem_rep
+        )
+        if fixed_all_ok:
+            s1 = ("Aman", "nusa-st2-ok")
+        elif reopt_all_ok:
+            s1 = ("Perlu re-opt", "nusa-st2-warn")
+        else:
+            s1 = ("Batas fisik", "nusa-st2-fail")
+
+    # Tes 2: Harga BBM
+    if not fuel_rep or getattr(fuel_rep, "thresholds", None) is None:
+        s2 = ("Belum diuji", "nusa-st2-idle")
+    else:
+        th = fuel_rep.thresholds
+        base_p = float(th.base_fuel_price or 0.0)
+        breach_p = float(th.fixed_first_cost_breach_price) if _is_finite_num(th.fixed_first_cost_breach_price) else 0.0
+        max_kpi_p = float(th.max_kpi_compliant_price_low) if _is_finite_num(th.max_kpi_compliant_price_low) else 0.0
+        if base_p > 0 and max_kpi_p < base_p:
+            s2 = ("Batas fisik", "nusa-st2-fail")
+        elif max_kpi_p > breach_p + 0.05:
+            s2 = ("Perlu re-opt", "nusa-st2-warn")
+        else:
+            s2 = ("Aman", "nusa-st2-ok")
+
+    # Tes 3: Muatan balik
+    if not ret_rep:
+        s3 = ("Belum diuji", "nusa-st2-idle")
+    else:
+        fx = getattr(ret_rep, "fixed_under_return_plus50_eval", None)
+        ro_top = getattr(ret_rep, "reopt_top2", None)
+        fx_ok = fx is not None and fx.all_kpis_pass and fx.all_operational_constraints_pass
+        ro_ok = bool(ro_top is not None and ro_top.solutions and ro_top.solutions[0].evaluation is not None and ro_top.solutions[0].evaluation.all_kpis_pass)
+        if fx_ok:
+            s3 = ("Aman", "nusa-st2-ok")
+        elif ro_ok:
+            s3 = ("Perlu re-opt", "nusa-st2-warn")
+        else:
+            s3 = ("Batas fisik", "nusa-st2-fail")
+
+    # Tes 4: Batas transit
+    if not tr_rep or not getattr(tr_rep, "entries", None):
+        s4 = ("Belum diuji", "nusa-st2-idle")
+    else:
+        entries = tr_rep.entries
+        any_phys_fail = any(not e.reopt_strict_feasible for e in entries)
+        any_fixed_fail = any(
+            e.fixed_eval is None or not (e.fixed_eval.all_kpis_pass and e.fixed_eval.all_operational_constraints_pass)
+            for e in entries
+        )
+        if any_phys_fail:
+            s4 = ("Batas fisik", "nusa-st2-fail")
+        elif any_fixed_fail:
+            s4 = ("Perlu re-opt", "nusa-st2-warn")
+        else:
+            s4 = ("Aman", "nusa-st2-ok")
+
+    items = [
+        ("1 · Demand", s1[0], s1[1]),
+        ("2 · BBM", s2[0], s2[1]),
+        ("3 · Balik +50%", s3[0], s3[1]),
+        ("4 · Transit", s4[0], s4[1]),
+    ]
+    chips = "".join(
+        f'<div class="nusa-st2-chip">'
+        f'<span class="nusa-st2-chip-lbl">{lbl}</span>'
+        f'<span class="nusa-st2-state {cls}"><span class="nusa-st2-dot"></span>{st_txt}</span>'
+        f'</div>'
+        for lbl, st_txt, cls in items
+    )
+    return f'<div class="nusa-st2-strip">{chips}</div>'
+
+
+def _render_scope_demand_html() -> str:
+    return (
+        '<div class="nusa-scope-box">'
+        '<div class="nusa-sc-ladder">'
+        '<div class="nusa-sc-bar-col"><span class="nusa-sc-bar-lbl">85%</span><div class="nusa-sc-bar" style="height:28px;background:#83E7DE;"></div></div>'
+        '<div class="nusa-sc-bar-col"><span class="nusa-sc-bar-lbl">100%</span><div class="nusa-sc-bar" style="height:40px;background:#22738C;"></div></div>'
+        '<div class="nusa-sc-bar-col"><span class="nusa-sc-bar-lbl">115%</span><div class="nusa-sc-bar" style="height:52px;background:#E8BD55;"></div></div>'
+        '</div>'
+        '<div class="nusa-scope-foot">Uji Fixed vs Re-opt pada tiga level permintaan</div>'
+        '</div>'
+    )
+
+
+def _render_scope_fuel_html(base_fuel: float) -> str:
+    lo, hi = 9.0, 16.5
+    pin_pct = max(6.0, min(94.0, (base_fuel - lo) / (hi - lo) * 100.0))
+    return (
+        '<div class="nusa-scope-box">'
+        '<div class="nusa-sc-ramp-wrap">'
+        '<div class="nusa-sc-ramp">'
+        f'<div class="nusa-sc-pin" style="left:{pin_pct:.1f}%;"></div>'
+        f'<div class="nusa-sc-pin-tag" style="left:{pin_pct:.1f}%;">Base {fmt_id_num(base_fuel, 0)} jt</div>'
+        '</div>'
+        '<div class="nusa-sc-ticks"><span>Rp 9 jt</span><span>11</span><span>13,5</span><span>15</span><span>16,5 jt</span></div>'
+        '</div>'
+        '<div class="nusa-scope-foot">Cari titik impas, gagal KPI biaya, dan batas 8 KPI</div>'
+        '</div>'
+    )
+
+
+def _render_scope_return_html() -> str:
+    return (
+        '<div class="nusa-scope-box">'
+        '<div class="nusa-sc-gauge-list">'
+        '<div class="nusa-sc-gauge-row"><span style="color:#4E6778;font-weight:600;">Base</span>'
+        '<div class="nusa-sc-gauge-track"><div style="width:66.7%;background:#22738C;height:100%;"></div></div>'
+        '<span style="color:#0F2C40;font-weight:700;text-align:right;">1,0×</span></div>'
+        '<div class="nusa-sc-gauge-row"><span style="color:#0F2C40;font-weight:700;">Balik +50%</span>'
+        '<div class="nusa-sc-gauge-track"><div style="width:66.7%;background:#2FB8B7;height:100%;"></div><div style="width:33.3%;background:#E8BD55;height:100%;"></div></div>'
+        '<span style="color:#B88B28;font-weight:700;text-align:right;">1,5×</span></div>'
+        '</div>'
+        '<div class="nusa-scope-foot">Dampak muatan barat +50% ke utilisasi dan laba</div>'
+        '</div>'
+    )
+
+
+def _render_scope_transit_html() -> str:
+    nodes = [
+        ("14,5 hr", "#2FB8B7", "Base"),
+        ("13,0 hr", "#22738C", "Ketat"),
+        ("12,0 hr", "#E8BD55", "Cepat"),
+        ("11,0 hr", "#B91C1C", "Uji batas"),
+    ]
+    nodes_html = "".join(
+        f'<div class="nusa-sc-node">'
+        f'<span class="nusa-sc-ndot" style="background:{col};"></span>'
+        f'<span style="color:#0F2C40;font-weight:700;font-variant-numeric:tabular-nums;">{lbl}</span>'
+        f'<span style="color:#64748B;">{sub}</span>'
+        f'</div>'
+        for lbl, col, sub in nodes
+    )
+    return (
+        '<div class="nusa-scope-box">'
+        f'<div class="nusa-sc-rail">{nodes_html}</div>'
+        '<div class="nusa-scope-foot">Uji batas transit minimum, biaya, dan emisi CO₂</div>'
+        '</div>'
+    )
+
+
+def _build_stress_demand_table_html(dem_rep, t) -> str:
+    """Single-line visual HTML/CSS table for Tes 1 Demand swing (zero st.dataframe)."""
+    max_cost = float(t.max_cost_per_teu_idr_m)
+    all_costs = [max_cost]
+    parsed_rows = []
+    for e in dem_rep:
+        dem_lbl = f"{int(round(float(e.demand_multiplier) * 100.0))}%"
+        fx_ev = getattr(e, "fixed_eval", None)
+        if fx_ev is not None and _is_finite_num(fx_ev.cost_per_teu_idr_m):
+            all_costs.append(float(fx_ev.cost_per_teu_idr_m))
+        parsed_rows.append((dem_lbl, "Fixed", fx_ev))
+
+        sr_strict = getattr(e, "reopt_strict_kpi", None)
+        sr_fb = getattr(e, "reopt_ops_fallback", None)
+        sr = sr_strict if (sr_strict is not None and sr_strict.found_count > 0) else sr_fb
+        ev_s = None
+        if sr is not None and getattr(sr, "solutions", None):
+            ev_s = sr.solutions[0].evaluation
+        if ev_s is not None and _is_finite_num(ev_s.cost_per_teu_idr_m):
+            all_costs.append(float(ev_s.cost_per_teu_idr_m))
+        parsed_rows.append((dem_lbl, "Re-opt", ev_s))
+
+    scale_max = max(all_costs) * 1.12
+    colgroup = (
+        '<colgroup>'
+        '<col style="width:11%;">'
+        '<col style="width:14%;">'
+        '<col style="width:28%;">'
+        '<col style="width:20%;">'
+        '<col style="width:16%;">'
+        '<col style="width:11%;">'
+        '</colgroup>'
+    )
+    thead = (
+        '<thead><tr>'
+        '<th>Demand</th>'
+        '<th class="s-ctr">Mode</th>'
+        '<th>Rute</th>'
+        '<th class="s-num">Cost/TEU</th>'
+        '<th class="s-num">Kontribusi</th>'
+        '<th class="s-ctr">KPI</th>'
+        '</tr></thead>'
+    )
+    body_parts: list[str] = []
+    for dem_lbl, mode_lbl, ev in parsed_rows:
+        mode_pill = (
+            '<span class="nusa-sens-dpill nusa-sens-dpill-flat">Fixed</span>'
+            if mode_lbl == "Fixed"
+            else '<span class="nusa-sens-dpill nusa-sens-dpill-teal">Re-opt</span>'
+        )
+        route_html = _render_route_chips_html(ev)
+        if ev is not None:
+            c_ok = bool(ev.kpi_pass.get("KPI_1_cost_per_teu", ev.cost_per_teu_idr_m <= max_cost))
+            cost_html = _render_cost_micro_bar_html(ev.cost_per_teu_idr_m, max_cost, scale_max, c_ok)
+            con_m = ev.annual_contribution_idr_m / 1000.0
+            con_col = "#047857" if con_m >= -1e-6 else "#B91C1C"
+            con_html = f'<span style="font-weight:700;color:{con_col};font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(con_m, 1, signed=True)} M</span>'
+        else:
+            cost_html = '<span class="nusa-sens-ref">—</span>'
+            con_html = '<span class="nusa-sens-ref">—</span>'
+        kpi_html = _render_kpi_pill_html(ev)
+        row_cls = ' class="nusa-sens-best"' if mode_lbl == "Re-opt" else ""
+        body_parts.append(
+            f'<tr{row_cls}>'
+            f'<td><span class="nusa-sens-mname">{dem_lbl}</span></td>'
+            f'<td class="s-ctr">{mode_pill}</td>'
+            f'<td>{route_html}</td>'
+            f'<td class="s-num">{cost_html}</td>'
+            f'<td class="s-num">{con_html}</td>'
+            f'<td class="s-ctr">{kpi_html}</td>'
+            f'</tr>'
+        )
+    legend = (
+        f'<div class="nusa-sens-legend">'
+        f'<span style="display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:2px;height:10px;background:#0F2C40;border-radius:2px;"></span>Target Cost/TEU ≤ {fmt_id_num(max_cost, 2)} jt</span>'
+        f'</div>'
+    )
+    return (
+        f'<div class="nusa-sens-tbl-wrap">'
+        f'<table class="nusa-sens-tbl">{colgroup}{thead}<tbody>{"".join(body_parts)}</tbody></table>'
+        f'{legend}'
+        f'</div>'
+    )
+
+
+def _build_fuel_threshold_cards_html(fuel_rep, ref_ev) -> str:
+    """Render 3 visual threshold gauge cards for Tes 2 Harga BBM."""
+    th = getattr(fuel_rep, "thresholds", None)
+    if th is None:
+        return ""
+    base_p = float(th.base_fuel_price) if _is_finite_num(th.base_fuel_price) and th.base_fuel_price > 1e-9 else 11.0
+    lo, hi = 9.0, 18.0
+    base_pos = max(0.0, min(100.0, (base_p - lo) / (hi - lo) * 100.0))
+
+    # Impas hilang (analytical break-even)
+    if ref_ev is not None and _is_finite_num(ref_ev.annual_fuel_cost_idr_m) and ref_ev.annual_fuel_cost_idr_m > 1e-9:
+        be_pct = max(0.0, 100.0 * float(ref_ev.annual_contribution_idr_m) / float(ref_ev.annual_fuel_cost_idr_m))
+        be_price = base_p * (1.0 + be_pct / 100.0)
+    else:
+        be_pct = 0.0
+        be_price = base_p
+
+    breach_p = float(th.fixed_first_cost_breach_price) if _is_finite_num(th.fixed_first_cost_breach_price) else base_p
+    breach_pct = 100.0 * (breach_p - base_p) / base_p
+
+    max_kpi_p = float(th.max_kpi_compliant_price_low) if _is_finite_num(th.max_kpi_compliant_price_low) else base_p
+    max_kpi_pct = 100.0 * (max_kpi_p - base_p) / base_p
+
+    cards = [
+        ("Impas hilang", be_price, be_pct, "#E8BD55", "nusa-sens-dpill-gold"),
+        ("KPI biaya gagal", breach_p, breach_pct, "#B91C1C", "nusa-sens-dpill-bad"),
+        ("Batas 8 KPI", max_kpi_p, max_kpi_pct, "#B88B28", "nusa-sens-dpill-teal"),
+    ]
+    parts: list[str] = []
+    for lbl, price, pct, pin_col, pill_cls in cards:
+        p_pos = max(2.0, min(98.0, (price - lo) / (hi - lo) * 100.0))
+        sp_left = min(base_pos, p_pos)
+        sp_w = max(abs(p_pos - base_pos), 1.5)
+        pct_txt = f"{pct:+.1f}%".replace(".", ",")
+        parts.append(
+            f'<div class="nusa-th-card">'
+            f'<div class="nusa-th-top"><span class="nusa-th-lbl">{lbl}</span><span class="nusa-sens-dpill {pill_cls}">{pct_txt}</span></div>'
+            f'<div class="nusa-th-val">Rp {fmt_id_num(price, 2)} jt/t</div>'
+            f'<div class="nusa-th-ramp">'
+            f'<div class="nusa-th-span" style="left:{sp_left:.1f}%;width:{sp_w:.1f}%;background:{pin_col};opacity:0.55;"></div>'
+            f'<div class="nusa-th-base" style="left:{base_pos:.1f}%;" title="Base Rp {fmt_id_num(base_p, 1)} jt/t"></div>'
+            f'<div class="nusa-th-pin" style="left:{p_pos:.1f}%;background:{pin_col};"></div>'
+            f'</div>'
+            f'<div class="nusa-th-scale"><span>9</span><span>{fmt_id_num(base_p, 0)}</span><span>18</span></div>'
+            f'</div>'
+        )
+    return f'<div class="nusa-th-grid">{"".join(parts)}</div>'
+
+
+def _build_stress_return_table_html(ret_rep, t) -> str:
+    """Single-line visual HTML/CSS comparison table for Tes 3 Muatan balik +50% (zero st.dataframe)."""
+    max_cost = float(t.max_cost_per_teu_idr_m)
+    base_ev = getattr(ret_rep, "base_recommended_eval", None)
+    fx_ev = getattr(ret_rep, "fixed_under_return_plus50_eval", None)
+    ro_top = getattr(ret_rep, "reopt_top2", None)
+    ro_ev = ro_top.solutions[0].evaluation if (ro_top is not None and getattr(ro_top, "solutions", None)) else None
+
+    rows = [("Base (1,0×)", base_ev, False), ("Fixed (+50%)", fx_ev, False)]
+    if ro_ev is not None:
+        rows.append(("Re-opt (+50%)", ro_ev, True))
+
+    all_costs = [max_cost] + [float(ev.cost_per_teu_idr_m) for _l, ev, _b in rows if ev is not None and _is_finite_num(ev.cost_per_teu_idr_m)]
+    scale_max = max(all_costs) * 1.12
+    base_con = (base_ev.annual_contribution_idr_m / 1000.0) if (base_ev is not None and _is_finite_num(base_ev.annual_contribution_idr_m)) else 0.0
+
+    colgroup = (
+        '<colgroup>'
+        '<col style="width:22%;">'
+        '<col style="width:17%;">'
+        '<col style="width:18%;">'
+        '<col style="width:18%;">'
+        '<col style="width:15%;">'
+        '<col style="width:10%;">'
+        '</colgroup>'
+    )
+    thead = (
+        '<thead><tr>'
+        '<th>Skenario</th>'
+        '<th class="s-num">Util balik</th>'
+        '<th class="s-num">Cost/TEU</th>'
+        '<th class="s-num">Kontribusi</th>'
+        '<th class="s-num">Pemenuhan</th>'
+        '<th class="s-ctr">KPI</th>'
+        '</tr></thead>'
+    )
+    body_parts: list[str] = []
+    for idx_r, (lbl, ev, is_reopt) in enumerate(rows):
+        if ev is None:
+            body_parts.append(
+                f'<tr><td><div class="nusa-sens-mname">{lbl}</div></td>'
+                f'<td class="s-num">—</td><td class="s-num">—</td><td class="s-num">—</td><td class="s-num">—</td>'
+                f'<td class="s-ctr">{_render_kpi_pill_html(None)}</td></tr>'
+            )
+            continue
+        r_chips = _render_route_chips_html(ev)
+        ret_u = float(ev.return_slot_util_pct)
+        ret_w = max(4.0, min(100.0, ret_u))
+        ret_tgt = 100.0 * float(t.min_return_slot_util)
+        ret_html = (
+            f'<div class="nusa-sens-val-row" style="color:#0F2C40;">{fmt_id_num(ret_u, 1)}%</div>'
+            f'<div class="nusa-sens-bar">'
+            f'<div class="nusa-sens-bar-fill" style="left:0;width:{ret_w:.1f}%;background:#2FB8B7;"></div>'
+            f'<div class="nusa-sens-bar-tgt" style="left:{max(4.0, min(96.0, ret_tgt)):.1f}%;"></div>'
+            f'</div>'
+        )
+        c_ok = bool(ev.kpi_pass.get("KPI_1_cost_per_teu", ev.cost_per_teu_idr_m <= max_cost))
+        cost_html = _render_cost_micro_bar_html(ev.cost_per_teu_idr_m, max_cost, scale_max, c_ok)
+        con_m = ev.annual_contribution_idr_m / 1000.0
+        con_col = "#047857" if con_m >= -1e-6 else "#B91C1C"
+        delta_html = ""
+        if idx_r > 0:
+            d_con = con_m - base_con
+            d_cls = "nusa-sens-dpill-good" if d_con >= -1e-6 else "nusa-sens-dpill-bad"
+            delta_html = f'<div style="margin-top:3px;"><span class="nusa-sens-dpill {d_cls}">{fmt_id_num(d_con, 1, signed=True)} M</span></div>'
+        con_html = (
+            f'<div style="font-weight:700;color:{con_col};font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(con_m, 1, signed=True)} M</div>'
+            f'{delta_html}'
+        )
+        ful_p = float(ev.total_demand_fulfillment_pct)
+        ful_w = max(4.0, min(100.0, ful_p))
+        ful_tgt = 100.0 * float(t.min_total_demand_fulfillment)
+        ful_html = (
+            f'<div class="nusa-sens-val-row" style="color:#0F2C40;">{fmt_id_num(ful_p, 1)}%</div>'
+            f'<div class="nusa-sens-bar">'
+            f'<div class="nusa-sens-bar-fill" style="left:0;width:{ful_w:.1f}%;background:#22738C;"></div>'
+            f'<div class="nusa-sens-bar-tgt" style="left:{max(4.0, min(96.0, ful_tgt)):.1f}%;"></div>'
+            f'</div>'
+        )
+        tr_cls = ' class="nusa-sens-best"' if is_reopt else ""
+        body_parts.append(
+            f'<tr{tr_cls}>'
+            f'<td><div class="nusa-sens-mname" style="margin-bottom:3px;">{lbl}</div>{r_chips}</td>'
+            f'<td class="s-num">{ret_html}</td>'
+            f'<td class="s-num">{cost_html}</td>'
+            f'<td class="s-num">{con_html}</td>'
+            f'<td class="s-num">{ful_html}</td>'
+            f'<td class="s-ctr">{_render_kpi_pill_html(ev)}</td>'
+            f'</tr>'
+        )
+    return (
+        f'<div class="nusa-sens-tbl-wrap">'
+        f'<table class="nusa-sens-tbl">{colgroup}{thead}<tbody>{"".join(body_parts)}</tbody></table>'
+        f'</div>'
+    )
+
+
+def _build_stress_transit_table_html(tr_rep, t) -> str:
+    """Single-line visual HTML/CSS step matrix for Tes 4 Batas transit (zero st.dataframe)."""
+    max_cost = float(t.max_cost_per_teu_idr_m)
+    entries = getattr(tr_rep, "entries", ()) or ()
+    all_costs = [max_cost]
+    for e in entries:
+        rr = getattr(e, "reopt_result", None)
+        ev_r = getattr(rr, "evaluation", None) if rr is not None else None
+        if ev_r is not None and _is_finite_num(ev_r.cost_per_teu_idr_m):
+            all_costs.append(float(ev_r.cost_per_teu_idr_m))
+    scale_max = max(all_costs) * 1.12
+    co2_tgt = max(float(t.max_annual_co2_ton), 1.0)
+
+    colgroup = (
+        '<colgroup>'
+        '<col style="width:15%;">'
+        '<col style="width:16%;">'
+        '<col style="width:23%;">'
+        '<col style="width:26%;">'
+        '<col style="width:20%;">'
+        '</colgroup>'
+    )
+    thead = (
+        '<thead><tr>'
+        '<th>Transit</th>'
+        '<th class="s-ctr">Fixed</th>'
+        '<th class="s-ctr">Re-opt</th>'
+        '<th class="s-num">Cost/TEU</th>'
+        '<th class="s-num">Emisi CO₂</th>'
+        '</tr></thead>'
+    )
+    body_parts: list[str] = []
+    for e in entries:
+        fx_ev = getattr(e, "fixed_eval", None)
+        rr = getattr(e, "reopt_result", None)
+        ev_r = getattr(rr, "evaluation", None) if rr is not None else None
+        fx_pill = _render_kpi_pill_html(fx_ev, fallback_label="Gagal")
+        if e.reopt_strict_feasible:
+            if e.speed_changed_vs_base:
+                ro_pill = '<span class="nusa-sens-dpill nusa-sens-dpill-gold">8/8 · Re-opt</span>'
+            else:
+                ro_pill = '<span class="nusa-sens-dpill nusa-sens-dpill-good">8/8</span>'
+        else:
+            ro_pill = '<span class="nusa-sens-dpill nusa-sens-dpill-bad">Batas fisik</span>'
+
+        if ev_r is not None and e.reopt_strict_feasible:
+            c_ok = bool(ev_r.kpi_pass.get("KPI_1_cost_per_teu", ev_r.cost_per_teu_idr_m <= max_cost))
+            cost_html = _render_cost_micro_bar_html(ev_r.cost_per_teu_idr_m, max_cost, scale_max, c_ok)
+            co2_ok = bool(ev_r.kpi_pass.get("KPI_6_co2_emissions", ev_r.annual_co2_ton <= co2_tgt))
+            co2_col = "#0F2C40" if co2_ok else "#B91C1C"
+            co2_html = f'<span style="font-weight:600;color:{co2_col};font-variant-numeric:tabular-nums;white-space:nowrap;">{fmt_id_num(ev_r.annual_co2_ton / 1000.0, 1)} rb t</span>'
+        elif ev_r is not None:
+            cost_html = f'<span class="nusa-sens-ref" style="color:#B91C1C;">Rp {fmt_id_num(ev_r.cost_per_teu_idr_m, 2)}*</span>'
+            co2_html = f'<span class="nusa-sens-ref">{fmt_id_num(ev_r.annual_co2_ton / 1000.0, 1)} rb t</span>'
+        else:
+            cost_html = '<span class="nusa-sens-ref">—</span>'
+            co2_html = '<span class="nusa-sens-ref">—</span>'
+
+        tr_cls = ' class="nusa-sens-best"' if (e.reopt_strict_feasible and not e.speed_changed_vs_base) else ""
+        body_parts.append(
+            f'<tr{tr_cls}>'
+            f'<td><span class="nusa-sens-mname">{fmt_id_num(e.max_transit_days, 1)} hr</span></td>'
+            f'<td class="s-ctr">{fx_pill}</td>'
+            f'<td class="s-ctr">{ro_pill}</td>'
+            f'<td class="s-num">{cost_html}</td>'
+            f'<td class="s-num">{co2_html}</td>'
+            f'</tr>'
+        )
+    return (
+        f'<div class="nusa-sens-tbl-wrap">'
+        f'<table class="nusa-sens-tbl">{colgroup}{thead}<tbody>{"".join(body_parts)}</tbody></table>'
+        f'</div>'
+    )
+
+
+def _build_presets_summary_strip_html(results: list) -> str:
+    """Compact summary strip for 6 Official Competition Presets card."""
+    total = len(results)
+    n_pass = 0
+    dots: list[str] = []
+    best_cost = None
+    for r in results:
+        ev = getattr(r, "evaluation", None)
+        if ev is not None and ev.all_kpis_pass and ev.all_operational_constraints_pass:
+            n_pass += 1
+            dots.append('<span class="nusa-ps-dot" style="background:#047857;" title="8/8 KPI"></span>')
+            if best_cost is None or ev.cost_per_teu_idr_m < best_cost:
+                best_cost = float(ev.cost_per_teu_idr_m)
+        elif ev is not None and ev.all_operational_constraints_pass:
+            dots.append('<span class="nusa-ps-dot" style="background:#E8BD55;" title="Sebagian KPI"></span>')
+        else:
+            dots.append('<span class="nusa-ps-dot" style="background:#B91C1C;" title="Tidak layak"></span>')
+    badge_cls = "nusa-sens-dpill-good" if n_pass == total else ("nusa-sens-dpill-gold" if n_pass >= 3 else "nusa-sens-dpill-bad")
+    best_txt = f"Cost/TEU terbaik Rp {fmt_id_num(best_cost, 2)} jt" if best_cost is not None else "Belum ada preset lolos 8/8"
+    return (
+        f'<div class="nusa-ps-strip">'
+        f'<div class="nusa-ps-left"><span class="nusa-sens-dpill {badge_cls}">{n_pass}/{total} lolos 8 KPI</span>'
+        f'<span class="nusa-ps-dots">{"".join(dots)}</span></div>'
+        f'<span style="color:#4E6778;font-variant-numeric:tabular-nums;">{best_txt}</span>'
+        f'</div>'
+    )
+
+
+def _build_resilience_banner_html(dem_rep, fuel_rep, ret_rep, tr_rep, ref_ev, ds) -> str:
+    """Bottom dark banner with 4 visual resilience scorecard tiles (live results or Casebook benchmarks)."""
+    any_live = bool(dem_rep or fuel_rep or ret_rep or tr_rep)
+    tag_txt = "Hasil simulasi" if any_live else "Acuan casebook"
+
+    # Tile 1: Demand
+    if dem_rep:
+        ok_reopt = sum(1 for e in dem_rep if e.reopt_strict_kpi is not None and e.reopt_strict_kpi.found_count > 0)
+        tot_d = max(len(dem_rep), 1)
+        d_val = f"{ok_reopt}/{tot_d} level"
+        d_pct = int(round(100.0 * ok_reopt / tot_d))
+        d_col = "#83E7DE" if ok_reopt == tot_d else "#E8BD55"
+        d_note = "85% aman; 115% butuh re-opt." if ok_reopt == tot_d else "Sebagian level lewati batas KPI."
+    else:
+        d_val, d_pct, d_col, d_note = "85–115%", 100, "#83E7DE", "85% aman; 115% perlu re-opt."
+
+    # Tile 2: Harga BBM
+    th = getattr(fuel_rep, "thresholds", None) if fuel_rep else None
+    if th is not None and _is_finite_num(th.max_kpi_compliant_price_low) and _is_finite_num(th.fixed_first_cost_breach_price):
+        f_max = float(th.max_kpi_compliant_price_low)
+        f_br = float(th.fixed_first_cost_breach_price)
+        f_val = f"≤ Rp {fmt_id_num(f_max, 1)} jt"
+        f_pct = max(12, min(100, int(round((f_max - 9.0) / 9.0 * 100.0))))
+        f_col = "#E8BD55"
+        f_note = f"KPI biaya gagal di Rp {fmt_id_num(f_br, 1)} jt/t."
+    else:
+        f_val, f_pct, f_col, f_note = "≤ Rp 14,3 jt", 59, "#E8BD55", "Impas tipis; biaya aman +22%."
+
+    # Tile 3: Muatan balik
+    fx_ret = getattr(ret_rep, "fixed_under_return_plus50_eval", None) if ret_rep else None
+    base_ret = getattr(ret_rep, "base_recommended_eval", None) if ret_rep else None
+    if fx_ret is not None and base_ret is not None:
+        d_con = (fx_ret.annual_contribution_idr_m - base_ret.annual_contribution_idr_m) / 1000.0
+        r_val = f"{fmt_id_num(d_con, 1, signed=True)} M"
+        r_pct = max(12, min(100, int(round(fx_ret.return_slot_util_pct))))
+        r_col = "#83E7DE"
+        r_note = "Isi slot barat tanpa ganti rute." if not ret_rep.optimal_network_changed else "Re-opt menyesuaikan rute balik."
+    else:
+        r_val, r_pct, r_col, r_note = "+50% balik", 75, "#83E7DE", "Isi slot barat tanpa ganti rute."
+
+    # Tile 4: Batas transit
+    entries_t = getattr(tr_rep, "entries", None) if tr_rep else None
+    if entries_t:
+        feas_lims = [float(e.max_transit_days) for e in entries_t if e.reopt_strict_feasible]
+        if feas_lims:
+            min_ok = min(feas_lims)
+            t_val = f"≥ {fmt_id_num(min_ok, 1)} hr"
+            t_pct = max(15, min(100, int(round((15.0 - min_ok) / 4.0 * 100.0))))
+            t_col = "#E8BD55"
+            t_note = f"Di bawah {fmt_id_num(min_ok, 1)} hr mentok kecepatan."
+        else:
+            t_val, t_pct, t_col, t_note = "Tak layak", 15, "#E8BD55", "Semua batas uji gagal transit."
+    else:
+        t_val, t_pct, t_col, t_note = "≥ 12,0 hr", 71, "#E8BD55", "Di bawah 12 hr mentok kecepatan."
+
+    tiles = [
+        ("Demand", d_val, "#FFFFFF", d_pct, d_col, d_note),
+        ("Harga BBM", f_val, "#E8BD55", f_pct, f_col, f_note),
+        ("Muatan balik", r_val, "#FFFFFF", r_pct, r_col, r_note),
+        ("Batas transit", t_val, "#E8BD55", t_pct, t_col, t_note),
+    ]
+    tiles_html = "".join(
+        f'<div class="nusa-dark-subtile">'
+        f'<div class="lbl">{lbl}</div>'
+        f'<div class="val" style="color:{vcol};">{val}</div>'
+        f'<div class="nusa-dr-bar"><div class="nusa-dr-fill" style="width:{pct}%;background:{bcol};"></div></div>'
+        f'<div class="nusa-dr-note">{note}</div>'
+        f'</div>'
+        for lbl, val, vcol, pct, bcol, note in tiles
+    )
+    return (
+        '<div class="nusa-dark-banner" style="margin-top:8px;">'
+        '<div class="banner-title">'
+        '<span class="nusa-gold-diamond" aria-hidden="true"></span>'
+        '<span>Ringkasan ketahanan jaringan</span>'
+        f'<span class="nusa-dr-tag">{tag_txt}</span>'
+        '</div>'
+        f'<div class="nusa-dark-subgrid-4">{tiles_html}</div>'
+        '</div>'
+    )
 
 
 def _build_batch_comparison_table_html(batch_outs: list, t, ds) -> str:
@@ -583,7 +1262,7 @@ def _build_batch_comparison_table_html(batch_outs: list, t, ds) -> str:
         kpi_full_ok = bool(ev.all_kpis_pass and ops_ok)
         kpi_pill_cls = "nusa-sens-dpill nusa-sens-dpill-good" if kpi_full_ok else "nusa-sens-dpill nusa-sens-dpill-bad"
         kpi_bar_w = max(8.0, min(100.0, n_pass / 8.0 * 100.0))
-        kpi_bar_col = "#059669" if kpi_full_ok else "#DC2626"
+        kpi_bar_col = "#047857" if kpi_full_ok else "#B91C1C"
         kpi_cell = (
             f'<span class="{kpi_pill_cls}">{n_pass}/8</span>'
             f'<div class="nusa-sens-bar" style="max-width:68px;margin:4px auto 0 auto;">'
@@ -596,7 +1275,7 @@ def _build_batch_comparison_table_html(batch_outs: list, t, ds) -> str:
         is_best_cost = abs(cost_v - best_cost) < 1e-5 and (o in pool_for_best)
         cost_w = max(4.0, min(100.0, cost_v / max_cost_scale * 100.0))
         cost_tgt_pos = max(4.0, min(96.0, t.max_cost_per_teu_idr_m / max_cost_scale * 100.0))
-        cost_col = "#2FB8B7" if cost_ok else "#DC2626"
+        cost_col = "#2FB8B7" if cost_ok else "#B91C1C"
         cost_txt_col = "#047857" if is_best_cost else ("#0F2C40" if cost_ok else "#B91C1C")
         cost_ico = _SVG_WIN_CIRCLE if is_best_cost else ""
         cost_cell = (
@@ -615,7 +1294,7 @@ def _build_batch_comparison_table_html(batch_outs: list, t, ds) -> str:
         biaya_cell = (
             f'<div class="nusa-sens-val-row" style="color:{"#0F2C40" if ann_ok else "#B91C1C"};">Rp {fmt_id_num(ann_v, 1)} M</div>'
             f'<div class="nusa-sens-bar" title="Target ≤ {fmt_id_num(ann_tgt, 0)} M">'
-            f'<div class="nusa-sens-bar-fill" style="left:0;width:{ann_w:.1f}%;background:{"#22738C" if ann_ok else "#DC2626"};"></div>'
+            f'<div class="nusa-sens-bar-fill" style="left:0;width:{ann_w:.1f}%;background:{"#22738C" if ann_ok else "#B91C1C"};"></div>'
             f'<div class="nusa-sens-bar-tgt" style="left:{ann_tpos:.1f}%;"></div>'
             f'</div>'
         )
@@ -623,7 +1302,7 @@ def _build_batch_comparison_table_html(batch_outs: list, t, ds) -> str:
         con_v = ev.annual_contribution_idr_m / 1000.0
         con_pos = con_v >= -1e-6
         con_col = "#047857" if con_pos else "#B91C1C"
-        con_fill_col = "#059669" if con_pos else "#DC2626"
+        con_fill_col = "#047857" if con_pos else "#B91C1C"
         con_w = min(48.0, abs(con_v) / max_abs_con * 48.0)
         con_left = 50.0 if con_pos else (50.0 - con_w)
         con_sign = "+" if con_pos else "-"
@@ -642,7 +1321,7 @@ def _build_batch_comparison_table_html(batch_outs: list, t, ds) -> str:
         co2_cell = (
             f'<div class="nusa-sens-val-row" style="color:{"#0F2C40" if co2_ok else "#B91C1C"};">{fmt_id_num(co2_v, 0)} t</div>'
             f'<div class="nusa-sens-bar" title="Target ≤ {fmt_id_num(co2_tgt, 0)} t">'
-            f'<div class="nusa-sens-bar-fill" style="left:0;width:{co2_w:.1f}%;background:{"#2FB8B7" if co2_ok else "#DC2626"};"></div>'
+            f'<div class="nusa-sens-bar-fill" style="left:0;width:{co2_w:.1f}%;background:{"#2FB8B7" if co2_ok else "#B91C1C"};"></div>'
             f'<div class="nusa-sens-bar-tgt" style="left:{co2_tpos:.1f}%;"></div>'
             f'</div>'
         )
@@ -1015,7 +1694,7 @@ def render_scenarios() -> None:
                     ops_reason = _summarize_ops_failure_id(active_eval)
                     ops_foot = (
                         f'<div class="nusa-st-pill-row"><span class="nusa-st-pill nusa-st-pill-fail nusa-count">{max(n_ops_viol, 1)} pelanggaran</span></div>'
-                        f'<div class="nusa-st-sub" style="color:#991B1B;">{_html_escape(ops_reason)}</div>'
+                        f'<div class="nusa-st-sub" style="color:#B91C1C;">{_html_escape(ops_reason)}</div>'
                     )
                 st1.markdown(
                     _render_status_card(
@@ -1045,7 +1724,7 @@ def render_scenarios() -> None:
                     kpi_foot = (
                         f'<div class="nusa-st-pill-row"><span class="nusa-st-dots">{dots_html}</span>'
                         f'<span class="nusa-st-pill nusa-st-pill-fail">{fail_pill}</span></div>'
-                        f'<div class="nusa-st-sub" style="color:#991B1B;">{_html_escape(fail_list)}</div>'
+                        f'<div class="nusa-st-sub" style="color:#B91C1C;">{_html_escape(fail_list)}</div>'
                     )
                 kpi_hl_html = (
                     'Lolos <span class="nusa-count">8/8</span> KPI'
@@ -1074,7 +1753,7 @@ def render_scenarios() -> None:
                 else:
                     prof_foot = (
                         f'<div class="nusa-st-pill-row"><span class="nusa-st-pill nusa-st-pill-fail nusa-count">{con_sign}Rp {fmt_id_num(abs(con_a), 2)} M/thn</span></div>'
-                        f'<div class="nusa-st-sub" style="color:#991B1B;">Biaya melebihi pendapatan ({fmt_id_num(margin_pct, 1)}%)</div>'
+                        f'<div class="nusa-st-sub" style="color:#B91C1C;">Biaya melebihi pendapatan ({fmt_id_num(margin_pct, 1)}%)</div>'
                     )
                 st3.markdown(
                     _render_status_card(
@@ -1148,37 +1827,25 @@ def render_scenarios() -> None:
                 except ValueError as exc:
                     st.error(str(exc))
 
-            st.markdown(
-                '<div class="nusa-sl-helper">Pilih preset di bawah untuk langsung mengisi slider parameter, atau simpan skenario kustom kamu.</div>',
-                unsafe_allow_html=True,
-            )
-
-            shown_sc = all_sc[:12]
-            for row_start in range(0, len(shown_sc), 4):
-                row_items = shown_sc[row_start : row_start + 4]
-                row_cols = st.columns(4)
-                for col_offset, sc_item in enumerate(row_items):
-                    idx_s = row_start + col_offset
-                    with row_cols[col_offset]:
-                        with st.container(border=True):
-                            short_nm = sc_item.name.replace("Official · ", "")
-                            is_active = (sc_item.name == cur_loaded)
-                            src_txt = "Resmi" if sc_item.is_official_preset else "Kustom"
-                            tags_html = (
-                                '<span class="nusa-sl-tag-act">Aktif</span>'
-                                if is_active
-                                else f'<span class="nusa-sl-tag-src">{src_txt}</span>'
-                            )
-                            chips_html = _build_scenario_chips_html(sc_item, ds)
-                            st.markdown(
-                                f'<div class="nusa-sl-head">'
-                                f'<span class="nusa-sl-name" title="{_html_escape(short_nm)}">{_html_escape(short_nm)}</span>'
-                                f'<span class="nusa-sl-tags">{tags_html}</span>'
-                                f'</div>'
-                                f'<div class="nusa-sl-chips">{chips_html}</div>',
-                                unsafe_allow_html=True,
-                            )
-                            if st.button("Muat", key=f"btn_load_lib_sc_{idx_s}", width="stretch"):
+            with st.container():
+                st.markdown('<div class="nusa-sl-grid-marker" style="display:none"></div>', unsafe_allow_html=True)
+                shown_sc = all_sc[:12]
+                for row_start in range(0, len(shown_sc), 4):
+                    row_items = shown_sc[row_start : row_start + 4]
+                    row_cols = st.columns(4)
+                    for col_offset, sc_item in enumerate(row_items):
+                        idx_s = row_start + col_offset
+                        short_nm = sc_item.name.replace("Official · ", "")
+                        delta_txt = _scenario_delta_subtitle(sc_item, ds)
+                        is_active = (sc_item.name == cur_loaded)
+                        btn_label = f"{short_nm}  \n{delta_txt}"
+                        with row_cols[col_offset]:
+                            if st.button(
+                                btn_label,
+                                key=f"btn_load_lib_sc_{idx_s}",
+                                type="primary" if is_active else "secondary",
+                                width="stretch",
+                            ):
                                 st.session_state._pending_load_scenario = sc_item.name
                                 st.rerun()
 
@@ -1230,13 +1897,13 @@ def render_scenarios() -> None:
                     st.session_state.demand_scenario_report = run_demand_scenarios_analysis(ds, ref_rcs, fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=45.0)
                     st.session_state.fuel_sensitivity_report = run_fuel_price_sensitivity(ds, ref_rcs, base_network_label=anchor_rec.config_id, fuel_prices=(9.0, 11.0, 12.5, 13.5, 14.0, 15.0, 16.5), fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=30.0)
                     st.session_state.return_cargo_report = run_return_cargo_sensitivity(ds, ref_rcs, fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=40.0)
-                    st.session_state.transit_time_report = run_transit_time_sensitivity(ds, ref_rcs, transit_limits=(14.5, 13.0, 12.0, 11.0), fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=40.0)
+                    st.session_state.transit_time_report = run_transit_time_sensitivity(ds, ref_rcs, limits_days=(14.5, 13.0, 12.0, 11.0), fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=40.0)
                     bump_anim_token("sens_stress_all")
 
             if tb3.button("6 Official Competition Presets", width="stretch", key="btn_run_6_presets"):
                 presets = default_competition_scenarios()
                 st.session_state.scenario_results = []
-                with st.spinner("Menjalankan 6 preset resmi..."):
+                with st.spinner("Menjalankan 6 preset kompetisi..."):
                     for pspec in presets:
                         spec_adj = ScenarioSpec(
                             name=f"{pspec.name} [{anchor_rec.config_id}]",
@@ -1267,12 +1934,14 @@ def render_scenarios() -> None:
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 width="stretch",
             )
+            status_strip_slot = st.empty()
 
         # 2x2 Bento Grid
         row_a1, row_a2 = st.columns(2)
 
         with row_a1:
             with st.container(border=True):
+                st.markdown('<div class="nusa-st2-card-anchor" style="display:none"></div>', unsafe_allow_html=True)
                 c1h, c1b = st.columns([2.2, 1.0])
                 c1h.markdown(render_card_header("1. Demand swing (85 / 100 / 115%)"), unsafe_allow_html=True)
                 if c1b.button("Jalankan Tes 1", width="stretch", key="btn_st_dem"):
@@ -1281,22 +1950,14 @@ def render_scenarios() -> None:
                         bump_anim_token("sens_stress_1")
                 dem_rep = st.session_state.demand_scenario_report
                 if dem_rep:
-                    drows = []
-                    for e in dem_rep:
-                        drows.append({"Demand": f"{int(round(e.multiplier*100))}%", "Mode": "Fixed", "Rencana": _routes_to_str(e.fixed_eval), "Cost/TEU": round(e.fixed_eval.cost_per_teu_idr_m, 2), "Kontribusi": round(e.fixed_eval.annual_contribution_idr_m/1000, 2), "KPI": _kpi_badge(e.fixed_eval)})
-                        sr = e.reopt_strict_kpi if e.reopt_strict_kpi.found_count > 0 else e.reopt_ops_fallback
-                        if sr and sr.solutions and sr.solutions[0].evaluation:
-                            ev_s = sr.solutions[0].evaluation
-                            drows.append({"Demand": f"{int(round(e.multiplier*100))}%", "Mode": "Re-opt", "Rencana": _routes_to_str(ev_s), "Cost/TEU": round(ev_s.cost_per_teu_idr_m, 2), "Kontribusi": round(ev_s.annual_contribution_idr_m/1000, 2), "KPI": _kpi_badge(ev_s)})
-                    st.dataframe(pd.DataFrame(drows), width="stretch", hide_index=True)
+                    st.plotly_chart(build_demand_scenario_chart(dem_rep), width="stretch", config={"displayModeBar": False})
+                    st.markdown(_build_stress_demand_table_html(dem_rep, ds.kpi_targets), unsafe_allow_html=True)
                 else:
-                    st.markdown(
-                        render_nusa_skeleton(lines=3, height_px=112, note="Membandingkan Fixed vs Re-opt pada demand 85%, 100%, dan 115%."),
-                        unsafe_allow_html=True,
-                    )
+                    st.markdown(_render_scope_demand_html(), unsafe_allow_html=True)
 
         with row_a2:
             with st.container(border=True):
+                st.markdown('<div class="nusa-st2-card-anchor" style="display:none"></div>', unsafe_allow_html=True)
                 c2h, c2b = st.columns([2.2, 1.0])
                 c2h.markdown(render_card_header("2. Harga BBM break-even"), unsafe_allow_html=True)
                 if c2b.button("Jalankan Tes 2", width="stretch", key="btn_st_fuel"):
@@ -1305,44 +1966,18 @@ def render_scenarios() -> None:
                         bump_anim_token("sens_stress_2")
                 fuel_rep = st.session_state.fuel_sensitivity_report
                 if fuel_rep:
-                    th = fuel_rep.thresholds
                     st.plotly_chart(build_fuel_sensitivity_chart(fuel_rep), width="stretch", config={"displayModeBar": False})
-                    be_p = 100.0 * ref_ev.annual_contribution_idr_m / max(ref_ev.annual_fuel_cost_idr_m, 1e-9)
-                    st.markdown(
-                        render_nusa_stat_strip(
-                            [
-                                (
-                                    "Impas hilang",
-                                    f"+{fmt_id_num(max(0.0, be_p), 2)}%",
-                                    f"Rp {fmt_id_num(th.base_fuel_price * (1 + max(0.0, be_p) / 100), 2)} jt/t",
-                                    "",
-                                ),
-                                (
-                                    "KPI biaya gagal",
-                                    f"+{fmt_id_num(100 * (th.fixed_first_cost_breach_price - th.base_fuel_price) / th.base_fuel_price, 1)}%",
-                                    f"Rp {fmt_id_num(th.fixed_first_cost_breach_price, 2)} jt/t",
-                                    "",
-                                ),
-                                (
-                                    "Batas 8 KPI",
-                                    f"+{fmt_id_num(100 * (th.max_kpi_compliant_price_low - th.base_fuel_price) / th.base_fuel_price, 1)}%",
-                                    f"Rp {fmt_id_num(th.max_kpi_compliant_price_low, 2)} jt/t",
-                                    "",
-                                ),
-                            ]
-                        ),
-                        unsafe_allow_html=True,
-                    )
+                    th_html = _build_fuel_threshold_cards_html(fuel_rep, ref_ev)
+                    if th_html:
+                        st.markdown(th_html, unsafe_allow_html=True)
                 else:
-                    st.markdown(
-                        render_nusa_skeleton(lines=3, height_px=112, note="Menghitung titik impas, batas KPI biaya, dan ambang harga BBM."),
-                        unsafe_allow_html=True,
-                    )
+                    st.markdown(_render_scope_fuel_html(float(ds.params.fuel_price_idr_m_per_ton)), unsafe_allow_html=True)
 
         row_b1, row_b2 = st.columns(2)
 
         with row_b1:
             with st.container(border=True):
+                st.markdown('<div class="nusa-st2-card-anchor" style="display:none"></div>', unsafe_allow_html=True)
                 c3h, c3b = st.columns([2.2, 1.0])
                 c3h.markdown(render_card_header("3. Muatan arah balik +50%"), unsafe_allow_html=True)
                 if c3b.button("Jalankan Tes 3", width="stretch", key="btn_st_ret"):
@@ -1351,78 +1986,42 @@ def render_scenarios() -> None:
                         bump_anim_token("sens_stress_3")
                 ret_rep = st.session_state.return_cargo_report
                 if ret_rep:
-                    r_rows = [
-                        {"Mode": "Base (Fixed)", "Rencana": _routes_to_str(ret_rep.base_recommended_eval), "Cost/TEU": round(ret_rep.base_recommended_eval.cost_per_teu_idr_m, 2), "Kontribusi": round(ret_rep.base_recommended_eval.annual_contribution_idr_m/1000, 2), "Fulfil (%)": round(ret_rep.base_recommended_eval.total_demand_fulfillment_pct, 1), "KPI": _kpi_badge(ret_rep.base_recommended_eval)},
-                        {"Mode": "Return +50% (Fixed)", "Rencana": _routes_to_str(ret_rep.fixed_under_return_plus50_eval), "Cost/TEU": round(ret_rep.fixed_under_return_plus50_eval.cost_per_teu_idr_m, 2), "Kontribusi": round(ret_rep.fixed_under_return_plus50_eval.annual_contribution_idr_m/1000, 2), "Fulfil (%)": round(ret_rep.fixed_under_return_plus50_eval.total_demand_fulfillment_pct, 1), "KPI": _kpi_badge(ret_rep.fixed_under_return_plus50_eval)},
-                    ]
-                    if ret_rep.reopt_top2.solutions and ret_rep.reopt_top2.solutions[0].evaluation:
-                        ev_r = ret_rep.reopt_top2.solutions[0].evaluation
-                        r_rows.append({"Mode": "Return +50% (Re-opt)", "Rencana": _routes_to_str(ev_r), "Cost/TEU": round(ev_r.cost_per_teu_idr_m, 2), "Kontribusi": round(ev_r.annual_contribution_idr_m/1000, 2), "Fulfil (%)": round(ev_r.total_demand_fulfillment_pct, 1), "KPI": _kpi_badge(ev_r)})
-                    st.dataframe(pd.DataFrame(r_rows), width="stretch", hide_index=True)
-                    st.caption("Tambahan muatan balik mengisi slot kosong dan menaikkan kontribusi tanpa mengganti rute.")
+                    st.plotly_chart(build_return_cargo_chart(ret_rep), width="stretch", config={"displayModeBar": False})
+                    st.markdown(_build_stress_return_table_html(ret_rep, ds.kpi_targets), unsafe_allow_html=True)
                 else:
-                    st.markdown(
-                        render_nusa_skeleton(lines=3, height_px=112, note="Mengukur dampak kenaikan muatan arah balik 1,5x terhadap utilisasi dan laba."),
-                        unsafe_allow_html=True,
-                    )
+                    st.markdown(_render_scope_return_html(), unsafe_allow_html=True)
 
         with row_b2:
             with st.container(border=True):
+                st.markdown('<div class="nusa-st2-card-anchor" style="display:none"></div>', unsafe_allow_html=True)
                 c4h, c4b = st.columns([2.2, 1.0])
                 c4h.markdown(render_card_header("4. Batas transit 14,5 ke 11 hari"), unsafe_allow_html=True)
                 if c4b.button("Jalankan Tes 4", width="stretch", key="btn_st_tr"):
                     with st.spinner("Menguji batas transit 14,5 ke 11 hari..."):
-                        st.session_state.transit_time_report = run_transit_time_sensitivity(ds, ref_rcs, transit_limits=(14.5, 13.0, 12.0, 11.0), fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=40.0)
+                        st.session_state.transit_time_report = run_transit_time_sensitivity(ds, ref_rcs, limits_days=(14.5, 13.0, 12.0, 11.0), fuel_rate_mode=fuel_mode, mip_rel_gap=0.002, time_limit_sec=40.0)
                         bump_anim_token("sens_stress_4")
                 tr_rep = st.session_state.transit_time_report
                 if tr_rep:
                     st.plotly_chart(build_transit_sensitivity_chart(tr_rep), width="stretch", config={"displayModeBar": False})
-                    t_rows = [
-                        {
-                            "Batas Transit": f"{fmt_id_num(e.max_transit_days, 1)} hari",
-                            "Fixed": _kpi_badge(e.fixed_eval),
-                            "Re-opt Cost/TEU": round(e.reopt_result.evaluation.cost_per_teu_idr_m, 2) if e.reopt_result.evaluation else None,
-                            "Re-opt Kontribusi": round(e.reopt_result.evaluation.annual_contribution_idr_m/1000, 2) if e.reopt_result.evaluation else None,
-                            "Re-opt KPI": "8/8" if e.reopt_strict_feasible else "tidak ada rencana",
-                        }
-                        for e in tr_rep.entries
-                    ]
-                    st.dataframe(pd.DataFrame(t_rows), width="stretch", hide_index=True)
+                    st.markdown(_build_stress_transit_table_html(tr_rep, ds.kpi_targets), unsafe_allow_html=True)
                 else:
-                    st.markdown(
-                        render_nusa_skeleton(lines=3, height_px=112, note="Menguji batas waktu transit minimum serta dampaknya ke biaya dan CO₂."),
-                        unsafe_allow_html=True,
-                    )
+                    st.markdown(_render_scope_transit_html(), unsafe_allow_html=True)
+
+        # Populate live 4-test status strip after any single-test button action executes
+        status_strip_slot.markdown(
+            _render_stress_status_strip_html(dem_rep, fuel_rep, ret_rep, tr_rep),
+            unsafe_allow_html=True,
+        )
 
         if st.session_state.scenario_results:
             with st.container(border=True):
-                st.markdown(render_card_header("Hasil 6 preset resmi kompetisi (Fixed Network)"), unsafe_allow_html=True)
+                st.markdown(render_card_header("Hasil 6 preset kompetisi (Fixed Network)"), unsafe_allow_html=True)
+                st.markdown(_build_presets_summary_strip_html(st.session_state.scenario_results), unsafe_allow_html=True)
                 st.plotly_chart(build_scenario_chart(st.session_state.scenario_results), width="stretch", config={"displayModeBar": False})
 
-        # Bottom Summary Banner
+        # Bottom Dark Banner: 4 Visual Resilience Scorecard Tiles
         st.markdown(
-            '<div class="nusa-dark-banner" style="margin-top:8px;">'
-            '<div class="banner-title" style="display:flex;align-items:center;gap:8px;">'
-            '<span aria-hidden="true" style="display:inline-block;width:6px;height:6px;background:#E8BD55;border-radius:1px;transform:rotate(45deg);flex-shrink:0;"></span>'
-            '<span>Ringkasan ketahanan jaringan</span></div>'
-            '<div class="nusa-dark-subgrid-4">'
-            '<div class="nusa-dark-subtile">'
-            '<div class="lbl">Demand</div>'
-            '<div style="font-size:12px;color:#DCECF2;margin-top:4px;line-height:1.4;">Saat demand turun ke 85%, 8/8 KPI tetap terpenuhi. Saat naik ke 115%, jaringan perlu dioptimasi ulang agar kapasitas cukup.</div>'
-            '</div>'
-            '<div class="nusa-dark-subtile">'
-            '<div class="lbl">Harga BBM</div>'
-            '<div style="font-size:12px;color:#DCECF2;margin-top:4px;line-height:1.4;">Margin operasi tipis sehingga impas sensitif terhadap BBM, namun target biaya per TEU tetap aman sampai kenaikan sekitar 22%.</div>'
-            '</div>'
-            '<div class="nusa-dark-subtile">'
-            '<div class="lbl">Muatan balik</div>'
-            '<div style="font-size:12px;color:#DCECF2;margin-top:4px;line-height:1.4;">Kenaikan +50% langsung mengisi slot kosong arah barat dan menaikkan laba tanpa perlu menambah atau mengubah rute.</div>'
-            '</div>'
-            '<div class="nusa-dark-subtile">'
-            '<div class="lbl">Batas transit</div>'
-            '<div style="font-size:12px;color:#DCECF2;margin-top:4px;line-height:1.4;">Masih bisa dicapai hingga 12 hari dengan menaikkan kecepatan R7. Di bawah 12 hari, kecepatan maksimum kapal tidak lagi mencukupi.</div>'
-            '</div>'
-            '</div>'
-            '</div>',
+            _build_resilience_banner_html(dem_rep, fuel_rep, ret_rep, tr_rep, ref_ev, ds),
             unsafe_allow_html=True,
         )
+
