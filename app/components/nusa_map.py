@@ -512,11 +512,12 @@ def build_nusa_cartographic_map_html(
             bar_col = "linear-gradient(90deg, #B88B28 0%, #E8BD55 100%)" if pct >= 95.0 else "#2FB8B7"
             if pct >= 95.0:
                 ts_full_labels.append(f"{tp} penuh")
+            pname = html.escape(dataset.ports[tp].name)
             ts_rows.append(
-                f'<div class="ts-row">'
+                f'<div class="ts-cell" title="{pname}: {vol:.0f}/{lim:.0f} TEU/mgg">'
                 f'  <div class="ts-head">'
-                f'    <span><b>{tp}</b> <span class="ts-sub">{html.escape(dataset.ports[tp].name)}</span></span>'
-                f'    <span class="ts-val" data-vol="{vol:.0f}" data-lim="{lim:.0f}">{vol:.0f}/{lim:.0f} TEU</span>'
+                f'    <span class="ts-code">{tp}</span>'
+                f'    <span class="ts-val" data-vol="{vol:.0f}" data-lim="{lim:.0f}">{vol:.0f}/{lim:.0f}</span>'
                 f'  </div>'
                 f'  <div class="ts-track"><div class="ts-fill" style="width:{pct:.1f}%;background:{bar_col};"></div></div>'
                 f'</div>'
@@ -529,41 +530,47 @@ def build_nusa_cartographic_map_html(
         )
 
         overlays_html = f"""
-        <!-- Top-Right Layer Peta Card -->
-        <div class="ov-card ov-layers">
-          <div class="ov-title">Layer peta</div>
-          <label class="ly-row">
-            <span class="ly-lbl">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><path d="M4 18c4-10 12-10 16-2"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="16" r="2"/></svg>
-              Rute aktif ({n_active})
-            </span>
-            <input type="checkbox" id="tg-active" checked onchange="toggleLayer('route-active', this.checked)">
-            <span class="sw"></span>
-          </label>
-          <label class="ly-row">
-            <span class="ly-lbl">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3"/></svg>
-              Kapasitas hub
-            </span>
-            <input type="checkbox" id="tg-hub" checked onchange="toggleHubLayer(this.checked)">
-            <span class="sw"></span>
-          </label>
-          <label class="ly-row">
-            <span class="ly-lbl">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
-              Prioritas 3TP
-            </span>
-            <input type="checkbox" id="tg-3tp" checked onchange="toggleLayer('layer-3tp', this.checked)">
-            <span class="sw"></span>
-          </label>
-          <label class="ly-row">
-            <span class="ly-lbl">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-              Kandidat ({n_total_routes})
-            </span>
-            <input type="checkbox" id="tg-cand" {cand_checked} onchange="toggleLayer('route-cand', this.checked)">
-            <span class="sw"></span>
-          </label>
+        <!-- Top-Right Collapsible Layer Peta Trigger & Popover -->
+        <div class="ov-layers-wrap" id="layers-wrap">
+          <button type="button" class="ov-card ov-layers-btn" id="btn-layers" aria-expanded="false" aria-controls="layers-pop" onclick="toggleLayersMenu(event)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            <span>Layer</span>
+            <svg class="ov-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#4E6778" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="ov-card ov-layers-pop" id="layers-pop" role="group" aria-label="Layer peta">
+            <label class="ly-row">
+              <span class="ly-lbl">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><path d="M4 18c4-10 12-10 16-2"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="16" r="2"/></svg>
+                Rute aktif ({n_active})
+              </span>
+              <input type="checkbox" id="tg-active" checked onchange="toggleLayer('route-active', this.checked)">
+              <span class="sw"></span>
+            </label>
+            <label class="ly-row">
+              <span class="ly-lbl">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3"/></svg>
+                Kapasitas hub
+              </span>
+              <input type="checkbox" id="tg-hub" checked onchange="toggleHubLayer(this.checked)">
+              <span class="sw"></span>
+            </label>
+            <label class="ly-row">
+              <span class="ly-lbl">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+                Prioritas 3TP
+              </span>
+              <input type="checkbox" id="tg-3tp" checked onchange="toggleLayer('layer-3tp', this.checked)">
+              <span class="sw"></span>
+            </label>
+            <label class="ly-row">
+              <span class="ly-lbl">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22738C" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                Kandidat ({n_total_routes})
+              </span>
+              <input type="checkbox" id="tg-cand" {cand_checked} onchange="toggleLayer('route-cand', this.checked)">
+              <span class="sw"></span>
+            </label>
+          </div>
         </div>
 
         <!-- Top-Right Zoom Controls -->
@@ -580,13 +587,13 @@ def build_nusa_cartographic_map_html(
           <span class="lg-item">{_TRI_3TP_SVG} Prioritas 3TP</span>
         </div>
 
-        <!-- Bottom-Right Transshipment Card -->
+        <!-- Bottom-Right Compact Horizontal Transshipment Card -->
         <div class="ov-card ov-ts" id="card-ts">
           <div class="ov-ts-head">
-            <span class="ov-title" style="margin:0;">Transshipment mingguan</span>
+            <span class="ov-ts-title">Transshipment <span class="ov-ts-unit">TEU/mgg</span></span>
             {full_badge}
           </div>
-          {''.join(ts_rows)}
+          <div class="ts-grid">{''.join(ts_rows)}</div>
         </div>
         """
     elif mode == "solution_detail":
@@ -684,26 +691,63 @@ def build_nusa_cartographic_map_html(
     z-index: 5;
   }}
   .ov-title {{
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     color: #0F2C40;
-    margin-bottom: 6px;
+    margin-bottom: 5px;
   }}
-  .ov-layers {{
+  /* Collapsible Layer Menu */
+  .ov-layers-wrap {{
+    position: absolute;
     top: 10px;
-    right: 48px;
-    width: 196px;
-    padding: 8px 10px;
+    right: 44px;
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
   }}
+  .ov-layers-btn {{
+    position: static;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #0F2C40;
+    cursor: pointer;
+    white-space: nowrap;
+  }}
+  .ov-layers-btn:hover {{ background: rgba(244, 250, 251, 0.98); }}
+  .ov-layers-btn .ov-chev {{ transition: transform 0.16s ease; }}
+  .ov-layers-btn[aria-expanded="true"] {{
+    border-color: #2FB8B7;
+    background: #FFFFFF;
+  }}
+  .ov-layers-btn[aria-expanded="true"] .ov-chev {{ transform: rotate(180deg); }}
+  .ov-layers-pop {{
+    display: none;
+    position: static;
+    margin-top: 5px;
+    width: 168px;
+    padding: 6px 9px;
+    border-radius: 10px;
+    box-shadow: 0 8px 22px rgba(15, 44, 64, 0.12);
+  }}
+  .ov-layers-pop.open {{ display: block; }}
   .ly-row {{
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 3px 0;
     cursor: pointer;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
     color: #1A3A4F;
+    white-space: nowrap;
   }}
   .ly-lbl {{
     display: inline-flex;
@@ -712,7 +756,7 @@ def build_nusa_cartographic_map_html(
   }}
   .ly-row input {{ display: none; }}
   .sw {{
-    width: 26px; height: 14px;
+    width: 24px; height: 13px;
     background: #D6E3E8;
     border-radius: 999px;
     position: relative;
@@ -723,14 +767,14 @@ def build_nusa_cartographic_map_html(
     content: "";
     position: absolute;
     top: 2px; left: 2px;
-    width: 10px; height: 10px;
+    width: 9px; height: 9px;
     border-radius: 50%;
     background: #FFFFFF;
     box-shadow: 0 1px 2px rgba(0,0,0,0.2);
     transition: transform 0.18s ease;
   }}
   .ly-row input:checked + .sw {{ background: #22A8A8; }}
-  .ly-row input:checked + .sw::after {{ transform: translateX(12px); }}
+  .ly-row input:checked + .sw::after {{ transform: translateX(11px); }}
 
   /* Zoom Controls */
   .ov-zoom {{
@@ -741,13 +785,13 @@ def build_nusa_cartographic_map_html(
     flex-direction: column;
     background: rgba(255, 255, 255, 0.95);
     border: 1px solid #D4E5EC;
-    border-radius: 10px;
+    border-radius: 9px;
     box-shadow: 0 4px 12px rgba(15, 44, 64, 0.07);
     overflow: hidden;
     z-index: 6;
   }}
   .ov-zoom button {{
-    width: 30px; height: 28px;
+    width: 28px; height: 26px;
     border: none;
     background: transparent;
     color: #0F2C40;
@@ -764,72 +808,99 @@ def build_nusa_cartographic_map_html(
   .ov-legend {{
     bottom: 10px;
     left: 10px;
-    padding: 6px 12px;
+    padding: 5px 10px;
     border-radius: 999px;
     display: inline-flex;
     align-items: center;
-    gap: 12px;
-    font-size: 12px;
+    gap: 9px;
+    font-size: 11px;
     font-weight: 600;
     color: #244559;
+    white-space: nowrap;
   }}
-  .lg-item {{ display: inline-flex; align-items: center; gap: 5px; }}
+  .lg-item {{ display: inline-flex; align-items: center; gap: 4px; }}
   .lg-hub {{
-    width: 10px; height: 10px; border-radius: 50%;
-    border: 2.3px solid #0F2C40; background: #FFFFFF;
+    width: 9px; height: 9px; border-radius: 50%;
+    border: 2.2px solid #0F2C40; background: #FFFFFF;
     position: relative; display: inline-block;
   }}
   .lg-hub::after {{
-    content: ""; position: absolute; inset: 2px;
+    content: ""; position: absolute; inset: 1.8px;
     border-radius: 50%; background: #0F2C40;
   }}
   .lg-port {{
-    width: 8.5px; height: 8.5px; border-radius: 50%;
+    width: 8px; height: 8px; border-radius: 50%;
     border: 2px solid #22738C; background: #FFFFFF; display: inline-block;
   }}
 
-  /* Bottom-Right Transshipment Card */
+  /* Bottom-Right Compact Horizontal Transshipment Card */
   .ov-ts {{
     bottom: 10px;
     right: 10px;
-    width: 248px;
-    padding: 10px 12px;
+    width: 268px;
+    padding: 6px 10px 7px 10px;
+    border-radius: 10px;
   }}
   .ov-ts-head {{
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    margin-bottom: 8px;
+    margin-bottom: 5px;
+    line-height: 1.1;
+  }}
+  .ov-ts-title {{
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #0F2C40;
+    white-space: nowrap;
+  }}
+  .ov-ts-unit {{
+    font-size: 10px;
+    font-weight: 500;
+    color: #4E6778;
+    font-family: 'Inter', sans-serif;
+    margin-left: 3px;
   }}
   .ts-warn {{
-    font-size: 12px;
+    font-size: 10px;
     font-weight: 700;
     color: #B88B28;
     background: #FFF6DB;
     border: 1px solid #FBE8AD;
     border-radius: 999px;
-    padding: 1px 7px;
+    padding: 0 6px;
+    line-height: 1.35;
     white-space: nowrap;
   }}
-  .ts-row {{ margin-bottom: 7px; }}
-  .ts-row:last-child {{ margin-bottom: 0; }}
+  .ts-grid {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }}
+  .ts-cell {{ min-width: 0; }}
   .ts-head {{
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    font-size: 12px;
+    gap: 3px;
+    line-height: 1.1;
     margin-bottom: 3px;
   }}
-  .ts-sub {{ color: #4E6778; font-weight: 400; font-family: 'Inter', sans-serif; font-size: 12px; }}
-  .ts-val {{ font-weight: 700; color: #0F2C40; font-variant-numeric: tabular-nums; font-size: 12px; white-space: nowrap; }}
+  .ts-code {{ font-size: 10.5px; font-weight: 700; color: #0F2C40; }}
+  .ts-val {{ font-weight: 600; color: #4E6778; font-variant-numeric: tabular-nums; font-size: 10px; white-space: nowrap; }}
   .ts-track {{
-    height: 5px;
+    height: 4px;
     border-radius: 999px;
     background: #E2EEF2;
     overflow: hidden;
   }}
   .ts-fill {{ height: 100%; border-radius: 999px; transform-origin: left center; }}
+  @media (max-width: 560px) {{
+    .ov-legend {{ gap: 6px; padding: 4px 8px; font-size: 10px; }}
+    .ov-ts {{ width: 222px; padding: 5px 8px 6px 8px; }}
+    .ts-grid {{ gap: 5px; }}
+  }}
 
   /* Scale bar (Solution Detail) */
   .ov-scale {{
@@ -1035,6 +1106,31 @@ def build_nusa_cartographic_map_html(
     const card = document.getElementById('card-ts');
     if (card) card.style.display = show ? 'block' : 'none';
   }};
+
+  window.toggleLayersMenu = function(e) {{
+    if (e) e.stopPropagation();
+    const pop = document.getElementById('layers-pop');
+    const btn = document.getElementById('btn-layers');
+    if (!pop || !btn) return;
+    const isOpen = pop.classList.toggle('open');
+    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  }};
+
+  const layersPopEl = document.getElementById('layers-pop');
+  const layersWrapEl = document.getElementById('layers-wrap');
+  if (layersPopEl) {{
+    layersPopEl.addEventListener('click', (e) => {{
+      e.stopPropagation();
+    }});
+  }}
+  document.addEventListener('click', (e) => {{
+    if (!layersPopEl || !layersWrapEl) return;
+    if (!layersWrapEl.contains(e.target) && layersPopEl.classList.contains('open')) {{
+      layersPopEl.classList.remove('open');
+      const btn = document.getElementById('btn-layers');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }}
+  }});
 
   // Smooth pan via mouse drag + wheel zoom (enabled on all modes including mini)
   const isMini = {"true" if is_mini else "false"};
@@ -1371,7 +1467,7 @@ def build_nusa_cartographic_map_html(
       bar.style.transform = 'scaleX(0)';
     }});
     tsVals.forEach(item => {{
-      item.el.textContent = `0/${{Math.round(item.lim)}} TEU`;
+      item.el.textContent = `0/${{Math.round(item.lim)}}`;
     }});
 
     const maxRouteEnd = routeGroups.reduce((mx, g) => Math.max(mx, g.startMs + g.durMs), 0);
@@ -1466,7 +1562,7 @@ def build_nusa_cartographic_map_html(
           tsVals.forEach(item => {{
             item.el.textContent = tp >= 1
               ? item.origText
-              : `${{Math.round(item.vol * te)}}/${{Math.round(item.lim)}} TEU`;
+              : `${{Math.round(item.vol * te)}}/${{Math.round(item.lim)}}`;
           }});
         }}
 
